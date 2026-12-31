@@ -186,7 +186,6 @@
       stage.inert=false;
       stage.style.removeProperty('transform');
       curtain.style.removeProperty('opacity');
-      curtain.style.removeProperty('pointer-events');
       exit.style.removeProperty('opacity');
       root.removeAttribute('data-launch');
     }
@@ -195,9 +194,8 @@
       if(t>=3950)loadPosters();
       const flight=1-step(t,4890,6540);
       const scale=1+(zoom+(zoomBell-zoom)*step(t,3030,4990)-1)*flight;
-      stage.style.transform='translate3d('+cx*flight+'px,'+cy*flight+'px,0) scale('+scale+')';
+      stage.style.transform='translate('+cx*flight+'px,'+cy*flight+'px) scale('+scale+')';
       curtain.style.opacity=1-step(t,5010,6450);
-      curtain.style.pointerEvents=t<6080?'auto':'none';
       exit.style.opacity=1-step(t,4800,5530);
       exit.hidden=t>=5530;
       for(const [el,a,b] of cues){
@@ -215,8 +213,9 @@
     stage.inert=true;
     exit.hidden=false;
     fit();
-    exit.addEventListener('click',skip,options);
-    curtain.addEventListener('click',skip,options);
+    // The backdrop sits behind the page. A click anywhere, including the
+    // skip button, still dismisses the opening without a hit-test overlay.
+    window.addEventListener('click',skip,options);
     window.addEventListener('keydown',e=>{
       if(['Escape',' ','Enter','ArrowRight','ArrowDown'].includes(e.key)&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&
          (e.target===document.body||e.target===exit)){
