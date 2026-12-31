@@ -1,0 +1,10 @@
+{
+  "$schema": "https://skills.sh/schemas/skills.sh.schema.json",
+  "groupings": [
+    {
+      "title": "Technical Ideas in Motion",
+      "description": "Turn a concept into interactive HTML slides, an embedded figure or an MP4 with your agent.",
+      "skills": ["htmaniml"]
+    }
+  ]
+}

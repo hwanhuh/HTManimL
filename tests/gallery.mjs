@@ -37,6 +37,7 @@ test('the offline gallery links to the local skill, all talks and both sets of p
   await p.click('.copy-install');
   const target=(await p.evaluate(()=>window.copied)).split(' ').at(-1);
   await access(new URL('SKILL.md',target));
+  assert.ok(await p.locator('.copy-command').isHidden());
   assert.equal(await p.locator('.grid a[data-talk]').count(),16);
   for(const u of await p.locator('article a').evaluateAll(links=>links.map(l=>l.href)))await access(new URL(u));
   for(const theme of ['light','dark']){
@@ -139,6 +140,7 @@ test('the main checkout plays all 16 standalone examples offline without a build
   assert.equal(examples.length,16);
   assert.deepEqual(links,examples.map(name=>here('examples/'+name)));
   assert.equal(await page.locator('.install-link').evaluate(a=>a.href),here('skills/htmaniml/SKILL.md'));
+  assert.ok(await page.locator('.copy-command').isHidden());
   await page.click('.copy-install');
   assert.equal(await page.evaluate(()=>window.copied),'Install the htmaniml skill from '+here('skills/htmaniml')+'/');
   for(const link of await page.locator('article a').evaluateAll(items=>items.map(a=>a.href)))await access(new URL(link));

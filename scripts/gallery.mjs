@@ -129,6 +129,7 @@ const gallery=template.replace('<!-- examples -->',()=>cards.join('\n'))
     'class="install-link" href="https://github.com/'+repo+'"':
     'class="install-link" data-skill="../skills/htmaniml/" href="https://github.com/hwanhuh/HTManimL"')
   .replaceAll('%%version%%',version)
+  .replaceAll('%%repo%%',repo || 'hwanhuh/HTManimL')
   .replace(/<img data-poster="[^"]+"[^>]*>/g,img=>img+'<noscript>'+img.replace('data-poster=','src=')+'</noscript>');
 await writeFile('dist/index.html',gallery);
 

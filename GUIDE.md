@@ -111,7 +111,7 @@ Drag an interactive view to orbit. Double-click to restore the authored pose. Bo
 
 ## Give an agent a concept
 
-HTManimL’s skill ID is `htmaniml`. Agents installing from this repository should copy the entire [skills/htmaniml](skills/htmaniml/SKILL.md) directory into their skills directory, preserving its name and contents. It includes the compiler, player, fonts and examples. Run `node scripts/deck.mjs --version` from inside the installed skill to verify it. Building requires Node.js 20 or later.
+Run `npx skills add hwanhuh/HTManimL` in your project or follow the [manual installation instructions](skills/htmaniml/README.md#manual-installation). The `htmaniml` skill includes the compiler, player, fonts and examples. Run `node scripts/deck.mjs --version` from inside the installed skill to verify it. Building requires Node.js 20 or later.
 
 Example prompts
 

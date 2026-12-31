@@ -1,6 +1,10 @@
 ---
 name: htmaniml
 description: Create or revise offline, animated HTML presentations that explain a mechanism, algorithm, scientific idea or system using coordinated diagrams, animated LaTeX terms and interactive 3D scenes with Three.js and WebGL. Use when the user gives only a concept, a paper, or a sketch and wants a technical talk, step-through visualization or interactive slides with meaningful object motion. Also use it to render an HTManimL talk or clip to MP4 or help record a live demonstration.
+license: MIT
+metadata:
+  author: Hwan Heo
+  homepage: https://hwanhuh.github.io/HTManimL/
 ---
 
 # HTManimL
@@ -46,7 +50,7 @@ Use `view3d` when depth or viewpoint explains a relationship. Use `THREE` and `f
 
 ## Build and critique
 
-Use Node 20+ and absolute paths to this skill's scripts, here represented by `$SKILL`. The source is trusted executable JavaScript. Inspect unfamiliar code before running it.
+Use Node.js 20 or later. Set `SKILL` to the absolute path of the directory containing this `SKILL.md`. A project installation via skills.sh normally uses `.agents/skills/htmaniml`. Resolve the actual location for global installs and agent-specific links. Run the following commands from the output directory. Source modules execute JavaScript, so inspect unfamiliar code first.
 
 ```sh
 node "$SKILL/scripts/deck.mjs" check talk.mjs --strict

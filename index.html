@@ -61,8 +61,13 @@ em{color:var(--accent);font-style:normal}
 .primary,.demo{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;gap:9px;min-height:46px;padding:0 19px;border-radius:11px}
 .primary{min-width:14em;background:var(--action);color:var(--inverse);box-shadow:0 3px 8px #03372914,0 1px 2px #03372912,inset 0 1px #ffffff19}
 .primary svg{width:16px;height:16px;stroke-width:1.75}
-.primary .check-symbol,.primary[data-copied] .copy-symbol{display:none}
-.primary[data-copied] .check-symbol{display:block;stroke-width:2.5}
+.check-symbol,[data-copied] .copy-symbol{display:none}
+[data-copied] .check-symbol{display:block;stroke-width:2.5}
+.copy-command:not([hidden]){display:inline-flex;align-items:center;gap:10px;margin-top:10px;min-height:36px;max-width:100%;color:var(--text);text-align:left}
+.copy-command code{font:500 13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.copy-command svg{width:16px;height:16px;flex:none;color:var(--faint)}
+.copy-command:hover,.copy-command:hover svg,.copy-command[data-copied] svg{color:var(--accent)}
+.copy-command span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .demo{color:var(--ink);border:1px solid var(--rule);gap:8px}
 .demo svg{width:15px;height:15px;stroke-width:1.8}
 .demo:hover,.icon:not(.theme):hover{background:var(--surface);border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
@@ -352,37 +357,42 @@ html[data-launch] .skip-intro:hover{color:white}
       if(event.persisted&&!query.has('theme')&&valid(read()))choice=read();
       update();
     });
-    const link=get('.install-link'),copy=get('.copy-install');
+    const link=get('.install-link'),copy=get('.copy-install'),command=get('.copy-command');
     // Only a source checkout has a local skill. Hosted galleries and the
     // standalone Pages branch use the repository selected at build time.
     const local=location.protocol==='file:'&&link.dataset.skill;
     if(local){
       link.href=local+'SKILL.md';
       link.textContent='this folder';
+      get('.cli-option').hidden=true;
+      command.hidden=true;
     }
     link.title=local?'Open the local htmaniml skill':'Open the HTManimL repository';
     const source=local?new URL('.',link.href).href:link.href;
-    const text='Install the htmaniml skill from '+source;
-    copy.title=text;
-    const label=copy.querySelector('span');
-    let timer;
-    copy.onclick=async()=>{
-      try{
-        await navigator.clipboard.writeText(text);
-      }catch{
-        const field=document.createElement('textarea');
-        field.value=text;field.className='clipboard';
-        document.body.append(field);field.select();
-        let ok=false;
-        try{ok=document.execCommand('copy')}catch{}
-        field.remove();copy.focus({preventScroll:true});
-        if(!ok){window.prompt('Copy this prompt for your agent',text);return}
-      }
-      clearTimeout(timer);
-      copy.setAttribute('data-copied','');
-      label.textContent='Copied!';
-      timer=setTimeout(()=>{copy.removeAttribute('data-copied');label.textContent='Copy install prompt'},2000);
-    };
+    copy.title='Install the htmaniml skill from '+source;
+    function enableCopy(button,text){
+      const label=button.querySelector('span'),original=label.textContent;
+      let timer;
+      button.onclick=async()=>{
+        try{
+          await navigator.clipboard.writeText(text);
+        }catch{
+          const field=document.createElement('textarea');
+          field.value=text;field.className='clipboard';
+          document.body.append(field);field.select();
+          let ok=false;
+          try{ok=document.execCommand('copy')}catch{}
+          field.remove();button.focus({preventScroll:true});
+          if(!ok){window.prompt(original,text);return}
+        }
+        clearTimeout(timer);
+        button.setAttribute('data-copied','');
+        label.textContent='Copied!';
+        timer=setTimeout(()=>{button.removeAttribute('data-copied');label.textContent=original},2000);
+      };
+    }
+    enableCopy(copy,copy.title);
+    if(!local)enableCopy(command,command.querySelector('code').textContent);
     for(const btn of document.querySelectorAll('[data-show]')){
       btn.onclick=()=>get('#'+btn.dataset.show).showModal();
     }
@@ -1573,7 +1583,7 @@ function construction(stage,button,slider){
       </div>
       <section class="install" aria-labelledby="install-heading">
         <h2 id="install-heading">Install HTManimL</h2>
-        <p>Ask your agent to install the skill from <a class="install-link" data-skill="skills/htmaniml/" href="https://github.com/hwanhuh/HTManimL">GitHub</a>.</p>
+        <p>Ask your agent to install from <a class="install-link" data-skill="skills/htmaniml/" href="https://github.com/hwanhuh/HTManimL">GitHub</a><span class="cli-option"> or use skills.sh</span>.</p>
         <div class="actions">
           <button class="primary copy-install">
             <svg viewBox="0 0 24 24" aria-hidden="true"><g class="copy-symbol"><rect x="8" y="8" width="13" height="13" rx="2.7"/><path d="M15.5 4.7A2.6 2.6 0 0 0 13 3H5.6A2.6 2.6 0 0 0 3 5.6V13a2.6 2.6 0 0 0 1.7 2.5"/></g><path class="check-symbol" d="m4.5 12 5 5 10-10"/></svg>
@@ -1582,6 +1592,11 @@ function construction(stage,button,slider){
             Open demo
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></a>
         </div>
+        <button class="copy-command" type="button" title="Copy skills.sh install command">
+          <code>npx skills add hwanhuh/HTManimL</code>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g class="copy-symbol"><rect x="8" y="8" width="13" height="13" rx="2.7"/><path d="M15 5H6a2 2 0 0 0-2 2v9"/></g><path class="check-symbol" d="m4.5 12 5 5 10-10"/></svg>
+          <span aria-live="polite">Copy skills.sh install command</span>
+        </button>
       </section>
     </div>
     <figure aria-label="From HTML lettering to a jellyfish and the surface area of a torus">

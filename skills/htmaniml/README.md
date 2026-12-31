@@ -4,6 +4,18 @@ Agent-native HTML animation for technical explanations. Present a self-contained
 
 ## Install the skill
 
+Run the [skills.sh CLI](https://skills.sh/docs/cli) in the project where you want to create a presentation.
+
+```sh
+npx skills add hwanhuh/HTManimL
+```
+
+The repository provides one skill, `htmaniml`. To select a specific agent, add `-a codex` or `-a claude-code`. Add `-g` for a user-wide installation. The current skills CLI requires Node.js 22.20 or later. The HTManimL compiler itself runs on Node.js 20 or later.
+
+Start a new session and ask “Use htmaniml to explain the dolly zoom. Show me what happens to the doorway when the camera moves back.”
+
+### Manual installation
+
 Copy the entire `skills/htmaniml/` folder into your agent’s skills directory. For Codex, run the following from the repository root. If a copy already exists, the commands leave it in place.
 
 ```sh
@@ -12,7 +24,7 @@ mkdir -p "$skills_dir"
 test ! -e "$skills_dir/htmaniml" && cp -R skills/htmaniml "$skills_dir/"
 ```
 
-Start a new session. Try asking “Use $htmaniml to show why a camera can pull back while an object keeps the same size. Let me change the lens and compare.”
+Start a new session to load the skill.
 
 ## Try it directly
 

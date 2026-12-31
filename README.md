@@ -20,7 +20,13 @@ Give your agent a concept. It plans the scenes, animates the math and diagrams, 
 Install the htmaniml skill from https://github.com/hwanhuh/HTManimL and use it to explain the dolly zoom.
 ```
 
-Once installed, call the skill by name.
+Or install it in your project with the [skills.sh CLI](https://skills.sh/docs/cli).
+
+```sh
+npx skills add hwanhuh/HTManimL
+```
+
+Start a new agent session and call the skill by name.
 
 > `$htmaniml` Keep the ring the same size as the camera moves back. Let me pause halfway through and see what happened to the doorway behind it.
 

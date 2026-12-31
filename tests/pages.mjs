@@ -43,6 +43,11 @@ test('the GitHub project URL loads assets, posters, install prompt and slide lin
   await p.waitForSelector('.playhead[aria-valuetext]');
   await p.click('.copy-install');
   assert.equal(await p.evaluate(()=>window.copied),'Install the htmaniml skill from https://github.com/'+repo);
+  const command=p.locator('.copy-command');
+  assert.equal(await command.locator('code').innerText(),'npx skills add '+repo);
+  await command.click();
+  assert.equal(await p.evaluate(()=>window.copied),'npx skills add '+repo);
+  assert.ok(await command.evaluate(el=>el.hasAttribute('data-copied')));
   for(const mode of ['dark','light']){
     if(mode==='light')await p.click('.theme');
     const paths=await p.locator('img[data-poster]').evaluateAll(imgs=>imgs.map(img=>img.src));
