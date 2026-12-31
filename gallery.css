@@ -50,8 +50,13 @@ em{color:var(--accent);font-style:normal}
 .primary,.demo{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;gap:9px;min-height:46px;padding:0 19px;border-radius:11px}
 .primary{min-width:14em;background:var(--action);color:var(--inverse);box-shadow:0 3px 8px #03372914,0 1px 2px #03372912,inset 0 1px #ffffff19}
 .primary svg{width:16px;height:16px;stroke-width:1.75}
-.primary .check-symbol,.primary[data-copied] .copy-symbol{display:none}
-.primary[data-copied] .check-symbol{display:block;stroke-width:2.5}
+.check-symbol,[data-copied] .copy-symbol{display:none}
+[data-copied] .check-symbol{display:block;stroke-width:2.5}
+.copy-command:not([hidden]){display:inline-flex;align-items:center;gap:10px;margin-top:10px;min-height:36px;max-width:100%;color:var(--text);text-align:left}
+.copy-command code{font:500 13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.copy-command svg{width:16px;height:16px;flex:none;color:var(--faint)}
+.copy-command:hover,.copy-command:hover svg,.copy-command[data-copied] svg{color:var(--accent)}
+.copy-command span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .demo{color:var(--ink);border:1px solid var(--rule);gap:8px}
 .demo svg{width:15px;height:15px;stroke-width:1.8}
 .demo:hover,.icon:not(.theme):hover{background:var(--surface);border-color:color-mix(in srgb,var(--ink) 22%,transparent)}

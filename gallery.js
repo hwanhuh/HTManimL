@@ -89,37 +89,42 @@
       if(event.persisted&&!query.has('theme')&&valid(read()))choice=read();
       update();
     });
-    const link=get('.install-link'),copy=get('.copy-install');
+    const link=get('.install-link'),copy=get('.copy-install'),command=get('.copy-command');
     // Only a source checkout has a local skill. Hosted galleries and the
     // standalone Pages branch use the repository selected at build time.
     const local=location.protocol==='file:'&&link.dataset.skill;
     if(local){
       link.href=local+'SKILL.md';
       link.textContent='this folder';
+      get('.cli-option').hidden=true;
+      command.hidden=true;
     }
     link.title=local?'Open the local htmaniml skill':'Open the HTManimL repository';
     const source=local?new URL('.',link.href).href:link.href;
-    const text='Install the htmaniml skill from '+source;
-    copy.title=text;
-    const label=copy.querySelector('span');
-    let timer;
-    copy.onclick=async()=>{
-      try{
-        await navigator.clipboard.writeText(text);
-      }catch{
-        const field=document.createElement('textarea');
-        field.value=text;field.className='clipboard';
-        document.body.append(field);field.select();
-        let ok=false;
-        try{ok=document.execCommand('copy')}catch{}
-        field.remove();copy.focus({preventScroll:true});
-        if(!ok){window.prompt('Copy this prompt for your agent',text);return}
-      }
-      clearTimeout(timer);
-      copy.setAttribute('data-copied','');
-      label.textContent='Copied!';
-      timer=setTimeout(()=>{copy.removeAttribute('data-copied');label.textContent='Copy install prompt'},2000);
-    };
+    copy.title='Install the htmaniml skill from '+source;
+    function enableCopy(button,text){
+      const label=button.querySelector('span'),original=label.textContent;
+      let timer;
+      button.onclick=async()=>{
+        try{
+          await navigator.clipboard.writeText(text);
+        }catch{
+          const field=document.createElement('textarea');
+          field.value=text;field.className='clipboard';
+          document.body.append(field);field.select();
+          let ok=false;
+          try{ok=document.execCommand('copy')}catch{}
+          field.remove();button.focus({preventScroll:true});
+          if(!ok){window.prompt(original,text);return}
+        }
+        clearTimeout(timer);
+        button.setAttribute('data-copied','');
+        label.textContent='Copied!';
+        timer=setTimeout(()=>{button.removeAttribute('data-copied');label.textContent=original},2000);
+      };
+    }
+    enableCopy(copy,copy.title);
+    if(!local)enableCopy(command,command.querySelector('code').textContent);
     for(const btn of document.querySelectorAll('[data-show]')){
       btn.onclick=()=>get('#'+btn.dataset.show).showModal();
     }
