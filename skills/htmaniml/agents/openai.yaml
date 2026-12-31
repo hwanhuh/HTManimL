@@ -1,0 +1,4 @@
+interface:
+  display_name: "HTManimL"
+  short_description: "Agent-native HTML animation for technical explanations"
+  default_prompt: "Use $htmaniml to explain a mechanism with animated diagrams, equations or 3D scenes in an editable HTML presentation that I can embed or render to MP4."

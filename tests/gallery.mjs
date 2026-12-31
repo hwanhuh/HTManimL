@@ -1,0 +1,227 @@
+// Smoke test the actual packaged HTML after npm run gallery.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {access, readFile, readdir} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+
+const file=name=>pathToFileURL(resolve('dist',name)).href;
+async function gallery(t,opts={},entry=file('index.html')){
+  const browser=await chromium.launch({args:['--use-angle=swiftshader','--disable-gpu-compositing']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({offline:true,reducedMotion:'reduce',viewport:{width:1300,height:860},...opts});
+  page.setDefaultTimeout(12000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('requestfailed',r=>errors.push(r.url().slice(0,140)));
+  t.after(()=>assert.deepEqual(errors,[]));
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>{window.copied=value}}});
+  });
+  await page.goto(entry);
+  await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-boot'));
+  return page;
+}
+
+test('the offline gallery links to the local skill, all talks and both sets of posters',async t=>{
+  const p=await gallery(t);
+  const {version}=JSON.parse(await readFile('package.json','utf8'));
+  assert.ok((await p.locator('footer').textContent()).includes('v'+version));
+  assert.equal(await p.locator('.tagline').innerText(),'Agent-native HTML animation');
+  assert.equal((await p.locator('h1').innerText()).replace(/\s+/g,' '),'Technical Ideas in Motion.');
+  assert.equal((await p.locator('.byline').innerText()).trim(),'Built by Hwan Heo');
+  const author=p.locator('.byline a[rel="author"]');
+  assert.equal(await author.innerText(),await p.locator('meta[name="author"]').getAttribute('content'));
+  assert.equal(await author.getAttribute('href'),'https://hwan-h-heo.github.io/');
+  await p.click('.copy-install');
+  const target=(await p.evaluate(()=>window.copied)).split(' ').at(-1);
+  await access(new URL('SKILL.md',target));
+  assert.equal(await p.locator('.grid a[data-talk]').count(),16);
+  for(const u of await p.locator('article a').evaluateAll(links=>links.map(l=>l.href)))await access(new URL(u));
+  for(const theme of ['light','dark']){
+    if(await p.locator('html').getAttribute('data-theme')!==theme)await p.click('.theme');
+    const posts=await p.locator('img[data-poster]').evaluateAll(imgs=>imgs.map(im=>im.src));
+    for(const url of posts){
+      await access(new URL(url));
+      assert.ok(url.endsWith('-'+theme+'.png')||url.endsWith('/conference.png'));
+    }
+  }
+  await p.selectOption('select','Math');
+  assert.equal(await p.locator('article:visible').count(),4);
+  await p.selectOption('select','');
+  assert.equal(await p.locator('article:visible').count(),Number(await p.locator('sup').innerText()));
+});
+
+test('one source links to the slides, offline figure and MP4 in both galleries',async t=>{
+  const p=await gallery(t);
+  for(const entry of [file('index.html'),pathToFileURL(resolve('index.html')).href]){
+    await p.goto(entry+'?theme=dark');
+    const links=await p.locator('.explain a').evaluateAll(items=>items.map(a=>a.href));
+    assert.equal(links.length,3);
+    for(const url of links)await access(new URL(url));
+    await p.locator('.explain a').nth(1).click();
+    const figure=p.frameLocator('iframe');
+    await figure.locator('#stage').waitFor();
+    assert.equal(await p.locator('.controls button').isHidden(),true);
+    await figure.locator('#next').click();
+    assert.deepEqual(await p.frames()[1].evaluate(()=>[motionDeck.sceneIndex,motionDeck.stepIndex,motionDeck.theme]),[2,0,'dark']);
+  }
+});
+
+test('the demo opens on the jellyfish, with a portrait tip confined to its first step',async t=>{
+  const p=await gallery(t,{viewport:{width:390,height:844},colorScheme:'dark',isMobile:true,hasTouch:true});
+  for(const width of [320,390,701,920,1366]){
+    await p.setViewportSize({width,height:844});
+    const byline=await p.locator('.byline').boundingBox();
+    assert.ok(byline && byline.x>=0 && byline.x+byline.width<=width && byline.height>0 && byline.height<40);
+    const report=await p.evaluate(()=>{
+      const box=s=>document.querySelector(s).getBoundingClientRect();
+      return [document.documentElement.scrollWidth,box('.copy-install').right,box('.demo').left,box('.demo').right];
+    });
+    assert.ok(report[0]<=width&&report[1]<report[2]&&report[3]<=width,JSON.stringify({width,report}));
+  }
+  await p.setViewportSize({width:390,height:844});
+  await p.click('.demo');
+  await p.waitForFunction(()=>window.motionDeckReady!=null);
+  await p.evaluate(()=>window.motionDeckReady);
+  assert.deepEqual(await p.evaluate(()=>[motionDeck.sceneIndex,motionDeck.stepIndex,motionDeck.theme]),[0,0,'dark']);
+  assert.match(p.url(),/gaussian-splatting\.html/);
+  const tip=p.locator('#orientationTip');
+  assert.ok(await tip.isVisible());
+  assert.ok((await tip.boundingBox()).y>await p.locator('#stage').evaluate(s=>s.getBoundingClientRect().bottom));
+  await p.click('#next');
+  assert.ok(await tip.isHidden());
+  await p.click('#prev');
+  await p.setViewportSize({width:844,height:390});
+  assert.ok(await tip.isHidden());
+});
+
+test('both packaged studies run offline and the named wires follow the swap',async t=>{
+  const p=await gallery(t);
+  for(const name of ['bf16','bf16-together','named-terms']){
+    await p.goto(file('recipes/'+name+'.html')+'?theme=dark&lang=ko');
+    await p.evaluate(()=>window.motionDeckReady);
+    assert.equal(await p.evaluate(()=>motionDeck.lang),'ko');
+    if(name.startsWith('bf16')){
+      await p.evaluate(()=>motionDeck.go(2,1));
+      assert.equal(await p.evaluate(()=>motionDeck.stepIndex),1);
+    }else{
+      const [a,b]=await p.evaluate(()=>{motionDeck.go(0,2);motionDeck.seek(.5);return motionDeck.terms});
+      assert.ok(Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)>100);
+    }
+  }
+});
+
+test('the featured examples open at their teaching steps and keep the chosen theme',async t=>{
+  const p=await gallery(t,{},file('index.html')+'?theme=dark#examples');
+  if(!await p.locator('.feature').count())return t.skip('Build excludes the conference talk');
+  const links=await p.locator('.excerpts a').evaluateAll(a=>a.map(link=>link.href));
+  assert.equal(links.length,3);
+  for(const [i,scene] of [2,1,4].entries()){
+    await p.goto(links[i]);
+    await p.waitForFunction(()=>window.motionDeckReady!=null);
+    await p.evaluate(()=>motionDeckReady);
+    assert.deepEqual(await p.evaluate(()=>[motionDeck.sceneIndex+1,motionDeck.stepIndex,motionDeck.theme]),[scene,0,'dark']);
+    if(i===2){
+      await p.evaluate(()=>motionDeck.go(3,2));
+      const offsets=await p.locator('#stage [data-id^="offset"]').allTextContents();
+      assert.deepEqual(offsets,['offset = 0','offset = 2','offset = 5']);
+    }
+  }
+});
+
+test('the main checkout plays all 16 standalone examples offline without a build server',async t=>{
+  const here=name=>pathToFileURL(resolve(name)).href;
+  const page=await gallery(t,{},here('index.html'));
+  const examples=(await readdir('examples')).filter(name=>name.endsWith('.html')).sort();
+  const links=await page.locator('.grid a[data-talk]').evaluateAll(items=>items.map(a=>a.href).sort());
+  assert.equal(examples.length,16);
+  assert.deepEqual(links,examples.map(name=>here('examples/'+name)));
+  assert.equal(await page.locator('.install-link').evaluate(a=>a.href),here('skills/htmaniml/SKILL.md'));
+  await page.click('.copy-install');
+  assert.equal(await page.evaluate(()=>window.copied),'Install the htmaniml skill from '+here('skills/htmaniml')+'/');
+  for(const link of await page.locator('article a').evaluateAll(items=>items.map(a=>a.href)))await access(new URL(link));
+  for(const theme of ['light','dark']){
+    if(await page.locator('html').getAttribute('data-theme')!==theme)await page.click('.theme');
+    for(const path of await page.locator('[data-poster]').evaluateAll(imgs=>imgs.map(img=>img.src))){
+      assert.ok(path.startsWith(here('docs/posters')+'/'));
+      await access(new URL(path));
+    }
+  }
+  await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())));
+  const external=[];
+  page.on('request',r=>{if(!r.isNavigationRequest()&&!r.url().startsWith('data:'))external.push(r.url())});
+  for(const name of examples){
+    const src=await readFile('examples/'+name);
+    assert.ok(src.equals(await readFile('dist/'+name)),name+' is stale. Run npm run examples.');
+    await page.goto(here('examples/'+name));
+    await page.evaluate(()=>window.motionDeckReady);
+    assert.equal(await page.evaluate(()=>motionDeck.lang),'en',name);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('l');
+    assert.deepEqual(await page.evaluate(()=>[motionDeck.lang,motionDeck.sceneIndex+motionDeck.stepIndex]),['ko',1],name);
+  }
+  assert.deepEqual(external,[]);
+});
+
+test('torus math leaves no copy one compositor tile above the equation',async t=>{
+  // The bug only showed up with GPU rasterization. Inspect the final pixels,
+  // because even duplicated glyphs had the correct DOM bounds.
+  const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  t.after(()=>browser.close());
+  const p=await browser.newPage({offline:true,reducedMotion:'reduce',viewport:{width:1080,height:1080}});
+  await p.goto(file('index.html')+'?theme=dark&start=torus');
+  await p.waitForFunction(()=>!document.documentElement.hasAttribute('data-boot'));
+  await p.addStyleTag({content:`
+    body{padding:0}header,.copy,#examples,footer{display:none}
+    #intro{position:absolute;inset:0;padding:0;display:block}
+    .stage-anchor{inset:9.5% 3.6% 19%}
+  `});
+  const isolated=await p.locator('.construction-lines').evaluate(el=>getComputedStyle(el).transform!=='none');
+  assert.ok(isolated,'Composite the formula overlay separately from the WebGL surface');
+  for(const time of [30800,31200,31440,31600,31900,32100]){
+    await p.locator('.playhead').evaluate((slider,time)=>{
+      slider.value=time;slider.dispatchEvent(new Event('input'));
+    },time);
+    const png=(await p.screenshot()).toString('base64');
+    if(time<31440)continue;
+    const [above,formula]=await p.evaluate(async png=>{
+      const image=new Image();
+      image.src='data:image/png;base64,'+png;
+      await image.decode();
+      const c=document.createElement('canvas');
+      c.width=image.width;c.height=image.height;
+      const ctx=c.getContext('2d');
+      ctx.drawImage(image,0,0);
+      const count=(y,threshold)=>{
+        const {data}=ctx.getImageData(320,y,440,92);
+        let n=0;
+        for(let i=1;i<data.length;i+=4)if(threshold(data[i]))n++;
+        return n;
+      };
+      return [count(392,g=>g<42),count(648,g=>g>125)];
+    },png);
+    assert.ok(above<100&&formula>500,JSON.stringify({time,above,formula}));
+  }
+});
+
+test('the promo matches the torus at the edit and resolves to the expanded name',async t=>{
+  const p=await gallery(t);
+  const stage=p.locator('.construction');
+  const seek=ms=>p.locator('.playhead').evaluate((slider,ms)=>{
+    slider.value=ms;
+    slider.dispatchEvent(new Event('input'));
+  },ms);
+  const visibleLetters=()=>stage.locator('.intro-type text').evaluateAll(nodes=>
+    nodes.filter(n=>Number(n.getAttribute('opacity'))>.99).map(n=>n.textContent).join(''));
+  await seek(38000);
+  assert.equal(await visibleLetters(),'HTML');
+  await stage.evaluate(el=>el.setAttribute('data-promo',''));
+  await seek(12000);
+  const before=await stage.screenshot();
+  await seek(22950);
+  assert.ok(before.equals(await stage.screenshot()),'the projection must survive the time jump');
+  await seek(38000);
+  assert.equal(await visibleLetters(),'HTManimL');
+});

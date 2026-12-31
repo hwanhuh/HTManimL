@@ -1,0 +1,248 @@
+import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
+import {resolve,join} from 'node:path';
+import {addExpectations,observeExpectations} from './review-expect.mjs';
+import {mathRisks,reviewGaps} from './review-risk.mjs';
+import {screenChecks} from './screen-checks.mjs';
+import {audit,printAudit,subject} from './continuity.mjs';
+import {mkdir,mkdtemp,writeFile,readFile,readdir,rename,rm,unlink} from 'node:fs/promises';
+
+// Never glob a user's review directory. Only retire files named in our
+// previous report, after a complete replacement capture is available.
+function ownedFiles(report){
+  const frames=report.frames??[],boundaries=report.boundaries??[];
+  if(!Array.isArray(frames)||!Array.isArray(boundaries))return [];
+  const sheets=(prefix,count)=>Array.from({length:Math.ceil(count/9)},(_,i)=>prefix+'-'+(i+1)+'.png');
+  const names=Array.isArray(report.outputs)?report.outputs:[
+    ...frames.map(f=>f?.file),...sheets('sheet',frames.length),
+    ...sheets('bridges',3*boundaries.filter(b=>b?.sceneChange).length)];
+  return names.filter(name=>typeof name==='string'&&/^(?:\d{2,}-\d{2,}(?:-t\d{2,})?|(?:sheet|bridges|attention)-\d+)\.png$/.test(name));
+}
+
+export async function review(filename,folder,options={}) {
+  const root=resolve(folder),reportPath=join(root,'report.json');
+  await mkdir(root,{recursive:true});
+  let previous=[];
+  try{previous=ownedFiles(JSON.parse(await readFile(reportPath,'utf8')))}
+  catch(err){if(err.code!=='ENOENT'&&!(err instanceof SyntaxError))throw err}
+  const temp=await mkdtemp(join(root,'.htmaniml-'));
+  let report;
+  try{
+    report=await capture(filename,temp,options);
+    const outputs=await readdir(temp);
+    for(const name of outputs)await rename(join(temp,name),join(root,name));
+    for(const name of new Set(previous))if(!outputs.includes(name)){
+      try{await unlink(join(root,name))}catch(err){if(err.code!=='ENOENT')throw err}
+    }
+    await writeFile(reportPath,JSON.stringify({...report,outputs},null,2)+'\n');
+  }catch(err){
+    // Keep the last complete images, but never report an old pass for a failed run.
+    await writeFile(reportPath,JSON.stringify({status:'failed',errors:[err.message],frames:[],outputs:previous},null,2)+'\n');
+    throw err;
+  }finally{await rm(temp,{recursive:true,force:true})}
+  const {frames,lang,errors,boundaries,theme,viewport,checks,risks}=report;
+  const failures=checks.filter(c=>c.reasons.length);
+  console.log(lang+' · '+theme+' · '+viewport.width+'x'+viewport.height+' · '+checks.length+
+    ' expectation(s), '+failures.length+' failed'+(checks.length?'':' (no authored assertions)'));
+  if(risks.length)console.log(risks.length+' advisory finding(s). See attention-*.png and report.json');
+  const flagged=frames.filter(f=>f.flags.length);
+  console.log(`${frames.length} captures (${lang}), ${flagged.length} to inspect in ${folder}`);
+  const brief=frames.filter(f=>f.notes?.length).length;
+  if(brief)console.log(brief+' frames with brief crossings noted in report.json');
+  for(const f of flagged.slice(0,12))console.log(f.file, f.flags.slice(0,4).join(', '));
+  printAudit(boundaries,options.strict);
+  if(options.strict&&failures.length)throw Error(failures.length+' unmet review expectation(s) in '+reportPath);
+  if(options.strict&&flagged.some(f=>f.flags.some(x=>/empty frame|no visible subject|only small marks visible|empty 3D view|check text overlap|past edge|label covered|crossing terms|overlapping words|position jump/.test(x))))
+    throw Error('Review missing, clipped or overlapping content in '+reportPath);
+  if(errors.length)throw Error(errors.slice(0,4).join('\n'));
+}
+
+async function capture(filename,root,{lang,midpoints=false,theme,viewport={width:1280,height:820},expect}) {
+  if(theme!==undefined&&!['dark','light'].includes(theme))throw Error('choose --theme light or dark');
+  if(![viewport.width,viewport.height].every(v=>Number.isInteger(v)&&v>=1&&v<=8192))
+    throw Error('viewport dimensions must be integers between 1 and 8192 pixels');
+  let chromium;
+  for(const req of [createRequire(import.meta.url),createRequire(resolve('package.json'))]){
+    try { ({chromium}=req('playwright'));break; } catch {}
+  }
+  if(!chromium)throw Error('Review uses Playwright. Install playwright and its Chromium browser in the working project, or supply NODE_PATH.');
+  const source=await readFile(filename,'utf8');
+  const deck=JSON.parse(source.split('<script id="motion-data" type="application/json">')[1].split('</script>')[0]);
+  const {scenes}=deck;
+  if(expect!==undefined)addExpectations(deck,typeof expect==='string'?JSON.parse(await readFile(expect,'utf8')):expect);
+  const boundaries=audit(scenes);
+  const url=pathToFileURL(resolve(filename));
+  if(lang)url.searchParams.set('lang',lang);
+  if(theme)url.searchParams.set('theme',theme);
+  const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
+  const errors=[],frames=[],sheets=[],checks=[],risks=[];
+  try {
+    const p=await browser.newPage({viewport,reducedMotion:'reduce'});
+    p.setDefaultTimeout(10000);
+    p.on('pageerror',err=>errors.push(err.message));
+    p.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text().slice(0,240))});
+    await p.route('**/*',r=>r.request().url().startsWith('file:')?r.continue():r.abort());
+    await p.goto(url.href);
+    const data=await p.evaluate(async()=>{
+      await window.motionDeckReady;
+      await document.fonts.ready;
+      if(!window.motionDeck)throw Error('Expected a HTManimL presentation');
+
+      return {lang:window.motionDeck.lang,theme:window.motionDeck.theme};
+    });
+    if(lang && lang!==data.lang)throw Error('Language unavailable: '+lang);
+    if(theme&&data.theme!==theme)throw Error('Theme unavailable: '+theme+'. Check the deck appearance.');
+    let prev;
+    for(const [i,scene] of scenes.entries())for(const [j,step] of scene.steps.entries()){
+      const stops=[...(step.beats??[]).map(b=>b.at),1];
+      const poses=[prev,...(step.beats??[]),step];
+      prev=step;
+      const samples=stops.flatMap((end,k)=>{
+        const start=stops[k-1]??0;
+        return midpoints&&step.duration&&(i||j)?[start+(end-start)*.25,start+(end-start)*.5,start+(end-start)*.75,end]:[end];
+      });
+      const probes=new Set(stops.map((end,k)=>(end+(stops[k-1]??0))/2));
+      if(midpoints&&step.score){
+        // Review authored cues and holds even when they fall between the usual samples.
+        const times=[...step.score.marks.map(m=>m.ms),
+          ...step.score.rows.flatMap(r=>r.keys.slice(1,-1).map(k=>k[0]))];
+        // The middle of a short move may be nowhere near the click's midpoint.
+        // Coalesce equal times. Bound only automatically generated evidence.
+        const centers=[...new Set(step.score.rows.flatMap(({keys})=>keys.slice(1).flatMap(([ms,v],i)=>
+          v===keys[i][1]?[]:[(ms+keys[i][0])/2])))].sort((a,b)=>a-b);
+        times.push(...(centers.length<=32?centers:Array.from({length:32},(_,i)=>centers[Math.round(i*(centers.length-1)/31)])));
+        for(const ms of times){
+          probes.add(ms/step.duration);
+          const t=ms/step.duration;
+          if(t>0&&t<1&&!samples.some(v=>Math.abs(v-t)<1e-6))samples.push(t);
+        }
+        samples.sort((a,b)=>a-b);
+      }
+      const gaps=midpoints?reviewGaps(step):[];
+      const addSample=t=>{if(t!=null&&!samples.some(v=>Math.abs(v-t)<1e-8))samples.push(t)};
+      for(const gap of gaps)addSample(gap.at);
+      let observed=[];
+      if(step.expect?.length){
+        for(const rule of step.expect)addSample(rule.at??1);
+        const times=[...new Set([...samples,...Array.from({length:51},(_,k)=>k/50),
+          ...(step.score?.marks??[]).map(m=>m.ms/step.duration)])].sort((x,y)=>x-y);
+        observed=await p.evaluate(observeExpectations,{i,j,expect:step.expect,times});
+        for(const check of observed){
+          checks.push({scene:i+1,step:j+1,...check});
+          if(check.order&&!check.order.passed)addSample(check.order.targetAt);
+        }
+      }
+      samples.sort((a,b)=>a-b);
+      for(const [k,t] of samples.entries()){
+        const file=String(i+1).padStart(2,'0')+'-'+String(j+1).padStart(2,'0')+(t===1?'':'-t'+String(k+1).padStart(2,'0'))+'.png';
+        const seg=stops.findIndex(x=>x>=t);
+        const subjects=poses.slice(seg,seg+2).flatMap(p=>p?.nodes.filter(subject).map(n=>n.id)??[]);
+        const flags=await p.evaluate(({i,j,t,subjects})=>{
+          const api=window.motionDeck;
+          api.go(i,j);
+          if(t!==1) api.seek(t);
+          if(api.sceneIndex!==i||api.stepIndex!==j||api.progress!==t)throw Error('Unexpected playback position');
+          const stage=document.getElementById('stage').getBoundingClientRect();
+          const warnings=[], labels=[];
+          let visible=0,content=0,extent=0;
+          const empty=new Set();
+          const alpha=el=>+(el.style.opacity||el.getAttribute('opacity')||'1')*
+            +(el.closest('.dissolve-layer')?.dataset.weight??1);
+          for(const canvas of document.querySelectorAll('#stage canvas')){
+            const parent=canvas.parentNode;
+            if(alpha(parent)<.45)continue;
+            const thumb=document.createElement('canvas');
+            thumb.width=96;thumb.height=64;
+            const ctx=thumb.getContext('2d');
+            ctx.drawImage(canvas,0,0,96,64);
+            const pixels=ctx.getImageData(0,0,96,64).data;
+            if(!pixels.some((v,i)=>i%4===3&&v>0)){
+              empty.add(parent);warnings.push('empty 3D view: '+parent.dataset.id);
+            }
+            if(canvas.dataset.renderer!=='webgl2')warnings.push('software 3D fallback: '+parent.dataset.id);
+          }
+          for(const el of document.querySelectorAll('#stage [data-id]')){
+            if(alpha(el)<.45||empty.has(el))continue;
+            const name=el.dataset.id, bounds=el.getBoundingClientRect();
+            const stroke=el.getAttribute('stroke');
+            const pad=stroke&&stroke!=='none'?+el.getAttribute('stroke-width')*Math.hypot(el.getScreenCTM().a,el.getScreenCTM().b)/2:0;
+            if(!pad&&el.localName!=='image'&&(el.getAttribute('fill')==='none'||el.localName==='line'))continue;
+            const box=new DOMRect(bounds.x-pad,bounds.y-pad,bounds.width+2*pad,bounds.height+2*pad);
+            const w=Math.min(stage.right,box.right)-Math.max(stage.left,box.left);
+            const h=Math.min(stage.bottom,box.bottom)-Math.max(stage.top,box.top);
+            if(w>0&&h>0){
+              visible++;
+              if(subjects.includes(name)){content++;extent+=Math.hypot(w,h)}
+            }
+            if(box.x<stage.x-1||box.y<stage.y-1||box.right>stage.right+1||box.bottom>stage.bottom+1)
+              warnings.push('past edge: '+name);
+            if(el.tagName==='text'||el.hasAttribute('data-inline')||el.hasAttribute('data-formula')){
+              for(const [id,b] of labels) {
+                const dx=Math.min(box.right,b.right)-Math.max(box.left,b.left);
+                const dy=Math.min(box.bottom,b.bottom)-Math.max(box.top,b.top);
+                if(dx>3&&dy>4&&dx*dy>Math.min(box.width*box.height,b.width*b.height)*.08)
+                  warnings.push('check text overlap: '+id+' / '+name);
+              }
+              labels.push([name,box]);
+            }
+          }
+          if(!visible)warnings.push('empty frame');
+          else if(t<1&&!content&&subjects.length)warnings.push('no visible subject');
+          else if(i&&j===0&&t<1&&content&&extent<stage.width*.045)warnings.push('only small marks visible');
+          return warnings;
+        },{i,j,t,subjects});
+        flags.push(...await p.evaluate(screenChecks,{t,probe:midpoints&&[...probes].some(v=>Math.abs(v-t)<1e-6)}));
+        const concerns=gaps.filter(g=>Math.abs(g.at-t)<1e-8);
+        if(t>0&&t<1&&deck.formulas?.length)concerns.push(...await p.evaluate(mathRisks));
+        for(const item of concerns)risks.push({...item,scene:i+1,step:j+1,t,file});
+        for(const {rule,reasons,order} of observed){
+          if(!reasons.length)continue;
+          if(Math.abs(t-(rule.at??1))<1e-8)for(const reason of reasons)flags.push('expect '+rule.target+': '+reason);
+          if(order?.targetAt!=null&&!order.passed&&Math.abs(t-order.targetAt)<1e-8&&order.targetAt!==(rule.at??1))
+            flags.push('expect '+rule.target+': inspect first appearance before '+order.after);
+        }
+        // Only crossings inside a moving phrase or equation can be incidental.
+        // Keep the evidence and recheck both sides, bounded by the nearest stops.
+        const notes=[];
+        const crossings=flags.filter(msg=>/^(overlapping words|crossing terms):/.test(msg));
+        if(crossings.length&&midpoints&&step.duration&&!stops.includes(t)){
+          const nearby=new Set(),delta=140/step.duration;
+          try{
+            for(const side of [Math.max(stops[seg-1]??0,t-delta),Math.min(stops[seg],t+delta)]){
+              await p.evaluate(v=>window.motionDeck.seek(v),side);
+              for(const msg of await p.evaluate(screenChecks,{t:side}))nearby.add(msg);
+            }
+          }finally{await p.evaluate(v=>window.motionDeck.seek(v),t)}
+          for(const msg of crossings)if(!nearby.has(msg))notes.push(msg);
+        }
+        const buffer=await p.locator('#stage').screenshot({path:join(root,file)});
+        frames.push({file,scene:i+1,step:j+1,t,flags:flags.filter(msg=>!notes.includes(msg)),...(notes.length?{notes}:{})});
+        sheets.push([file,buffer]);
+      }
+    }
+    const page=await browser.newPage();
+    const film=[];
+    for(const b of boundaries.filter(b=>b.sceneChange)){
+      const idx=frames.findIndex(f=>f.scene===b.scene);
+      const shots=frames.filter(f=>f.scene===b.scene&&f.step===1);
+      const end=idx+shots.length-1;
+      const mid=shots.reduce((a,f)=>Math.abs(f.t-.5)<Math.abs(a.t-.5)?f:a);
+      film.push(sheets[idx-1],shots.length>1?sheets[frames.indexOf(mid)]:[b.kind==='cut'?'CUT':'endpoints only',sheets[end][1]],sheets[end]);
+    }
+    const attention=[];
+    const highlights=new Set(risks.map(r=>r.file));
+    for(const f of frames)if(f.flags.some(flag=>flag.startsWith('expect ')))highlights.add(f.file);
+    for(const [k,f] of frames.entries())if(highlights.has(f.file)){
+      // Context matters for both a calculation and a change of chapter.
+      attention.push(sheets[Math.max(0,k-1)],sheets[k],sheets[Math.min(k+1,sheets.length-1)]);
+    }
+    for(const [name,images] of [['sheet',sheets],['bridges',film],['attention',attention]])for(let k=0;k<images.length;k+=9){
+      const subset=images.slice(k,k+9);
+      await page.setViewportSize({width:3*524,height:Math.ceil(subset.length/3)*322});
+      await page.setContent('<style>body{margin:0;display:grid;grid-template-columns:repeat(3,524px);background:#19232e}figure{margin:0;padding:4px;color:#e1ebf5;font:13px/22px monospace}img{display:block;width:516px;height:291px;object-fit:contain}</style>'+
+        subset.map(([file,b])=>'<figure><img src="data:image/png;base64,'+b.toString('base64')+'">'+file+'</figure>').join(''));
+      await page.screenshot({path:join(root,name+'-'+(1+k/9)+'.png')});
+    }
+    return {...data,viewport,midpoints,checks,risks,errors,boundaries,frames};
+  }finally{await browser.close()}
+}

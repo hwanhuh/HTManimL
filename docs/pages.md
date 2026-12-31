@@ -1,0 +1,42 @@
+# The gallery on GitHub Pages
+
+[HTManimL](../README.md) keeps the authoring project and the hosted gallery on separate branches.
+
+| Branch | Contents |
+| --- | --- |
+| `main` | Engine, agent skill, editable sources, standalone HTML examples, gallery templates, tests, documentation and the separate conference talk |
+| `gh-pages` | Ready-to-serve static site at the branch root, including `index.html`, local assets, talks, authoring studies and `.nojekyll` |
+
+The two branches have independent histories. A commit on `main` never publishes a site. Open the root `index.html` after cloning the repository, or open a single file from [`examples/`](../examples/).
+
+## Prepare an update
+
+Use a clean checkout of `main` with Node.js 20+, Python 3.9+, Git and npm. After changing a talk or the engine, run `npm run examples` and commit the generated files with your edits. In a fresh clone with an existing remote `gh-pages` branch, run `git branch --track gh-pages origin/gh-pages` once. Keep this branch out of the active worktree.
+
+```sh
+npm ci
+npx playwright install chromium
+npm run pages:prepare -- --include-showcase
+```
+
+This builds the full gallery with 16 engine demos and Hwan Heo’s original 37-slide conference talk. The talk runs its own bilingual player and retains its own terms. For just the 16 demos, run `npm run pages:prepare` without the flag.
+
+The task builds the committed tree in a temporary directory. It ignores stale files in `dist/`. It checks the standalone examples, fonts, project-relative links, example launch, install prompt and direct slide links in Chromium before updating the local `gh-pages` ref. It does not push. If you use a remote other than GitHub, set `GITHUB_REPOSITORY=owner/repository` to specify the install URL.
+
+```sh
+git log -1 --oneline gh-pages
+git ls-tree -r --name-only gh-pages
+git push origin gh-pages
+```
+
+A normal push refuses divergent histories. If that happens, fetch the latest branch, fast-forward the local copy and rebuild. Keep site commits off `main`.
+
+## Hosting is a separate choice
+
+On a personal account a Pages site can be public even if its source repository is private. Check [Pages availability and plans](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) and [site visibility](https://docs.github.com/en/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site) first. The install prompt points to the source repository, so a visitor must have access to it.
+
+When ready to publish, open **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, select **`gh-pages`** and **`/ (root)`**, then save. See [GitHub's publishing source guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). Once enabled, future pushes to that branch update the site.
+
+## Refresh the README animation
+
+After `npm run gallery`, run `npm run docs:hero` with FFmpeg available on the command line. Set `FFMPEG` to use an alternate binary. The capture script samples the existing gallery on a wide canvas, then encodes a looping GIF. Its first frame doubles as the reduced-motion still.

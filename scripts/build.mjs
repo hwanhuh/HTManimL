@@ -1,0 +1,26 @@
+import {readdir, mkdir, writeFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {readDeck} from '../skills/htmaniml/scripts/lib/compile.mjs';
+import {bundle} from '../skills/htmaniml/scripts/lib/bundle.mjs';
+import {review} from '../skills/htmaniml/scripts/lib/review.mjs';
+
+process.chdir(fileURLToPath(new URL('..',import.meta.url)));
+// Keep the two short studies separate from the presentation gallery.
+await mkdir('dist/recipes',{recursive:true});
+for(const name of ['named-terms','bf16','bf16-together']){
+  const deck=await readDeck('skills/htmaniml/references/recipes/'+name+'.mjs');
+  await writeFile('dist/recipes/'+name+'.html',await bundle(deck));
+}
+for(const folder of ['examples','skills/htmaniml/examples']){
+  for (const name of (await readdir(folder)).sort().filter(f=>f.endsWith('.mjs'))){
+    const slug=name.slice(0,-4);
+    const deck=await readDeck(folder+'/'+name);
+    const target='dist/'+slug+'.html';
+    await writeFile(target,await bundle(deck));
+    const total=deck.scenes.reduce((n,s)=>n+s.steps.length,0);
+    console.log(target,deck.scenes.length+' scenes',total+' steps',deck.languages.join('/'));
+    if(process.argv.includes('--review')){
+      for(const lang of deck.languages)await review(target,'review/'+slug+'/'+lang,{lang,midpoints:true,strict:process.argv.includes('--strict')});
+    }
+  }
+}

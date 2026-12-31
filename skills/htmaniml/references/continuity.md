@@ -1,0 +1,74 @@
+# Directing a change of scene
+
+Write one line per adjacent pair before splitting the talk into chapters. Include the last **click** of the earlier scene, the common subject, a visible intermediate action and the first **click** of the next. Work out the actual values on both sides. For instance, an open box can turn into a square in a precise way.
+
+| Departure | What survives | Action | Arrival |
+| --- | --- | --- | --- |
+| An open cube viewed obliquely | The top four edges and the query point | Look straight down. Trace the projected rim while it is still visible. | A planar winding path with the same point |
+| One turn drawn around the point | The start, end and direction of travel | Open the loop by reducing curvature. Plot the unwrapped angle against the actual path parameter. | The measured change in angle |
+| An opening where winding reaches ½ | The **height** of the opening | Hold the marker, change coordinate frames, then show the two limiting distances. | A new quantity measured at the same height |
+| A theoretical forward traffic count | No common units or workload | Dissolve into a labeled view of the measured workload. | An end-to-end benchmark |
+
+Use a bridge when the audience can keep following the same item. A logo, title, decorative line or stage color cannot carry the explanation. When a transition would invent a correspondence, dissolve between independent views. Give the audience time to recognize a new subject before starting the next calculation. Avoid a series of spinning cameras. Often one shared mark and two quiet moves are enough.
+
+## Check the invariant in motion
+
+Name something that must stay true **between** clicks. Examples include a pen touching its path, a rod meeting both markers and the two copies of a seam describing the same point after closing. Sample 25%, 50% and 75%, then seek back. Check the locations, not just the presence of a drawing. For an SVG follower, compare the marker center and `path.getPointAtLength(path.getTotalLength())` after transforming each with its own `getScreenCTM()`. A screenshot checker cannot infer that relationship.
+
+When a long article includes several solvers, keep the chosen unknown visible. Try a fractional period, trace where it misses, solve a small integer case and close the loop in the original view. Say which assumptions make that reduction possible. Avoid suggesting that an illustration of pairing triangles implements a remesher.
+
+## Carry a count into a calculation
+
+In the [BF16 study](recipes/bf16.mjs), each tile represents a sample. Its ID includes the sample index so six copies of 126 remain distinct. First move the tiles to their final heights in separate columns. Then collapse the columns. The stack of six becomes the source of 6/8, with the histogram still visible while that frequency enters the calculation.
+
+Before adding another scene, identify the last moment a presenter needs to explain. A question that needs a reply deserves its own click. A quick gathering motion can be an automatic beat. If an example changes from eight demonstration values to a measured distribution from a large model, identify the new population and its source. The example's frequencies cannot establish that measurement. Use [review expectations](review.md#author-expectations) to check the displayed sample count, a critical intermediate value and which answer arrived first.
+
+## Transferring a moving marker
+
+When a marker moves from path A to the beginning of path B, put a short beat at the junction. Align both endpoints and switch `follow` while B is stationary. Then animate B’s `draw`. Changing the binding at the same moment as extending B blends two moving targets and the marker can lag behind the tip. Check the tip a quarter and three quarters of the way through the second path, including in reverse.
+
+## A complete example
+
+A marker on a 3D line becomes the pen drawing its projected length. The two drawings meet in stage coordinates. Keep the empty baseline as a reference while the pen moves. Save the code as a trusted module and build it with the CLI.
+
+```js
+export default ({view3d,rod3d,project3d,circle,polyline,group,bridge})=>{
+  const a=[-1.8,0,0], b=[1.8,0,0];
+  const rig=yaw=>view3d('rig',300,225,1000,500,{
+    objects:[rod3d('segment',a,b,.035,{color:'$muted'})],
+    camera:{yaw,pitch:0,fov:32,distance:5.5}
+  });
+  const pen=(x,y,options)=>circle('pen',x,y,12,{fill:'$accent2',...options});
+  const pinned=pen(0,0,{pin:{view:'rig',point:a}});
+  const before={nodes:[rig(55),pinned]};
+  const front=rig(0);
+  const line=[project3d(front,a),project3d(front,b)];
+  const measure=draw=>[
+    group('ruler',polyline('base',line,{stroke:'$line',strokeWidth:9})),
+    polyline('travel',line,{draw,strokeWidth:7}),
+    pen(...line[0],{follow:'travel'})
+  ];
+  const after=bridge(before,{nodes:measure(1)},{duration:2100,beats:[
+    {at:.44,keep:['pen'],nodes:[front]},
+    {at:.63,nodes:[...measure(0),{...front,opacity:.16}]}
+  ]});
+  return {title:'Projection',scenes:[
+    {title:'How long does this rod look?',steps:[before]},
+    {title:'Turn the rod parallel to the screen to see its full length.',steps:[after]}
+  ]};
+};
+```
+
+## Direct the eye
+
+- Draw only what the audience should track during a move. Preserve the previous frame long enough to establish the reference. Reveal the consequence after the subject arrives.
+- At a 3D/2D change, calculate the projected points and compare them to the first 2D coordinates. Keep a common stroke or dot visible as the underlying viewport recedes. Use `pin` for a moving camera. Use `follow` for a drawn curve. Place overlays after the viewport in paint order.
+- Make the interpolation tell the truth. A linearly blended ring and graph can fold through themselves. Compute intermediate curves from the angle or curvature. A discontinuity needs separate branches. A triangle projection can use the same barycentric lattice in both frames. Never animate through fabricated measurements.
+- Time one action across several beats with `in`, `linear`, `out` to avoid stopping at every sample. Use smooth stops at points where the viewer needs to reorient. Prefer clicks for conclusions that need reading time.
+- Inspect `bridges-*.png` first. Then scrub every change with moving objects, especially where several drawings cross. Watch it backward. At 25%, 50% and 75%, can you still name the mark and its units without the title? A surviving dot alone on a blank slide is often too little.
+- Read `report.json`. A linked segment is a structural hint. It cannot prove that two objects with the same ID really have the same meaning, or that the camera revealed the intended detail. For false positives inspect labels, symmetry, clipping, opacity and the actual projected size. Fix the drawing before considering a timing adjustment.
+
+
+## Bridge the wording too
+
+A beat inherits the destination text unless you override it. Keep a question visible while the evidence moves. Supply `caption:''` on intermediate beats or set `captionAt:.78` once on the arriving step to delay the answer across every beat. Check the reading in the middle of the shortest track. A trace head, moving symbol and reported value should agree. If a target is being created, keep its pin hidden until the geometry is in view.

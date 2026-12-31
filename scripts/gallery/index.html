@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="mark.svg">
+<title>HTManimL — Technical Ideas in Motion</title>
+<meta name="author" content="Hwan Heo">
+<meta name="description" content="Agent-native HTML animation for technical explanations. Create interactive slides, web embeds and MP4 videos from one editable source.">
+<link rel="stylesheet" href="gallery.css">
+<script src="gallery.js"></script>
+</head>
+<body>
+<div class="curtain" aria-hidden="true"></div>
+<button class="skip-intro" type="button" aria-label="Skip intro">Skip intro<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 5 5-5 5m6-10 5 5-5 5"/></svg></button>
+<header>
+  <a class="brand" href="./index.html" aria-label="HTManimL home"><img width="35" height="35" src="mark.svg" alt=""><span class="wordmark" aria-hidden="true">HTM<span class="infix"><em>a</em><em>n</em><em>i</em><em>m</em></span><span class="last">L</span></span></a>
+  <nav aria-label="Resources">
+    <a href="#examples">Examples</a>
+    <button class="keys" data-show="keys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6.5 9h.1m3.5 0h.1m3.5 0h.1m3.5 0h.1m-10.9 3h.1m3.5 0h.1m3.5 0h.1m3.5 0h.1M9 15h6"/></svg>Shortcuts</button>
+    <button class="icon theme" aria-label="Dark mode">
+      <svg class="moon" viewBox="0 0 24 24"><path d="M20.7 14.2A9 9 0 0 1 9.8 3.3a9 9 0 1 0 10.9 10.9Z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>
+    </button>
+  </nav>
+</header>
+<main>
+  <section id="intro" aria-labelledby="title">
+    <div class="copy">
+      <div class="identity">
+        <p class="tagline"><span>Agent-native</span> HTML animation</p>
+        <h1 id="title">Technical Ideas<br><em>in Motion.</em></h1>
+        <p class="pitch">Give your agent a concept. It plans the scenes, animates the math and diagrams, and checks the result in a browser.</p>
+        <p class="byline">
+          <span>Built by <a rel="author" href="https://hwan-h-heo.github.io/">Hwan Heo<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4H6m10 0v10"/></svg></a></span>
+        </p>
+      </div>
+      <section class="install" aria-labelledby="install-heading">
+        <h2 id="install-heading">Install HTManimL</h2>
+        <p>Ask your agent to install the skill from <a class="install-link" href="https://github.com/hwanhuh/HTManimL">GitHub</a>.</p>
+        <div class="actions">
+          <button class="primary copy-install">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="copy-symbol"><rect x="8" y="8" width="13" height="13" rx="2.7"/><path d="M15.5 4.7A2.6 2.6 0 0 0 13 3H5.6A2.6 2.6 0 0 0 3 5.6V13a2.6 2.6 0 0 0 1.7 2.5"/></g><path class="check-symbol" d="m4.5 12 5 5 10-10"/></svg>
+            <span aria-live="polite">Copy install prompt</span></button>
+          <a class="demo" href="gaussian-splatting.html#scene=1&amp;step=1" data-talk aria-label="Open demo from slide one — 3D Gaussian splatting">
+            Open demo
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></a>
+        </div>
+      </section>
+    </div>
+    <figure aria-label="From HTML lettering to a jellyfish and the surface area of a torus">
+      <div class="stage-anchor">
+        <div class="construction">
+          <canvas tabindex="0" aria-label="HTML opens into HTManimL. The letters become the Gaussian splatting jellyfish. Its points gather on a torus. A circle sweeps out a tube that bends into a torus. Opposite strips balance as it straightens. The surface unrolls to a rectangle with area 4π²Rr. Drag or use the arrow keys to orbit. Press Home or double-click to reset."></canvas>
+          <canvas class="splat-field" aria-hidden="true"></canvas>
+          <svg class="construction-lines" opacity="0" aria-hidden="true">
+            <path class="guide" />
+            <g class="pair" aria-hidden="true">
+              <path class="outside"/><path class="inside"/>
+              <g class="measure longer"><!-- math 2\pi(R+r) --></g>
+              <g class="measure shorter"><!-- math 2\pi(R-r) --></g>
+            </g>
+            <g class="measure small"><path/><circle r="3.5"/><!-- math r --></g>
+            <g class="measure large"><path/><circle r="3.5"/><!-- math R --></g>
+            <g class="measure length"><path/><!-- math 2\pi R --></g>
+            <g class="measure side"><path/><!-- math 2\pi r --></g>
+            <g class="measure times"><!-- math \times --></g>
+            <g class="measure equals"><!-- math = --></g>
+            <g class="measure result"><!-- math 4\pi^2 Rr --></g>
+          </svg>
+        </div>
+      </div>
+      <div class="scene-caption" aria-hidden="true"></div>
+      <figcaption>
+        <button class="icon spin" aria-label="Pause animation"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="pause" d="M7 4.5v11m6-11v11"/><path class="play" fill="currentColor" stroke-width="1.2" d="M6.2 4.7v10.6l8.6-5.3Z"/></svg></button>
+        <input class="playhead" type="range" min="0" max="38000" value="0" step="10" aria-label="Animation timeline">
+        <div class="chapters" role="group" aria-label="Preview chapters">
+          <button data-chapter="intro" aria-pressed="true">Intro</button>
+          <button data-chapter="splats" aria-pressed="false">Splats</button>
+          <button data-chapter="torus" aria-pressed="false">Torus</button>
+        </div>
+      </figcaption>
+    </figure>
+  </section>
+  <section id="examples" aria-labelledby="examples-heading">
+    <div class="explain">
+      <div><small>One source, three formats</small><p>“Show me why kernel fusion reduces memory traffic.”</p></div>
+      <div class="links">
+        <a href="fusion-story.html#scene=2&amp;step=4" data-talk>Slides <em>↗</em></a>
+        <a href="docs/fusion.html" data-talk>Interactive article <em>↗</em></a>
+        <a href="docs/fusion.mp4">MP4 <em>↗</em></a>
+      </div>
+    </div>
+    <div class="bar">
+      <h2 id="examples-heading">Examples <sup><!-- count --></sup></h2>
+      <label><select aria-label="Filter by topic"><option value="">All topics</option><option>Geometry</option><option>Systems</option><option>Math</option><option>Optics</option><option>Algorithms</option></select>
+        <svg viewBox="0 0 18 18"><path d="m5 7 4 4 4-4"/></svg></label>
+    </div>
+    <!-- feature -->
+    <div class="grid"><!-- examples --></div>
+  </section>
+</main>
+<footer><span>HTManimL &nbsp; v%%version%% &nbsp; · &nbsp; Inspired by <a href="https://www.manim.community/">Manim</a></span><a href="#top">Back to top ↑</a></footer>
+<dialog id="keys" aria-labelledby="keyTitle">
+  <form method="dialog"><button class="icon" aria-label="Close">×</button></form>
+  <h2 id="keyTitle">Presentation shortcuts</h2>
+  <p class="hint">Use these in the HTManimL examples. The conference talk has its own controls.</p>
+  <dl>
+    <dt>Previous or next step</dt><dd>← &nbsp; →</dd>
+    <dt>Replay a transition</dt><dd>R</dd>
+    <dt>Pause or resume</dt><dd>P</dd>
+    <dt>Open contents</dt><dd>O</dd>
+    <dt>Toggle timeline</dt><dd>T</dd>
+    <dt>Previous or next cue</dt><dd>[ &nbsp; ]</dd>
+    <dt>Fullscreen</dt><dd>F</dd>
+    <dt>Light or dark mode</dt><dd>D</dd>
+    <dt>English or Korean</dt><dd>L</dd>
+  </dl>
+</dialog>
+</body>
+</html>

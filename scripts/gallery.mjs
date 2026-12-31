@@ -1,0 +1,162 @@
+// Take clean detail views of the actual decks. No extra assets in the player.
+import {chromium} from 'playwright';
+import {copyFile,mkdir,readFile,writeFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import {mathCompiler} from '../skills/htmaniml/scripts/lib/math.mjs';
+process.chdir(fileURLToPath(new URL('..',import.meta.url)));
+
+const entries=[
+  // slug, title, category, scene, step, center x/y, framing width, visible layers, optional time
+  ['gaussian-splatting','3D Gaussian splatting','Geometry',0,0,1118,429,1430,/^slab\d$/],
+  ['quad-remesh','Quad remeshing','Geometry',0,1,1124,287,988,/^(quadPhoto|armGuide|armTip|armFocus)$/],
+  ['flow-matching','Flow matching','Math',0,0,1103,442,1515,/^(source|goal|stream|phase|sampleRoute|bead)/],
+  ['fusion-story','From three kernels to one','Systems',2,0,558,491,1085,/^(op-|load-|store-|bypass-|envelope|dispatch-|launch-|memory|formula|register|read-|write-)/],
+  ['bf16-triton','BF16 packing and Triton decode','Systems',2,2,901,460,1250,/^(tag|lo\d|hi\d|return\d)/],
+  ['flash-attention','FlashAttention','Systems',0,0,1155,402,1275,/^(s-cell|p-cell|drop)/],
+  ['gwn','Generalized winding numbers','Geometry',5,2,418,479,1110,/^sphere-view/],
+  ['descent','Gradient descent','Math',2,1,1094,404,1190,/^graph$/],
+  ['morph','Mesh morphing','Geometry',1,0,1135,451,1300,/^(model|orbit|tick)/],
+  ['conics','Conic sections','Math',3,3,435,515,1310,/^(area|half|asymptote|line-name|AB|AF|BF|AH|right-|bisect-|pt-|label-|side-|[abh][hf]-val)/],
+  ['dolly','The dolly zoom','Optics',0,0,1025,444,1050,/^studio$/],
+  ['spatial','Sparse 3D attention','Systems',0,0,800,449,1580,/^[AB]-?\d/],
+  ['wheel','The wagon-wheel effect','Optics',2,1,800,476,1580,/^(real-|near-|index|turn-)(?!which|value)/],
+  ['shift','Softmax invariance','Math',0,2,795,456,1460,/^(?!@)/],
+  ['kernel-fusion','One kernel, two reads','Systems',0,0,1130,428,1280,/^(source|trace|cap|read)/],
+  ['hanoi','Towers of Hanoi','Algorithms',0,2,800,491,1640,/^(?!@)/,.53]
+];
+const folder='scripts/gallery',asset='skills/htmaniml/assets';
+await mkdir('dist/posters',{recursive:true});
+const talk='dist/showcase/faster-inference-fewer-bytes.html';
+const source='showcase/faster-inference-fewer-bytes.html';
+if(existsSync(source)){
+  await mkdir('dist/showcase',{recursive:true});
+  await copyFile(source,talk);
+}
+const feature=existsSync(source)?await readFile(folder+'/feature.html','utf8'):'';
+const repo=process.env.HTMANIML_PAGES==='1'?(process.env.GITHUB_REPOSITORY||''):'';
+if(repo&&!/^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(repo))throw Error('Invalid repository name');
+await copyFile(folder+'/mark.svg','dist/mark.svg');
+// The wordmark and the splat mask must use the same font on the first
+// frame. Inline its 24 KB face so offline WebKit needs no CORS preload.
+const font=await readFile(asset+'/manrope-variable-latin.woff2','base64');
+const css=await readFile(folder+'/gallery.css','utf8');
+const styles=css.replace('url(manrope-variable-latin.woff2)','url(data:font/woff2;base64,'+font+')');
+await writeFile('dist/gallery.css',styles);
+for(const name of ['manrope-variable-latin.woff2','manrope-OFL.txt'])await copyFile(asset+'/'+name,'dist/'+name);
+
+// Share the actual deck easing and TeX compiler. The gallery also runs on
+// file: without loading ES modules or asking for a network connection.
+const clock=(await readFile(asset+'/clock.mjs','utf8')).replace(/^export /gm,'');
+const particles=(await readFile('examples/gaussian-splatting/cloud.mjs','utf8')).replace(/^export /gm,'');
+const cloud=particles+'\n'+await readFile(folder+'/scatter.js','utf8');
+const scene=await readFile(folder+'/construction.js','utf8');
+const player=(await readFile(folder+'/gallery.js','utf8'))
+  .replace('// @motion-runtime',()=>clock).replace('// @cloud',()=>cloud)
+  .replace('// @construction',()=>scene);
+await writeFile('dist/gallery.js',player);
+const math=mathCompiler();
+function markup(spec){
+  if(typeof spec==='string')return spec;
+  const [tag,props,children]=spec;
+  return '<'+tag+Object.entries(props).map(([k,v])=>' '+k+'="'+v+'"').join('')+'>'+
+    children.map(markup).join('')+'</'+tag+'>';
+}
+function formula(tex){
+  const f=math.formulas[math.compile(tex,true,'gallery')];
+  const [x,y,w,h]=f.box;
+  return '<g class="math" data-width="'+w+'"><g transform="translate('+(-x-w/2)+' '+(-y-h/2)+')">'+
+    f.parts.map(markup).join('')+'</g></g>';
+}
+const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader']});
+const cards=[];
+try{
+  const p=await browser.newPage({viewport:{width:1600,height:1000},reducedMotion:'reduce'});
+  for(const [slug,title,category,i,j,x,y,w,layers,time] of entries){
+    let steps;
+    for(const mode of ['light','dark']){
+      const url=pathToFileURL(resolve('dist/'+slug+'.html'));
+      url.searchParams.set('theme',mode);
+      await p.goto(url.href);
+      steps=await p.evaluate(async ({i,j,x,y,w,layers,time,mode})=>{
+        await window.motionDeckReady;
+        await document.fonts.ready;
+        if(motionDeck.lang!=='en'||motionDeck.theme!==mode)throw Error('Unexpected example defaults');
+        motionDeck.go(i,j);
+        if(time!=null)motionDeck.seek(time);
+        const stage=document.getElementById('stage'),pattern=new RegExp(layers);
+        const marks=[...stage.querySelectorAll('[data-id]')];
+        if(!marks.some(m=>pattern.test(m.dataset.id)))throw Error('Empty poster');
+        for(const mark of marks)if(!pattern.test(mark.dataset.id))mark.style.display='none';
+        const card=document.createElement('div');
+        Object.assign(card.style,{position:'fixed',inset:'0 auto auto 0',width:'900px',height:'490px',
+          overflow:'hidden',background:mode==='light'?'#f1f4f4':'#191d23'});
+        const scale=900/w;
+        Object.assign(stage.style,{position:'absolute',width:'1600px',height:'900px',background:'transparent',
+          transformOrigin:'0 0',transform:'scale('+scale+')',left:450-x*scale+'px',top:245-y*scale+'px'});
+        document.body.append(card);card.append(stage);
+        document.getElementById('deckPlayer').remove();
+        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+        return JSON.parse(document.getElementById('motion-data').textContent).scenes.flatMap(s=>s.steps).length;
+      },{i,j,x,y,w,layers:layers.source,time,mode});
+      await p.screenshot({path:'dist/posters/'+slug+'-'+mode+'.png',clip:{x:0,y:0,width:900,height:490}});
+    }
+    cards.push(`<article data-category="${category}"><a href="${slug}.html" data-talk>
+      <div class="poster"><img data-poster="posters/${slug}-light.png" decoding="async" width="900" height="490" loading="${cards.length<3?'eager':'lazy'}" alt=""><span aria-hidden="true">↗</span></div>
+      <h3>${title}</h3><p>${category}<span></span>${steps} steps</p>
+    </a></article>`);
+  }
+  // This talk predates the engine and runs its own bilingual player.
+  if(feature){
+    await p.setViewportSize({width:960,height:540});
+    await p.goto(pathToFileURL(resolve(talk)).href);
+    await p.waitForSelector('#stage[data-fitted]');
+    await p.evaluate(async()=>{
+      await document.fonts.ready;
+      document.getElementById('navigation').style.display='none';
+      window.deck.go(0,true);
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    });
+    await p.screenshot({path:'dist/posters/conference.png'});
+  }
+}finally{await browser.close()}
+const template=(await readFile(folder+'/index.html','utf8')).replace(/<!-- math (.*?) -->/g,(_,tex)=>formula(tex));
+const version=JSON.parse(await readFile('package.json','utf8')).version;
+const gallery=template.replace('<!-- examples -->',()=>cards.join('\n'))
+  .replace('<!-- feature -->',()=>feature).replace('<!-- count -->',cards.length+Number(!!feature))
+  .replace('class="install-link" href="https://github.com/hwanhuh/HTManimL"',repo?
+    'class="install-link" href="https://github.com/'+repo+'"':
+    'class="install-link" data-skill="../skills/htmaniml/" href="https://github.com/hwanhuh/HTManimL"')
+  .replaceAll('%%version%%',version)
+  .replace(/<img data-poster="[^"]+"[^>]*>/g,img=>img+'<noscript>'+img.replace('data-poster=','src=')+'</noscript>');
+await writeFile('dist/index.html',gallery);
+
+// Keep the article and clip available both in a checkout and under a Pages base path.
+await mkdir('dist/docs',{recursive:true});
+for(const name of ['fusion.js','fusion.mp4'])await copyFile('docs/'+name,'dist/docs/'+name);
+const article=await readFile('docs/fusion.html','utf8');
+await writeFile('dist/docs/fusion.html',article.replaceAll('../examples/','../')
+  .replaceAll('../scripts/gallery/','../').replaceAll('../skills/htmaniml/assets/','../'));
+
+// The source checkout should open directly, even before npm ci. Keep each
+// presentation standalone and reuse the Pages gallery's render and controls.
+if(process.argv.includes('--sync-examples')){
+  await mkdir('docs/posters',{recursive:true});
+  for(const [name] of entries){
+    await copyFile('dist/'+name+'.html','examples/'+name+'.html');
+    for(const mode of ['light','dark']){
+      const poster='posters/'+name+'-'+mode+'.png';
+      await copyFile('dist/'+poster,'docs/'+poster);
+    }
+  }
+  if(feature)await copyFile('dist/posters/conference.png','docs/posters/conference.png');
+  const entry=gallery
+    .replaceAll('"mark.svg"','"scripts/gallery/mark.svg"')
+    .replace('data-skill="../skills/htmaniml/"','data-skill="skills/htmaniml/"')
+    .replace(/(src|data-poster)="posters\//g,'$1="docs/posters/')
+    .replace(/href="([\w-]+\.html(?:#[^"]*)?)" data-talk/g,'href="examples/$1" data-talk')
+    .replace('<link rel="stylesheet" href="gallery.css">',()=>'<style>'+styles+'</style>')
+    .replace('<script src="gallery.js"></script>',()=>'<script>'+player+'</script>');
+  await writeFile('index.html','<!-- Generated by npm run examples. Edit scripts/gallery instead. -->\n'+entry);
+}
