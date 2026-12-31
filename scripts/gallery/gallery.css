@@ -241,12 +241,16 @@ html[data-system-font]{--face:system-ui,sans-serif}
 html[data-boot] body{opacity:0;pointer-events:none}
 html[data-boot][data-launch]{background:#090f14}
 html[data-launch]{overflow:hidden;overscroll-behavior:none;scroll-behavior:auto}
+/* Keep the backdrop below the whole layout, even when WebKit composites
+   the intro grid separately from its moving SVG and WebGL descendants. */
+html[data-launch] body{isolation:isolate}
 html[data-launch] .curtain{
-  display:block;position:fixed;inset:0;z-index:5;
+  display:block;position:absolute;inset:0 0 auto;height:100vh;height:100dvh;
+  z-index:-1;pointer-events:none;
   background:radial-gradient(ellipse at 50% 48%,#111d24 0%,#0b131a 52%,#080e13 100%);
 }
 html[data-launch] .construction{
-  --ink:#f3f7f8;--accent:#62e2bf;z-index:6;pointer-events:none;will-change:transform
+  --ink:#f3f7f8;--accent:#62e2bf;pointer-events:none
 }
 html[data-launch] :is(header,.identity,.install,.scene-caption,figcaption,#examples,footer){
   opacity:var(--enter,0);transform:translateY(calc((1 - var(--enter,0))*17px))

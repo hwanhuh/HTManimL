@@ -1,5 +1,6 @@
 // Take clean detail views of the actual decks. No extra assets in the player.
 import {chromium} from 'playwright';
+import {createHash} from 'node:crypto';
 import {copyFile,mkdir,readFile,writeFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -129,7 +130,12 @@ const gallery=template.replace('<!-- examples -->',()=>cards.join('\n'))
   .replaceAll('%%version%%',version)
   .replaceAll('%%repo%%',repo || 'hwanhuh/HTManimL')
   .replace(/<img data-poster="[^"]+"[^>]*>/g,img=>img+'<noscript>'+img.replace('data-poster=','src=')+'</noscript>');
-await writeFile('dist/index.html',gallery);
+// A returning visitor must load the styles and opening code for this build.
+// Leave the offline gallery's relative file paths intact.
+const assetURL=(file,data)=>file+'?v='+createHash('sha256').update(data).digest('hex').slice(0,12);
+await writeFile('dist/index.html',repo?gallery
+  .replace('"gallery.css"','"'+assetURL('gallery.css',styles)+'"')
+  .replace('"gallery.js"','"'+assetURL('gallery.js',player)+'"'):gallery);
 
 // Keep the article and clip available both in a checkout and under a Pages base path.
 await mkdir('dist/docs',{recursive:true});

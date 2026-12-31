@@ -24,6 +24,39 @@ async function visibleRed(page){
   },img);
 }
 export function runViewportTests(engine,options={}){
+  test(engine.name()+' paints the first logo and jellyfish above the intro backdrop',async t=>{
+    const b=await engine.launch(options);
+    t.after(()=>b.close());
+    const p=await b.newPage({viewport:{width:960,height:600},colorScheme:'light',reducedMotion:'no-preference'});
+    await p.goto(new URL('../index.html',import.meta.url).href);
+    // Model a separately composited grid. Child z-index cannot escape it.
+    await p.addStyleTag({content:'#intro{isolation:isolate}'});
+    for(const ms of [600,4400]){
+      await p.waitForFunction(t=>Number(document.querySelector('.playhead').value)>=t,ms);
+      assert.ok(await p.locator('html[data-launch]').count());
+      const image=await p.screenshot({clip:{x:210,y:130,width:540,height:340}});
+      const [white,blue]=await p.evaluate(async data=>{
+        const img=new Image();
+        img.src='data:image/png;base64,'+data;
+        await img.decode();
+        const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+        ctx.drawImage(img,0,0,160,100);
+        const pixels=ctx.getImageData(0,0,160,100).data;
+        let white=0,blue=0;
+        for(let i=0;i<pixels.length;i+=4){
+          if(Math.min(pixels[i],pixels[i+1],pixels[i+2])>200)white++;
+          if(pixels[i+2]>120&&pixels[i+2]-pixels[i]>50)blue++;
+        }
+        return [white,blue];
+      },image.toString('base64'));
+      if(ms===600)assert.ok(white>200&&white<10000,'missing logo, white pixels: '+white);
+      else assert.ok(blue>200,'missing jellyfish, blue pixels: '+blue);
+    }
+    await p.mouse.click(480,300);
+    assert.equal(await p.locator('html[data-launch]').count(),0);
+    assert.ok(await p.locator('.copy-install').isEnabled());
+  });
+
   test(engine.name()+' keeps projected text, connectors and unchanged equations continuous',async t=>{
     const b=await engine.launch(options);
     t.after(()=>b.close());
