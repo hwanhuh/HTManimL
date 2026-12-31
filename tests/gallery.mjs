@@ -72,8 +72,18 @@ test('one source links to the slides, offline figure and MP4 in both galleries',
 
 test('the demo opens on the jellyfish, with a portrait tip confined to its first step',async t=>{
   const p=await gallery(t,{viewport:{width:390,height:844},colorScheme:'dark',isMobile:true,hasTouch:true});
+  const repo=p.locator('header').getByRole('link',{name:/GitHub/});
+  assert.equal(await repo.getAttribute('href'),'https://github.com/hwanhuh/HTManimL');
   for(const width of [320,390,701,920,1366]){
     await p.setViewportSize({width,height:844});
+    const target=await repo.boundingBox();
+    assert.ok(target && target.width>=44 && target.height>=44);
+    assert.ok(await repo.locator('svg').isVisible());
+    assert.equal(await repo.locator('span').isVisible(),width>700);
+    assert.ok(await repo.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }));
     const byline=await p.locator('.byline').boundingBox();
     assert.ok(byline && byline.x>=0 && byline.x+byline.width<=width && byline.height>0 && byline.height<40);
     const report=await p.evaluate(()=>{

@@ -125,9 +125,7 @@ const template=(await readFile(folder+'/index.html','utf8')).replace(/<!-- math 
 const version=JSON.parse(await readFile('package.json','utf8')).version;
 const gallery=template.replace('<!-- examples -->',()=>cards.join('\n'))
   .replace('<!-- feature -->',()=>feature).replace('<!-- count -->',cards.length+Number(!!feature))
-  .replace('class="install-link" href="https://github.com/hwanhuh/HTManimL"',repo?
-    'class="install-link" href="https://github.com/'+repo+'"':
-    'class="install-link" data-skill="../skills/htmaniml/" href="https://github.com/hwanhuh/HTManimL"')
+  .replace('class="install-link"',repo?'class="install-link"':'class="install-link" data-skill="../skills/htmaniml/"')
   .replaceAll('%%version%%',version)
   .replaceAll('%%repo%%',repo || 'hwanhuh/HTManimL')
   .replace(/<img data-poster="[^"]+"[^>]*>/g,img=>img+'<noscript>'+img.replace('data-poster=','src=')+'</noscript>');

@@ -17,6 +17,7 @@ test('the standalone Pages checkout opens offline and links to the skill reposit
   await p.goto(file('index.html'));
   await p.waitForSelector('.playhead[aria-valuetext]');
   assert.equal(await p.locator('.install-link').evaluate(n=>n.href),'https://github.com/'+repo);
+  assert.equal(await p.locator('header .repo').evaluate(n=>n.href),'https://github.com/'+repo);
   assert.equal(await p.locator('.copy-install').getAttribute('title'),'Install the htmaniml skill from https://github.com/'+repo);
   const urls=await p.locator('article a').evaluateAll(elements=>elements.map(a=>a.href));
   assert.equal(await p.locator('.grid a[data-talk]').count(),16);
