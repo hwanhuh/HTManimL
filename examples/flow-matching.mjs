@@ -53,7 +53,7 @@ for(let i=qs.length-1;i>0;i--){
   [pairOrder[i],pairOrder[j]]=[pairOrder[j],pairOrder[i]];
 }
 
-export default function({text,numberText,math,tex,line,polyline,circle,group}) {
+export default function({text,numberText,math,tex,line,polyline,circle,group,expr}) {
   const ink='$ink',muted='$muted',bg='$bg',light='$line',blue='$accent',hot='$accent2';
   const sea='#007c72',iris='#5947b8',medium='#7894ae',glow='#fbc1a2';
   const appearance={
@@ -303,29 +303,38 @@ export default function({text,numberText,math,tex,line,polyline,circle,group}) {
     ring('badEnd',at(1,1),11,hot)];
   const odeEq=tex`\dot Y_t=u_t(Y_t)`;
   const answerEq=tex`Y_t=t+2s_t`;
-  const measure=t=>[
+  // A single clock drives the whole sweep. The 41 vertices describe space,
+  // so changing the speed never requires another drawing of the scene.
+  const {add,sub,mul,div}=expr;
+  const project=(t,y)=>[add(plot[0],mul(plot[1]-plot[0],t)),sub(plot[2],mul(plot[3],y))];
+  const widthAt=t=>expr.sqrt(add(expr.pow(sub(1,t),2),mul(t,t)));
+  const sampleAt=(t,width=widthAt(t))=>project(t,add(t,mul(2,width)));
+  const derive={
+    width:widthAt('t'),point:sampleAt('t','width'),
+    velocity:add(1,div(mul(2,sub(mul(2,'t'),1)),'width'))
+  };
+  const level=k=>project('t',add('t',mul(k,'width')));
+  const segment=(id,from,to,c,w,o)=>L(id,[0,0],[0,0],c,w,{...o,bind:{from,to}});
+  const measure=[
     L('meanPath',at(0,0),at(1,1),blue,2.5,{dash:'3 7',opacity:.82}),
-    L('distance',at(t,t),at(t,flow(t,2)),sea,3.5),
-    [0,1,2].map((k,j)=>{
-      const [a,b]=at(t,flow(t,k));
-      return L('distanceTick'+j,[a-11,b],[a+11,b],sea,3.5);
-    }),
-    [0,1].map(j=>{
-      const [a,b]=at(t,flow(t,j+.5));
-      return M('spread'+j,a+23,b,'s_t',26,sea);
-    })
+    segment('distance',level(0),'point',sea,3.5),
+    [0,1,2].map(k=>segment('distanceTick'+k,sub(level(k),[11,0]),add(level(k),[11,0]),sea,3.5)),
+    [0,1].map(j=>M('spread'+j,0,0,'s_t',26,sea,{bind:{position:add(level(j+.5),[23,0])}}))
   ];
-  function pathAt(t,full=true){
-    const y=flow(t,2),v=u(t,y),dt=.135;
-    return [base(.7),field('all',.37),initial(),clock(t),measure(t),
-      P('sampleRoute',along(40,q=>at(q*t,flow(q*t,2))),hot,5.5),
-      ring('origin',at(0,2),10,hot),
-      // Move a segment along the tangent, keeping its tip on the chart near t=1.
-      vector('slope',t-dt*t,y-dt*t*v,v,dt,hot,6),
-      focus('bead0',at(t,y),12),head(tr('Follow the current velocity','현재 위치의 속도를 따라가면')),
-      valueTime(t),eq('ode',426,odeEq,42,blue),rule(496),
-      full&&eq('solution',577,answerEq,42,hot)];
-  }
+  // Slide the arrow along its tangent to keep the tip inside the plot.
+  const tangent=d=>add('point',mul(d,[plot[1]-plot[0],mul(-plot[3],'velocity')]));
+  const [stem,timePoint]=clock(0),[timeLabel,timeNumber]=valueTime(0);
+  const sampleNodes=[base(.7),field('all',.37),initial(),
+    {...stem,bind:{x1:expr.x('point'),x2:expr.x('point')}},{...timePoint,bind:{x:expr.x('point')}},
+    measure,
+    P('sampleRoute',[],hot,5.5,{bind:{points:along(40,q=>q===1?'point':sampleAt(mul(q,'t')))}}),
+    ring('origin',at(0,2),10,hot),
+    segment('slope',tangent(mul(-.135,'t')),tangent(mul(.135,sub(1,'t'))),hot,6,{arrow:true}),
+    focus('bead0',[0,0],12,hot,{bind:{position:'point'}}),
+    head(tr('Follow the current velocity','현재 위치의 속도를 따라가면')),
+    timeLabel,{...timeNumber,bind:{number:'t'}},
+    eq('ode',426,odeEq,42,blue),rule(496),eq('solution',577,answerEq,42,hot)
+  ];
   const timeSteps=(a,b,frame,n)=>range(n-1).map(j=>{
     const q=(j+1)/n;
     return {at:q,nodes:frame(lerp(a,b,q)),ease:'linear'};
@@ -336,7 +345,7 @@ export default function({text,numberText,math,tex,line,polyline,circle,group}) {
       eq('u0',347,tex`u_0(2)=-1`,42,hot),eq('euler',440,tex`2+1\cdot(-1)=1`,41,hot),
       rule(526),body(tr('Extending this first arrow\nleads to the old training partner.','처음 화살표를 그대로 연장하면\n처음 학습 쌍의 끝점에 닿습니다.'),627)],
       tr('This is a numerical prediction. Can the velocity stay fixed for the entire trip?','한 걸음으로 계산한 예측값입니다. 이동하는 동안 속도는 계속 같을까요?'),1540),
-    stop([base(.7),field('all',.37),initial(),clock(0),measure(0),
+    stop([base(.7),field('all',.37),initial(),clock(0),measure,
       vector('slope',0,2,-1,.135,hot,6),focus('bead0',at(0,2),12),
       head(tr('Measure from the blue mean line','파란 평균선에서 거리 재기'),231),
       eq('ds',314,tex`\dot s_t=\frac{2t-1}{s_t}`,34),
@@ -344,14 +353,13 @@ export default function({text,numberText,math,tex,line,polyline,circle,group}) {
       rule(526),eq('ratio',610,tex`\frac{d}{dt}\!\left(\frac{Y_t-t}{s_t}\right)=0`,37,sea),
       body(tr('The standardized distance is fixed.','표준편차 단위로 잰 거리가 일정합니다.'),717,{size:24})],
       tr('Rewrite the velocity using the changing standard deviation. The sample starts two standard deviations above the mean.','표준편차의 변화율로 속도를 다시 씁니다. 샘플은 평균보다 표준편차의 두 배만큼 높은 곳에서 출발합니다.'),1710,
-      {title:tr('How far above the mean is our sample?','샘플은 평균에서 얼마나 떨어져 있을까요?'),
+      {params:{t:0},derive,title:tr('How far above the mean is our sample?','샘플은 평균에서 얼마나 떨어져 있을까요?'),
        timeline:{tracks:[{target:['ds','ode'],from:360,to:1060,stagger:175,label:'Rewrite the velocity'},
          {target:'ratio',from:875,to:1550,label:'Hold the standardized distance'}]}}),
-    stop([pathAt(0),body(tr('The sample stays two standard\ndeviations above the mean.','샘플은 평균보다 표준편차의\n두 배만큼 위에 있습니다.'),686)],
+    stop([sampleNodes,body(tr('The sample stays two standard\ndeviations above the mean.','샘플은 평균보다 표준편차의\n두 배만큼 위에 있습니다.'),686)],
       tr('The orange dashed line keeps the one-step prediction visible. The solid path follows the field at every instant.','주황색 점선은 한 걸음 예측입니다. 실선은 매 순간 현재 위치에서 속도를 다시 구해 따라갑니다.'),1370,
-      {title:tr('Read a fresh arrow at each position','위치가 바뀔 때마다 새 화살표를 읽습니다')}),
+      {params:{t:0},derive,title:tr('Read a fresh arrow at each position','위치가 바뀔 때마다 새 화살표를 읽습니다')}),
     ...[.25,.5,1].map((t,i)=>{
-      const a=[0,.25,.5][i];
       const titles=[tr('The initial fall slows down','처음의 내리막이 완만해집니다'),
         tr('Halfway, the sample is already climbing','절반이 지났을 때 이미 올라가고 있습니다'),
         tr('The flow ends at 3','흐름은 3에서 끝납니다')];
@@ -359,10 +367,20 @@ export default function({text,numberText,math,tex,line,polyline,circle,group}) {
         tr('Every arrow in this middle column has slope 1, including the arrow on our trajectory.','중간 열에서는 우리 궤적 위의 화살표를 포함해 모든 화살표의 기울기가 1입니다.'),
         tr('The exact ODE finishes two units above the one-step prediction. It never had to keep the original partner.','정확한 ODE 해는 한 걸음 예측보다 두 칸 위에서 끝납니다. 처음 학습 쌍의 끝점에 도착할 필요는 없습니다.')];
       const reading=[tex`u_{1/4}(Y_{1/4})\approx -0.265`,tex`Y_{1/2}=\tfrac12+\sqrt2`,tex`Y_1=1+2=3`][i];
-      const frame=q=>pathAt(q);
-      return stop([frame(t),eq('reading'+i,687,reading,35,hot,{delay:.28})],
-        captions[i],i===2?2800:1880,{title:titles[i],ease:'linear',captionAt:.74,
-          beats:timeSteps(a,t,frame,i===2?6:3).map(b=>({...b,title:tr('Follow the local velocity','각 지점의 속도를 따라갑니다')}))});
+      const duration=i===2?2800:1880;
+      const times=[.17,.5,.83],modelTime=q=>lerp([0,.25,.5][i],t,q);
+      return stop([sampleNodes,eq('reading'+i,687,reading,35,hot,{delay:.8})],
+        captions[i],duration,{params:{t},derive,title:titles[i],ease:'linear',captionAt:.74,
+          expect:[
+            {target:'bead0',at:times,equals:q=>at(modelTime(q),flow(modelTime(q),2)),tolerance:.05},
+            {target:'sampleRoute',anchor:'end',at:times,distanceTo:'bead0',equals:0,tolerance:.05},
+            {target:'timeR',at:times,equals:modelTime,tolerance:.005}
+          ],
+          timeline:{tracks:[
+            {target:'@param.t',label:'Model time'},
+            {target:i?'reading'+(i-1):'explain',to:duration*.12},
+            {target:'@title',keys:[[220,.5],['end-380',.5]]}
+          ]}});
     })
   ]);
 
