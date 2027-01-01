@@ -287,10 +287,14 @@ function motionEase(t,ease){
   return t*t*t*(10+t*(-15+6*t));
 }
 function trackAt(keys,ms){
-  if(ms<=keys[0][0])return keys[0][1];
+  // Converting a playback fraction to milliseconds can round slightly
+  // past a cue. Keep a scheduled zero exactly zero in the term inspector.
+  const tolerance=Number.EPSILON*Math.max(1,keys.at(-1)[0])*4;
+  if(ms<=keys[0][0]+tolerance)return keys[0][1];
   for(let i=1;i<keys.length;i++){
     const [end,b,ease]=keys[i], [start,a]=keys[i-1];
-    if(ms<=end)return a+(b-a)*motionEase((ms-start)/(end-start),ease);
+    if(Math.abs(ms-end)<=tolerance)return b;
+    if(ms<end)return a+(b-a)*motionEase((ms-start)/(end-start),ease);
   }
   return keys.at(-1)[1];
 }
