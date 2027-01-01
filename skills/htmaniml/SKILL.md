@@ -75,4 +75,6 @@ Check each language and, when supported, the hardest frames in both themes. Use 
 
 ## When the user wants video
 
-Read [video.md](references/video.md). Render the requested talk or range with `node "$SKILL/scripts/deck.mjs" render talk.html talk.mp4`. Check the encoded frames at formula moves and scene changes before sharing. Keep the interactive HTML and source. For a live orbit or a presenter’s own pacing, explain **T → Record** and **V** to save. Both modes are silent.
+Read [video.md](references/video.md). Render the requested talk or range with `node "$SKILL/scripts/deck.mjs" render talk.html talk.mp4`. For a local voice recording, align step cues and captions to each language in a [narration file](references/video.md#sync-a-local-recording). Pass `--narration cues.json --lang en`. Check the first word, an arrival and the end of each clip. For repeated exports use a [local frame cache](references/render-cache.md) with `--cache .htmaniml-frames`.
+
+Check the encoded frames at formula moves and scene changes before sharing. Keep the interactive HTML and source. For a silent live capture of an orbit or the presenter’s own pacing, use **T → Record** and **V** to save.

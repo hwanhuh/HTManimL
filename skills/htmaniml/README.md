@@ -42,7 +42,7 @@ Edit a copy of an example or read the [authoring guide](references/authoring.md)
 
 ## Export video
 
-For a silent MP4, run `node scripts/deck.mjs render dolly.html dolly.mp4` with Playwright Chromium and FFmpeg installed. For a live take, press **T** and select **Record** in a browser with tab capture. See [video export](references/video.md) for setup, clips and quality settings.
+For an MP4, run `node scripts/deck.mjs render dolly.html dolly.mp4` with Playwright Chromium and FFmpeg installed. Add `--narration cues.json` to [sync a recording and captions](references/video.md#sync-a-local-recording). Use `--cache .htmaniml-frames` to [reuse unchanged frames](references/render-cache.md). For a silent live take, press **T** and select **Record** in a browser with tab capture. See [video export](references/video.md) for setup, clips and quality settings.
 
 ## License
 

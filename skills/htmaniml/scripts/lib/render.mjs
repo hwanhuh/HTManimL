@@ -6,14 +6,18 @@ import {parseArgs} from 'node:util';
 import {bundle} from './bundle.mjs';
 import {readDeck} from './compile.mjs';
 import {defaultJobs,writeMovie} from './movie.mjs';
+import {planNarration,checkRecording,muxNarration} from './narration.mjs';
 
 export const renderUsage=`  node deck.mjs render talk.html|talk.mjs movie.mp4
-       [--from SCENE.STEP] [--to SCENE.STEP] [--hold 1200] [--fps 30]
-       [--size 1080p] [--theme dark|light] [--lang en] [--jobs N] [--crf 16]
-  Scenes and steps start at 1. Hold times are milliseconds. Requires Playwright Chromium and FFmpeg.`;
+       [--from SCENE.STEP] [--to SCENE.STEP] [--hold 1200 | --narration cues.json] [--fps 30]
+       [--size 1080p] [--theme dark|light] [--lang en] [--jobs N] [--crf 16] [--cache DIR]
+  Scenes and steps start at 1. Times are milliseconds.
+  --narration uses local audio, step cues and captions for the selected language.
+  --cache reuses unchanged frames across exports.
+  Requires Playwright Chromium and FFmpeg.`;
 
 export function parseRender(args){
-  const keys=['from','to','hold','fps','size','theme','lang','jobs','crf'];
+  const keys=['from','to','hold','fps','size','theme','lang','jobs','crf','cache','narration'];
   const {positionals:[input,output,...extra],values:v}=parseArgs({args,allowPositionals:true,
     options:Object.fromEntries(keys.map(key=>[key,{type:'string'}]))});
   if(!/\.(mjs|html?)$/i.test(input)||!/\.mp4$/i.test(output)||extra.length)throw Error(renderUsage);
@@ -23,6 +27,8 @@ export function parseRender(args){
     if(!/^\d+$/.test(v[key])||n<min||n>max)throw Error(`--${key} expects an integer between ${min} and ${max}`);
     return n;
   }
+  for(const key of ['cache','narration'])if(v[key]!==undefined&&!v[key].trim())throw Error('--'+key+' needs a path.');
+  if(v.hold!==undefined&&v.narration!==undefined)throw Error('Use either --hold or --narration.');
   const size=v.size??'1080p';
   if(!/^(360|540|720|1080|1440|2160)p$/.test(size))throw Error('Choose --size 360p, 540p, 720p, 1080p, 1440p or 2160p.');
   if(v.theme!==undefined&&!['dark','light'].includes(v.theme))throw Error('Choose --theme dark or light.');
@@ -34,7 +40,7 @@ export function parseRender(args){
 // A clip opens on the selected pose. Every later step owns its arrival,
 // including the first step of the next scene. Round cumulative boundaries
 // so that fractional beats never accumulate a frame of drift per click.
-export function planDeck(deck,{from,to,hold,fps}){
+export function planDeck(deck,{from,to,hold,fps,narration,lang=deck.lang}){
   const poses=deck.scenes.flatMap(({steps},scene)=>steps.map(({duration},step)=>
     ({scene,step,duration,id:(scene+1)+'.'+(step+1)})));
   function find(id,fallback){
@@ -45,21 +51,26 @@ export function planDeck(deck,{from,to,hold,fps}){
   }
   const first=find(from,0),last=find(to,poses.length-1);
   if(last<first)throw Error('The end of the clip precedes its start.');
+  const track=narration?planNarration(narration,lang,poses,first,last):null;
+  // A narrated cut goes on the first frame at or after its cue. The final
+  // fraction of a frame holds silence so the last syllable stays intact.
+  const frame=ms=>track?Math.ceil(ms*fps/1000):Math.round(ms*fps/1000);
   let time=0,frames=0,captures=0;
   const posesToRender=poses.slice(first,last+1).map(({scene,step,duration},i)=>{
     if(!Number.isFinite(duration)||duration<0)throw Error('Invalid step duration.');
-    const arrival=i?duration:0;
-    time+=arrival;
-    const end=Math.round(time*fps/1000);
-    const motion=arrival?Math.max(1,end-frames):0;
-    time+=hold;
-    const count=Math.max(1,motion,Math.round(time*fps/1000)-frames);
+    const cue=track?.windows[i];
+    const arrival=i?(cue?.motion??duration):0;
+    const motion=arrival?Math.max(1,frame(time+arrival)-frames):0;
+    time=cue?cue.end-track.start:time+arrival+hold;
+    const available=frame(time)-frames;
+    if(cue&&available<1)throw Error('Narration cues too close at step '+poses[first+i].id+'. Increase --fps or adjust the cues.');
+    const count=Math.max(1,motion,available);
     frames+=count;
     captures+=Math.max(1,motion);
     return {scene,step,motion,repeat:count-Math.max(0,motion-1)};
   });
   if(!Number.isSafeInteger(frames))throw Error('Invalid movie length.');
-  return {frames,captures,*samples(){
+  return {frames,captures,...(track?{narration:track}:{}),*samples(){
     for(const {scene,step,motion,repeat} of posesToRender){
       for(let i=1;i<motion;i++)yield {scene,step,t:i/motion};
       yield {scene,step,t:1,repeat};
@@ -95,15 +106,16 @@ export async function render(args){
   if(args.length===1&&['--help','-h'].includes(args[0]))return console.log(renderUsage);
   const options=parseRender(args);
   const {input,output,lang,theme}=options;
-  let folder,deck,path=resolve(input);
+  let folder,deck,html,path=resolve(input);
   try{
     if(/\.mjs$/i.test(input)){
       deck=await readDeck(path,lang);
       folder=await mkdtemp(join(tmpdir(),'htmaniml-'));
       path=join(folder,'talk.html');
-      await writeFile(path,await bundle(deck));
+      html=await bundle(deck);
+      await writeFile(path,html);
     }else{
-      const html=await readFile(path,'utf8');
+      html=await readFile(path,'utf8');
       const data=html.match(/<script id="motion-data" type="application\/json">([^<]+)<\/script>/);
       if(!data)throw Error('Expected a compiled HTManimL presentation.');
       deck=JSON.parse(data[1]);
@@ -113,6 +125,13 @@ export async function render(args){
     if(theme)url.searchParams.set('theme',theme);
     if(lang)url.searchParams.set('lang',lang);
     const webgl=!!deck.meshes?.length;
-    await writeMovie(output,{...options,webgl},planDeck(deck,options),page=>prepareDeck(page,url));
+    const plan=planDeck(deck,options);
+    if(plan.narration){
+      if([plan.narration.file,resolve(options.narration)].includes(resolve(output)))
+        throw Error('Choose an output path separate from the recording and narration file.');
+      await checkRecording(plan.narration);
+      options.finish=(bin,file)=>muxNarration(bin,file,plan.narration,plan.frames,options.fps);
+    }
+    return await writeMovie(output,{...options,webgl,deck,html},plan,page=>prepareDeck(page,url));
   }finally{if(folder)await rm(folder,{recursive:true,force:true})}
 }

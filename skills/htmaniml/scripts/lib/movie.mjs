@@ -5,6 +5,7 @@ import {availableParallelism} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {mkdir,mkdtemp,rename,rm} from 'node:fs/promises';
 import {pipeline} from 'node:stream/promises';
+import {renderCache} from './render-cache.mjs';
 
 export const defaultJobs=Math.min(6,Math.max(1,Math.floor(availableParallelism()/2)));
 
@@ -65,7 +66,8 @@ async function encode(bin,file,{fps,crf},frames){
 
 // prepare(page) returns a function which paints one sample synchronously in
 // the page, including any WebGL passes. Frames are lossless until H.264.
-export async function writeMovie(output,{width,height,fps,jobs=defaultJobs,crf=16,webgl=false},plan,prepare){
+export async function writeMovie(output,options,plan,prepare){
+  const {width,height,fps,jobs=defaultJobs,crf=16,webgl=false,finish}=options;
   if(!/\.mp4$/i.test(output))throw Error('Choose an .mp4 output file.');
   const started=performance.now(),bin=encoder();
   const folder=dirname(resolve(output));
@@ -88,8 +90,8 @@ export async function writeMovie(output,{width,height,fps,jobs=defaultJobs,crf=1
     }));
     for(const result of launched)if(result.status==='rejected')throw result.reason;
     console.log(`${width}×${height} · ${fps} fps · ${plan.frames} frames · ${count} workers`);
-    const workers=await Promise.all(Array.from({length:count},async(_,i)=>{
-      const browser=browsers[i%groups];
+    const cache=options.cache?renderCache(options,browsers[0].version()):null;
+    async function createWorker(browser){
       const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce',offline:true});
       page.setDefaultTimeout(15000);
       let failure;
@@ -101,9 +103,21 @@ export async function writeMovie(output,{width,height,fps,jobs=defaultJobs,crf=1
         await paint(sample);
         const {data}=await session.send('Page.captureScreenshot',{format:'png',optimizeForSpeed:true});
         if(failure)throw failure;
-        return {bytes:Buffer.from(data,'base64'),repeat:sample.repeat??1};
+        return Buffer.from(data,'base64');
       };
-    }));
+    }
+    // A fully cached clip never needs to open a page or initialize WebGL.
+    const workers=Array.from({length:count},(_,i)=>{
+      let worker;
+      async function capture(sample){
+        worker??=await createWorker(browsers[i%groups]);
+        return worker(sample);
+      }
+      return async sample=>({
+        bytes:await (cache?cache.capture(sample,capture):capture(sample)),
+        repeat:sample.repeat??1
+      });
+    });
     let written=0,progress=0;
     async function* images(){
       for await(const {error,bytes,repeat} of ordered(workers,plan.samples())){
@@ -118,9 +132,13 @@ export async function writeMovie(output,{width,height,fps,jobs=defaultJobs,crf=1
       if(written!==plan.frames)throw Error('Incomplete frame sequence');
     }
     await encode(bin,file,{fps,crf},images());
-    await rename(file,output);
+    const completed=finish?await finish(bin,file):file;
+    await rename(completed,output);
+    const stats=cache?.stats;
+    if(stats)console.log(`Cache · ${stats.hits} hits · ${stats.misses} misses · ${stats.reusedSteps} steps reused · ${stats.renderedSteps} steps rendered`);
     const seconds=written/fps,wall=(performance.now()-started)/1000;
     console.log(`Wrote ${output} · ${seconds.toFixed(2)}s in ${wall.toFixed(2)}s · ${(seconds/wall).toFixed(2)}× realtime`);
+    if(stats)return {cache:stats};
   }finally{
     try{await Promise.all(browsers.map(browser=>browser.close()))}finally{await rm(tmp,{recursive:true,force:true})}
   }

@@ -223,6 +223,12 @@ npm run render:hero -- hero.mp4 60
 npm run render:promo -- promo.mp4 60
 ```
 
+For a narrated MP4, [map a local recording and captions to each step](skills/htmaniml/references/video.md#sync-a-local-recording). The language selects its own timing. The HTML still advances on click. A [local frame cache](skills/htmaniml/references/render-cache.md) lets you revise one passage and reuse unaffected frames.
+
+```sh
+npm run render -- talk.html talk-ko.mp4 --lang ko --narration cues.json --cache .htmaniml-frames
+```
+
 The gallery’s [interactive article](docs/fusion.html) embeds the same slide that starts this clip. Rebuild the clip after editing the fusion example.
 
 ```sh
