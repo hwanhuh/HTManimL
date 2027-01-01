@@ -15,7 +15,7 @@ test('sample functions at build time and reject malformed references or nonfinit
   assert.throws(()=>addExpectations(deck,[{scene:1,step:1,target:'p',equals:()=>[0,0]}]),/JSON/);
   for(const [bad,re] of [
     [{at:[]},/fraction/],[{at:[.2,NaN]},/fraction/],[{equals:[1,Infinity]},/finite/],
-    [{equals:t=>[t,NaN]},/finite/],[{equals:t=>undefined},/finite/],
+    [{equals:t=>[t,NaN]},/finite/],[{equals:()=>undefined},/finite/],
     [{distanceTo:'missing',equals:0},/unknown target/],[{distanceTo:'eq',equals:-1},/distance/],
     [{anchor:'end'},/anchor/],[{anchor:'wrong'},/anchor/],[{distanceTo:null,equals:0},/distanceTo/],
     [{distanceTo:{target:'axis',anchor:'end',bogus:true},equals:2},/unknown field/],

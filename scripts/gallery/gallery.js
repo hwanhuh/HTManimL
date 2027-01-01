@@ -189,6 +189,10 @@
       root.removeAttribute('data-boot');
     }
     const requested=document.getElementById(location.hash.slice(1));
+    if(requested?.classList.contains('review-sample')){
+      requested.open=true;
+      requested.scrollIntoView({block:'start',behavior:'instant'});
+    }
     if(requested?.classList.contains('see-prompt')){
       requested.scrollIntoView({block:'center'});
       requested.focus({preventScroll:true});

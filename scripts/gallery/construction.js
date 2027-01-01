@@ -69,7 +69,7 @@ function construction(stage,button,slider){
     ruler.remove();
   }
   function caption(time,cues){
-    const cue=cues.find(([a,b])=>time<=b)??[total,total+1,0,0];
+    const cue=cues.find(([,b])=>time<=b)??[total,total+1,0,0];
     const [start,end,i,j]=cue,t=ease(time,start,end);
     const stagger=[0,4,5,7,9,10].includes(i);
     for(const [key,el] of glyphs){

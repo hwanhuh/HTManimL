@@ -58,11 +58,13 @@ def main():
             raise SystemExit("The install link does not point to this repository.")
         if any(dist.rglob("*.zip")):
             raise SystemExit("Unexpected archive in the static site.")
-        for example in (build / "examples").glob("*.html"):
-            if example.read_bytes() != (dist / example.name).read_bytes():
-                raise SystemExit(f"Stale example {example.name}. Run npm run examples and commit it.")
-        # Only hosted copies have a canonical URL. Preserve the byte-for-byte
-        # check above and keep the packaged HTML portable.
+        # Source releases have no checked-in talk HTML. Require each source to
+        # produce a standalone document before adding hosted metadata.
+        for folder in (build / "examples", build / "skills/htmaniml/examples"):
+            for example in folder.glob("*.mjs"):
+                output = dist / example.with_suffix(".html").name
+                if not output.is_file() or 'id="motion-data"' not in output.read_text():
+                    raise SystemExit(f"Missing standalone presentation for {example.name}.")
         subprocess.run(["node", "scripts/share.mjs"], cwd=build, check=True,
                        env=dict(os.environ, GITHUB_REPOSITORY=repo))
         (dist / ".nojekyll").touch()

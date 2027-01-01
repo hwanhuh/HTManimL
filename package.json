@@ -26,13 +26,25 @@
     "examples": "npm run build && node scripts/gallery.mjs --sync-examples",
     "gallery": "npm run build && node scripts/gallery.mjs",
     "vendor": "node scripts/vendor.mjs",
-    "test:webkit": "node --test tests/webkit.mjs"
+    "test:webkit": "node --test tests/webkit.mjs",
+    "lint": "eslint --max-warnings 0 eslint.config.mjs scripts skills/htmaniml/scripts skills/htmaniml/assets tests",
+    "prettier": "prettier .prettierrc.json eslint.config.mjs tsconfig.json package.json .github/workflows/ci.yml CONTRIBUTING.md scripts/check-examples.mjs scripts/build.mjs scripts/example-files.mjs scripts/gallery/review-sample.mjs \"skills/htmaniml/assets/render*.js\" \"skills/htmaniml/scripts/lib/{compile*,validation}.mjs\"",
+    "format": "npm run prettier -- --write",
+    "format:check": "npm run prettier -- --check",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "npm run lint && npm run format:check && npm run typecheck"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@mathjax/mathjax-tex-font": "4.1.3",
     "@mathjax/src": "4.1.3",
+    "@types/node": "22.19.7",
     "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
     "playwright": "1.61.1",
-    "three": "0.188.0"
+    "prettier": "3.10.3",
+    "three": "0.188.0",
+    "typescript": "5.9.3"
   }
 }

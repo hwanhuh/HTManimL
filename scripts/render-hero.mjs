@@ -1,5 +1,6 @@
 // Square social cut of the actual gallery, including a real pointer drag.
-// Run from a checkout. The player, poses and equations come from index.html.
+// Render the same built gallery used by the README and Pages.
+import { existsSync } from 'node:fs';
 import {writeMovie} from '../skills/htmaniml/scripts/lib/movie.mjs';
 
 const args=process.argv.slice(2);
@@ -30,8 +31,15 @@ const plan={frames,captures:frames,*samples(){
   for(let i=0;i<frames;i++)yield {time:i*1000/fps};
 }};
 
+const gallery = new URL('../dist/index.html', import.meta.url);
+if (!existsSync(gallery)) {
+  await import('./build.mjs');
+  await import('./gallery.mjs');
+}
+gallery.search = '?theme=dark&start=splats';
+
 await writeMovie(output,{width:1080,height:1080,fps,crf:15,webgl:true},plan,async page=>{
-  await page.goto(new URL('../index.html?theme=dark&start=splats',import.meta.url).href);
+  await page.goto(gallery.href);
   await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-boot'));
   await page.addStyleTag({content:`
     html,body{height:100%;overflow:hidden;background:#0e1014}

@@ -35,7 +35,7 @@
       <div class="identity">
         <p class="tagline"><span>Agent-native</span> HTML animation</p>
         <h1 id="title">Technical Ideas<br><em>in Motion.</em></h1>
-        <p class="pitch">Give your agent a concept. It plans the scenes, animates the math and diagrams, and checks the result in a browser.</p>
+        <p class="pitch">Give your agent a concept. It animates the math and diagrams, then checks labels, values and timing in a browser.</p>
         <p class="byline">
           <span>Built by <a rel="author" href="https://hwan-h-heo.github.io/">Hwan Heo<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4H6m10 0v10"/></svg></a></span>
         </p>
@@ -120,6 +120,11 @@
         </div>
       </div>
     </div>
+    <details class="review-sample" id="review">
+      <summary><span>Browser review</span>Does the radius appear before the 42° label?</summary>
+      <div class="review-frames"><!-- review-frames --></div>
+      <p>HTManimL samples the transition in Chromium. It checks that the radius finishes drawing before the label appears and that the label reads 42°.</p>
+    </details>
     <div class="bar">
       <h2 id="examples-heading">Examples <sup><!-- count --></sup></h2>
       <label><select aria-label="Filter by topic"><option value="">All topics</option><option>Geometry</option><option>Systems</option><option>Math</option><option>Optics</option><option>Music</option></select>

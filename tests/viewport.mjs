@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {openGallery} from './gallery-fixture.mjs';
 import assert from 'node:assert/strict';
 import {normalize} from '../skills/htmaniml/scripts/lib/compile.mjs';
 import {bundle} from '../skills/htmaniml/scripts/lib/bundle.mjs';
@@ -28,7 +29,7 @@ export function runViewportTests(engine,options={}){
     const b=await engine.launch(options);
     t.after(()=>b.close());
     const p=await b.newPage({viewport:{width:960,height:600},colorScheme:'light',reducedMotion:'no-preference'});
-    await p.goto(new URL('../index.html',import.meta.url).href);
+    await openGallery(p);
     // Model a separately composited grid. Child z-index cannot escape it.
     await p.addStyleTag({content:'#intro{isolation:isolate}'});
     for(const ms of [600,4400]){

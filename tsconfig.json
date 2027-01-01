@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "types": ["node"]
+  },
+  "include": [
+    "skills/htmaniml/assets/*.mjs",
+    "skills/htmaniml/scripts/lib/browser.mjs",
+    "skills/htmaniml/scripts/lib/media.mjs",
+    "skills/htmaniml/scripts/lib/movie.mjs",
+    "skills/htmaniml/scripts/lib/render-cache.mjs"
+  ]
+}

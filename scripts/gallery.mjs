@@ -1,5 +1,6 @@
 // Take clean detail views of the actual decks. No extra assets in the player.
 import {chromium} from 'playwright';
+import {reviewSample} from './gallery/review-sample.mjs';
 import {createHash} from 'node:crypto';
 import {copyFile,mkdir,readFile,writeFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
@@ -123,9 +124,11 @@ try{
       <div class="poster"><img data-poster="posters/${slug}-light.png" decoding="async" width="900" height="490" loading="${cards.length<3?'eager':'lazy'}" alt=""><span aria-hidden="true">↗</span></div>
       <h3>${title}</h3>
     </a><div class="card-meta"><p>${category}<span></span>${steps} steps</p>
+      <span class="card-tools"><a class="save-talk" href="${slug}.html" download="${slug}.html" aria-label="Download ${attr(title)} as standalone HTML" title="Download standalone HTML">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-${slug}" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for ${attr(title)}"
         data-prompt="${attr(prompt)}" data-source="${sourcePath}"${reference?' data-reference="'+attr(reference)+'"':''}>
-        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button></span>
     </div></article>`);
   }
   // This talk predates the engine and runs its own bilingual player.
@@ -144,7 +147,8 @@ try{
 }finally{await browser.close()}
 const template=(await readFile(folder+'/index.html','utf8')).replace(/<!-- math (.*?) -->/g,(_,tex)=>formula(tex));
 const version=JSON.parse(await readFile('package.json','utf8')).version;
-const gallery=template.replace('<!-- examples -->',()=>cards.join('\n'))
+const reviewFrames=await reviewSample();
+const gallery=template.replace('<!-- review-frames -->',()=>reviewFrames).replace('<!-- examples -->',()=>cards.join('\n'))
   .replace('<!-- feature -->',()=>feature).replace('<!-- count -->',cards.length+Number(!!feature))
   .replace('class="install-link"',repo?'class="install-link"':'class="install-link" data-skill="../skills/htmaniml/"')
   .replaceAll('%%version%%',version)
@@ -166,8 +170,7 @@ for(const slug of ['fusion','rainbow','jazz']){
     .replaceAll('../scripts/gallery/','../').replaceAll('../skills/htmaniml/assets/','../'));
 }
 
-// The source checkout should open directly, even before npm ci. Keep each
-// presentation standalone and reuse the Pages gallery's render and controls.
+// Materialize the optional offline checkout with the same controls as Pages.
 if(process.argv.includes('--sync-examples')){
   await mkdir('docs/posters',{recursive:true});
   for(const [name] of entries){
@@ -178,7 +181,9 @@ if(process.argv.includes('--sync-examples')){
     }
   }
   if(feature)await copyFile('dist/posters/conference.png','docs/posters/conference.png');
+  for(const id of ['radius','angle'])await copyFile('dist/posters/review-'+id+'.png','docs/posters/review-'+id+'.png');
   const entry=gallery
+    .replace(/href="([\w-]+\.html)" download=/g,'href="examples/$1" download=')
     .replaceAll('"mark.svg"','"scripts/gallery/mark.svg"')
     .replace('data-skill="../skills/htmaniml/"','data-skill="skills/htmaniml/"')
     .replace(/(src|data-poster)="posters\//g,'$1="docs/posters/')

@@ -6,3 +6,8 @@ dist/
 test-results/
 release/
 .htmaniml-frames/
+
+# npm run examples creates a local, standalone gallery from editable sources.
+/index.html
+/examples/*.html
+/docs/posters/

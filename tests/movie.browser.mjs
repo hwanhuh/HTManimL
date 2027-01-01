@@ -5,6 +5,9 @@ import {spawnSync,execFileSync} from 'node:child_process';
 import {mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
+import {pathToFileURL} from 'node:url';
+import {bundle} from '../skills/htmaniml/scripts/lib/bundle.mjs';
+import {readDeck} from '../skills/htmaniml/scripts/lib/compile.mjs';
 import {render} from '../skills/htmaniml/scripts/lib/render.mjs';
 import {writeMovie} from '../skills/htmaniml/scripts/lib/movie.mjs';
 
@@ -17,11 +20,18 @@ async function scratch(t){
   return dir;
 }
 
+const fusionSource='examples/fusion-story.mjs';
+async function fusionHTML(t){
+  const path=join(await scratch(t),'fusion-story.html');
+  await writeFile(path,await bundle(await readDeck(fusionSource)));
+  return path;
+}
+
 test('source and HTML render the same ordered motion across worker counts',{skip},async t=>{
   const dir=await scratch(t);
   const opts=['--from','1.1','--to','2.1','--fps','8','--size','360p','--hold','250','--theme','dark','--lang','ko'];
   const video=join(dir,'file with spaces.mp4');
-  await render(['examples/fusion-story.html',video,...opts,'--jobs','3']);
+  await render([await fusionHTML(t),video,...opts,'--jobs','3']);
   const decode=()=>execFileSync(ffmpeg,['-v','error','-i',video,'-pix_fmt','gray','-f','rawvideo','-'],{maxBuffer:8000000});
   const bytes=decode(),stride=640*360;
   assert.equal(bytes.length,stride*18);
@@ -29,7 +39,7 @@ test('source and HTML render the same ordered motion across worker counts',{skip
   const frame=i=>bytes.subarray(i*stride,(i+1)*stride);
   for(const i of [0,8,17])assert.ok(frame(i).some(v=>v>150));
   assert.ok(!frame(0).equals(frame(8))&&!frame(8).equals(frame(17)));
-  await render(['examples/fusion-story.mjs',video,...opts,'--jobs','1']);
+  await render([fusionSource,video,...opts,'--jobs','1']);
   assert.ok(decode().equals(bytes));
   assert.deepEqual(await readdir(dir),['file with spaces.mp4']);
 });
@@ -73,7 +83,7 @@ test('live takes require a user choice, refuse monitor capture and release track
       return stream;
     };
   });
-  await page.goto(new URL('../examples/fusion-story.html?lang=ko',import.meta.url).href);
+  await page.goto(pathToFileURL(await fusionHTML(t)).href+'?lang=ko');
   await page.waitForFunction(()=>!!window.motionDeck);
   await page.keyboard.press('t');
   const button=page.locator('.record-take'),choose=page.locator('.record-info button').first();

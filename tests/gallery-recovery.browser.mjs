@@ -1,28 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {openGallery} from './gallery-fixture.mjs';
 import {chromium} from 'playwright';
-
-// Exercise the source gallery without rebuilding dist. Empty TeX groups keep
-// the geometry anchors in place and cannot contribute to the pixel check.
-async function gallery(page){
-  const read=file=>readFile(file,'utf8');
-  const source=file=>read('scripts/gallery/'+file);
-  const html=(await source('index.html')).replace(/<!-- math .*? -->/g,'<g class="math" data-width="1000"></g>');
-  const runtime=(await read('skills/htmaniml/assets/clock.mjs')).replace(/^export /gm,'');
-  const particles=(await read('examples/gaussian-splatting/cloud.mjs')).replace(/^export /gm,'');
-  const cloud=await source('scatter.js'),construction=await source('construction.js');
-  const js=(await source('gallery.js')).replace('// @motion-runtime',()=>runtime)
-    .replace('// @cloud',()=>particles+'\n'+cloud).replace('// @construction',()=>construction);
-  const css=await source('gallery.css');
-  const files={'/index.html':['text/html',html],'/gallery.js':['text/javascript',js],'/gallery.css':['text/css',css]};
-  await page.route('**/*',route=>{
-    const file=files[new URL(route.request().url()).pathname];
-    return file?route.fulfill({contentType:file[0],body:file[1]}):route.abort();
-  });
-  await page.goto('https://gallery.test/index.html?start=torus');
-  await page.waitForSelector('.playhead[aria-valuetext]');
-}
 
 async function seek(page,ms){
   await page.locator('.playhead').evaluate((slider,ms)=>{
@@ -56,7 +35,7 @@ test('the default Chromium compositor displays the tube, torus and splats',async
   const b=await chromium.launch();
   t.after(()=>b.close());
   const p=await b.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
-  await gallery(p);
+  await openGallery(p,'?start=torus');
   for(const ms of [21000,34500,6000]){
     await seek(p,ms);await picture(p);
   }
@@ -76,7 +55,7 @@ test('unavailable WebGL and failed shader compilation both retain the gallery',a
         return context;
       };
     },unsupported);
-    await gallery(p);
+    await openGallery(p,'?start=torus');
     assert.equal(await p.locator('canvas[data-renderer=canvas2d]').count(),2);
     for(const time of [21000,6000]){await seek(p,time);await picture(p)}
     await p.close();
@@ -89,7 +68,7 @@ test('losing either WebGL layer leaves the playhead, orbit and original focus ta
   const p=await b.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
-  await gallery(p);
+  await openGallery(p,'?start=torus');
   await seek(p,34500);await picture(p);
   const control=p.locator('.construction canvas[tabindex]');
   await control.focus();

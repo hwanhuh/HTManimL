@@ -4,14 +4,14 @@
 
 | Branch | Contents |
 | --- | --- |
-| `main` | Engine, agent skill, editable sources, standalone HTML examples, gallery templates, tests, documentation and the separate conference talk |
+| `main` | Engine, agent skill, editable examples, gallery templates, tests, documentation and the separate conference talk |
 | `gh-pages` | Ready-to-serve static site at the branch root, including `index.html`, local assets, talks, authoring studies and `.nojekyll` |
 
-The two branches have independent histories. A commit on `main` never publishes a site. Open the root `index.html` after cloning the repository, or open a single file from [`examples/`](../examples/).
+The two branches have independent histories. A commit on `main` never publishes a site. Use [the gallery](https://hwanhuh.github.io/HTManimL/#examples) to download individual HTML files or run [the local build](../GUIDE.md#refresh-the-examples) to create the whole collection.
 
 ## Prepare an update
 
-Use a clean checkout of `main` with Node.js 20+, Python 3.9+, Git and npm. After changing a talk or the engine, run `npm run examples` and commit the generated files with your edits. In a fresh clone with an existing remote `gh-pages` branch, run `git branch --track gh-pages origin/gh-pages` once. Keep this branch out of the active worktree.
+Use a clean checkout of `main` with Node.js 20+, Python 3.9+, Git and npm. Commit your source changes after running the [contributor checks](../CONTRIBUTING.md). The local copies of the talks, the offline gallery and its generated posters stay outside Git. In a fresh clone with an existing remote `gh-pages` branch, run `git branch --track gh-pages origin/gh-pages` once. Keep this branch out of the active worktree.
 
 ```sh
 npm ci

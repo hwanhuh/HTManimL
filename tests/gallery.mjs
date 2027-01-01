@@ -1,10 +1,13 @@
-// Smoke test the actual packaged HTML after npm run gallery.
+// Exercise the dist and file:// copies produced by npm run examples.
 import {test} from 'node:test';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {access, readFile, readdir} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
+import {exampleSources} from '../scripts/example-files.mjs';
 
 const file=name=>pathToFileURL(resolve('dist',name)).href;
 const listed=name=>!['hanoi.html','shift.html','wheel.html'].includes(name);
@@ -82,7 +85,7 @@ test('the offline gallery links to the local skill, all talks and both sets of p
   const target=(await p.evaluate(()=>window.copied)).split(' ').at(-1);
   await access(new URL('SKILL.md',target));
   assert.ok(await p.locator('.copy-command').isHidden());
-  const talks=(await readdir('examples')).filter(name=>name.endsWith('.html')).sort();
+  const talks=[...(await exampleSources()).keys()].sort();
   const links=await p.locator('.grid a[data-talk]').evaluateAll(items=>items.map(a=>a.href).sort());
   assert.deepEqual(links,talks.filter(listed).map(file));
   for(const slug of ['fractions','tangency','tracking'])assert.ok(links.includes(file(slug+'.html')));
@@ -137,7 +140,7 @@ test('three featured talks link to their own slides, interactive article and vid
     for(const [slug,controls,scene,step] of [['rainbow','#play',4,1],['fusion','.controls button',2,0],['jazz','.embedded',5,3]]){
       if(slug!=='rainbow')await p.goBack();
       await p.waitForFunction(()=>!document.documentElement.hasAttribute('data-boot'));
-      await p.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())));
+      await p.evaluate(()=>Promise.all([...document.images].map(img=>{img.loading="eager";return img.decode()})));
       await p.locator('.explain a[href*="docs/'+slug+'.html"]').click();
       const figure=p.frameLocator('iframe');
       await figure.locator('#stage').waitFor();
@@ -220,7 +223,7 @@ test('the featured examples open at their teaching steps and keep the chosen the
   }
 });
 
-test('the main checkout plays every standalone example offline without a build server',async t=>{
+test('the generated local gallery plays every standalone example offline without a server',async t=>{
   const here=name=>pathToFileURL(resolve(name)).href;
   const page=await gallery(t,{},here('index.html'));
   const examples=(await readdir('examples')).filter(name=>name.endsWith('.html')).sort();
@@ -241,7 +244,7 @@ test('the main checkout plays every standalone example offline without a build s
       await access(new URL(path));
     }
   }
-  await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())));
+  await page.evaluate(()=>Promise.all([...document.images].map(img=>{img.loading="eager";return img.decode()})));
   const external=[];
   page.on('request',r=>{if(!r.isNavigationRequest()&&!r.url().startsWith('data:'))external.push(r.url())});
   for(const name of examples){
@@ -364,4 +367,57 @@ test('the promo matches the torus at the edit and resolves to the expanded name'
   assert.ok(before.equals(await stage.screenshot()),'the projection must survive the time jump');
   await seek(38000);
   assert.equal(await visibleLetters(),'HTManimL');
+});
+
+test('the gallery exposes a real review and downloads the same standalone talk', async t => {
+  const p = await gallery(t, {acceptDownloads:true}, file('index.html')+'#review');
+  assert.ok(await p.locator('#review').evaluate(el => {
+    const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+    return el.open && Math.abs(el.getBoundingClientRect().top - padding) < 2;
+  }), 'the review deep link should open the panel and respect the gallery scroll padding');
+  for (const width of [320, 390, 768, 1366]) {
+    await p.setViewportSize({width, height:860});
+    const proof = p.locator('.review-sample');
+    if (!await proof.evaluate(el => el.open)) await proof.locator('summary').click();
+    const frames = proof.locator('img');
+    assert.equal(await frames.count(), 2);
+    await frames.last().scrollIntoViewIfNeeded();
+    await frames.evaluateAll(images => Promise.all(images.map(img => img.decode())));
+    const [before,after] = (await proof.locator('time').allTextContents()).map(parseFloat);
+    assert.ok(before>0 && before<after, 'the review must show two ordered frames');
+    assert.ok(await proof.evaluate(el => el.scrollWidth <= el.clientWidth));
+    assert.ok(await p.locator('.card-meta').evaluateAll(items => items.every(el => el.scrollWidth <= el.clientWidth+1)));
+  }
+  const links = p.locator('.grid .save-talk');
+  assert.equal(await links.count(),await p.locator('.grid a[data-talk]').count());
+  assert.ok(await links.evaluateAll(items => items.every(link =>
+    link.href === link.closest('article').querySelector('a[data-talk]').href &&
+    link.href.endsWith('/'+link.download)
+  )));
+  // file:// links already point at local files. Exercise the download
+  // attribute in a same-origin web page, as it runs on GitHub Pages.
+  const types = {html:'text/html', js:'text/javascript', css:'text/css', png:'image/png', svg:'image/svg+xml'};
+  const server = createServer(async (req,res) => {
+    const path = new URL(req.url,'http://localhost').pathname.slice(1) || 'index.html';
+    const type = types[path.split('.').at(-1)];
+    if (type && /^(posters\/)?[\w.-]+$/.test(path)) {
+      try {
+        const data = await readFile(resolve('dist',path));
+        res.writeHead(200,{'Content-Type':type}).end(data);
+        return;
+      } catch {}
+    }
+    res.writeHead(404).end();
+  });
+  server.listen(0,'127.0.0.1');
+  t.after(() => server.close());
+  await once(server,'listening');
+  await p.context().setOffline(false);
+  await p.goto('http://127.0.0.1:'+server.address().port+'/#examples');
+  const [download] = await Promise.all([
+    p.waitForEvent('download'),
+    p.locator('[download="rainbow.html"]').click()
+  ]);
+  assert.equal(download.suggestedFilename(),'rainbow.html');
+  assert.ok((await readFile(await download.path())).equals(await readFile('dist/rainbow.html')));
 });

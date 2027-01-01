@@ -3,6 +3,7 @@ import test from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {exampleSources} from '../scripts/example-files.mjs';
 import {resolve, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {access, readFile, readdir} from 'node:fs/promises';
@@ -22,10 +23,11 @@ test('the standalone Pages checkout opens offline and links to the skill reposit
   assert.equal(await p.locator('header .repo').evaluate(n=>n.href),'https://github.com/'+repo);
   assert.equal(await p.locator('.copy-install').getAttribute('title'),'Install the htmaniml skill from https://github.com/'+repo);
   const urls=await p.locator('article a').evaluateAll(elements=>elements.map(a=>a.href));
-  const examples=(await readdir('examples')).filter(name=>name.endsWith('.html')).sort();
+  const examples=[...(await exampleSources()).keys()].sort();
   const talks=await p.locator('.grid a[data-talk]').evaluateAll(items=>items.map(a=>a.href).sort());
   const unlisted=['hanoi.html','shift.html','wheel.html'];
   assert.deepEqual(talks,examples.filter(n=>!unlisted.includes(n)).map(file));
+  assert.deepEqual(await p.locator('.save-talk').evaluateAll(items=>items.map(a=>a.href).sort()),talks);
   for(const name of unlisted)await access(new URL(file(name)));
   for(const url of urls)await access(new URL(url));
 });
@@ -139,7 +141,7 @@ test('the GitHub project URL loads assets, posters, install prompt and slide lin
 
 test('every share URL has a complete card before any scripts or inline assets',async()=>{
   const pages=(await readdir(root,{recursive:true})).filter(f=>f.endsWith('.html'));
-  const examples=(await readdir('examples')).filter(f=>f.endsWith('.html'));
+  const examples=[...(await exampleSources()).keys()];
   const png=async url=>{
     assert.ok(url.startsWith(base),url);
     const [path,hash]=url.slice(base.length).split('?v=');

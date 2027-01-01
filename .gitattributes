@@ -1,5 +1,1 @@
-# Review changes in the editable sources. Keep the offline copies downloadable.
-/examples/*.html linguist-generated=true -diff
-/index.html linguist-generated=true -diff
-/docs/posters/** linguist-generated=true
 /skills/htmaniml/scripts/vendor/*.cjs linguist-vendored=true -diff

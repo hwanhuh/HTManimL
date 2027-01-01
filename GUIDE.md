@@ -6,7 +6,7 @@ New here? [Build and check one click](skills/htmaniml/references/quickstart.md) 
 
 ## Open the gallery
 
-Open `index.html` in the repository root to see the gallery straight after cloning. To share one talk, send its HTML file from [`examples/`](examples/). Each opens offline. Press **L** for Korean, **D** for dark or light mode and **T** for the timeline.
+[Open the gallery](https://hwanhuh.github.io/HTManimL/#examples). Choose **↓ HTML** under a talk to save a self-contained file with both languages, animations and fonts. To browse the whole gallery offline, [build the local copies](#refresh-the-examples) and open `index.html`.
 
 The original talk that inspired HTManimL, *Faster Inference, Fewer Bytes*, won first prize at the 2026 NC AI Dev Conference. Hwan Heo drew on [3Blue1Brown](https://www.3blue1brown.com/about/) when he made the talk. The gallery edition includes a bilingual viewing copy with its own controls. [Preview the gallery introduction](docs/gallery.png).
 
@@ -46,7 +46,7 @@ Run `npm run build` to generate these studies in `dist/recipes/`. When planning 
 
 ## Inside a presentation
 
-Open `examples/kernel-fusion.html` and advance to scene four. Press T and replay with R. How much global memory traffic remains when three kernels become one? In scene five, four values leave the highlighted lane only after the row has unfolded. Try `examples/shift.html` to inspect a continuous measurement.
+Open [the kernel fusion demo](https://hwanhuh.github.io/HTManimL/kernel-fusion.html) and advance to scene four. Press T and replay with R. How much global memory traffic remains when three kernels become one? In scene five, four values leave the highlighted lane only after the row has unfolded. Try `examples/shift.html` to inspect a continuous measurement.
 
 - [Authoring](skills/htmaniml/references/authoring.md) supports moving number labels, shared title words, embedded local fonts and raster images, inline TeX and traced links with adjustable ports.
 - [Timing](skills/htmaniml/references/timing.md) includes a click-wide `captionAt` and documents automatic header targets. A claim can wait through several beats.
@@ -55,7 +55,7 @@ Open `examples/kernel-fusion.html` and advance to scene four. Press T and replay
 
 ## Mesh transitions
 
-Open `examples/morph.html` for the [geometry demonstration](skills/htmaniml/examples/morph.mjs). The cube and sphere have different triangulations. The sphere and torus also differ in topology. Press T, step forward, and drag a timing row to examine the two methods. On the final click the aperture holds while the camera continues.
+Open [the mesh transition demo](https://hwanhuh.github.io/HTManimL/morph.html) or [inspect its source](skills/htmaniml/examples/morph.mjs). The cube and sphere have different triangulations. The sphere and torus also differ in topology. Press T, step forward, and drag a timing row to examine the two methods. On the final click the aperture holds while the camera continues.
 
 - [Direct the timeline](skills/htmaniml/references/timing.md) with named cues, per-channel windows, ordered stagger, holds, speed changes and cubic Bézier timing.
 - [Choose a mesh transition](skills/htmaniml/references/science.md#meshes-with-different-connectivity) using exact indexed correspondence, a common radial atlas or a signed field. Automatic modes are approximate and require aligned closed surfaces. The field method can change topology and does not preserve point identities.
@@ -66,7 +66,7 @@ When a highlight leads into the next explanation, plan its first move before fin
 
 Scene changes now have their own [direction guide](skills/htmaniml/references/continuity.md) and contact sheets. The [authoring API](skills/htmaniml/references/authoring.md) includes reusable selections, staged transitions, a 2D camera, progressive strokes and tracked markers. SVG overlays can follow points in a rotating 3D viewport. Compatible meshes can interpolate on the GPU or in the software fallback.
 
-For a short demo open `examples/gwn.html#scene=6&step=3` and advance once. Ten spherical triangles return to the open cube, its vertical section stays in view and the height plot appears next to it. Replay with R or scrub backward. Compare the two-dimensional rim in chapter 2 to the viewpoint at the end of chapter 1.
+For a short demo open [the winding number demo](https://hwanhuh.github.io/HTManimL/gwn.html#scene=6&step=3) and advance once. Ten spherical triangles return to the open cube, its vertical section stays in view and the height plot appears next to it. Replay with R or scrub backward. Compare the two-dimensional rim in chapter 2 to the viewpoint at the end of chapter 1.
 
 ## Examples
 
@@ -76,15 +76,15 @@ To see one prompt directly, open [the FlashAttention prompt](https://hwanhuh.git
 
 [Browse the presentations and their editable sources](examples/). Each presentation includes the English and Korean versions. Use Node.js 20 or later to rebuild a talk. The [refresh instructions](#refresh-the-examples) cover library and gallery changes.
 
-Three short studies each isolate one idea. [Adding fractions](examples/fractions.html) brings two numerators into the same fraction. [Tracking a moving subject](examples/tracking.html) shows what happens when a ball finishes its move a second before the camera. [A moving tangent](examples/tangency.html) follows a point on a growing semicircle, then fixes the radius to derive the right angle.
+Three short studies each isolate one idea. [Adding fractions](https://hwanhuh.github.io/HTManimL/fractions.html) brings two numerators into the same fraction. [Tracking a moving subject](https://hwanhuh.github.io/HTManimL/tracking.html) shows what happens when a ball finishes its move a second before the camera. [A moving tangent](https://hwanhuh.github.io/HTManimL/tangency.html) follows a point on a growing semicircle, then fixes the radius to derive the right angle.
 
-In [Modal interchange in jazz](examples/jazz-modes.html), the keyboard and the [listening controls](examples/jazz-modes/listen.mjs) read the same notes. Press **Listen** to hear the current step. Muting keeps the keys moving. Scrubbing stops playback so you can inspect a chord in silence. To rebuild the offline talk with its controls, run this from the project root.
+In [Modal interchange in jazz](https://hwanhuh.github.io/HTManimL/jazz-modes.html), the keyboard and the [listening controls](examples/jazz-modes/listen.mjs) read the same notes. Press **Listen** to hear the current step. Muting keeps the keys moving. Scrubbing stops playback so you can inspect a chord in silence. To rebuild the offline talk with its controls, run this from the project root.
 
 ```sh
 node skills/htmaniml/scripts/deck.mjs build examples/jazz-modes.mjs jazz.html --extension examples/jazz-modes/listen.mjs --strict
 ```
 
-Earlier examples remain available directly. Open [Towers of Hanoi](examples/hanoi.html) for staged moves, [the wagon-wheel effect](examples/wheel.html) for discrete sampling and [softmax invariance](examples/shift.html) for matching repeated symbols.
+Earlier examples remain available directly. Open [Towers of Hanoi](https://hwanhuh.github.io/HTManimL/hanoi.html) for staged moves, [the wagon-wheel effect](https://hwanhuh.github.io/HTManimL/wheel.html) for discrete sampling and [softmax invariance](https://hwanhuh.github.io/HTManimL/shift.html) for matching repeated symbols.
 
 [Drawing with Fourier series](examples/fourier-drawing.mjs) samples a continuous pen stroke at 4,096 evenly spaced positions along its length. The mean fixes the origin. Each pair of frequencies adds two rotating vectors. Change the cutoff to compare the error across the whole drawing with the error at the tip of one feather.
 
@@ -100,7 +100,7 @@ For the method, see [Mixed-Integer Quadrangulation](https://cgg.unibe.ch/publica
 
 The GWN presentation adapts Hwan Heo’s [Generalized Winding Number](https://hwan-h-heo.github.io/blogs/posts/generalized-winding-number/). It uses an open box as a worked example of the signed solid angle in [Jacobson, Kavan and Sorkine-Hornung (2013)](https://igl.ethz.ch/projects/winding-number/).
 
-[BF16 packing and Triton decode](examples/bf16-triton.mjs) follows slides 25–30 of the original talk. Start with eight BF16 words or jump to `examples/bf16-triton.html#scene=4&step=1` to follow three GPU blocks. The build packs and decodes a 768-word teaching tensor on the CPU. The saved HTML illustrates the Triton execution model. The 13-byte sample counts only the payload. The 1,536-byte temporary buffer covers one decoded layer, excluding resident weights, activations and GEMM workspace.
+[BF16 packing and Triton decode](examples/bf16-triton.mjs) follows slides 25–30 of the original talk. Start with eight BF16 words or jump to [the Triton decoder](https://hwanhuh.github.io/HTManimL/bf16-triton.html#scene=4&step=1) to follow three GPU blocks. The build packs and decodes a 768-word teaching tensor on the CPU. The saved HTML illustrates the Triton execution model. The 13-byte sample counts only the payload. The 1,536-byte temporary buffer covers one decoded layer, excluding resident weights, activations and GEMM workspace.
 
 The spatial and kernel examples use explicit counting models. Runtime depends on the hardware and implementation. In the spatial example a token represents one exposed cell in an illustrative 6 × 6 × 6 grid. In the kernel example the counts cover logical transfers of the row data.
 
@@ -247,10 +247,10 @@ window.motionDeck.setLanguage('en');
 
 ## Render a video
 
-With Playwright Chromium and FFmpeg installed, export a complete talk, a selected range or the square gallery animation.
+With Playwright Chromium and FFmpeg installed, export a complete talk, a selected range or the square gallery animation. The hero and promo commands build the gallery on first use. Run `npm run gallery` again after editing the animation.
 
 ```sh
-npm run render -- examples/dolly.html dolly.mp4
+npm run render -- skills/htmaniml/examples/dolly.mjs dolly.mp4
 npm run render -- examples/fusion-story.mjs fusion.mp4 --from 1.1 --to 3.1 --theme dark --fps 60
 npm run render:hero -- hero.mp4 60
 npm run render:promo -- promo.mp4 60
@@ -262,11 +262,11 @@ For a narrated MP4, [map a local recording and captions to each step](skills/htm
 npm run render -- talk.html talk-ko.mp4 --lang ko --narration cues.json --cache .htmaniml-frames
 ```
 
-The [rainbow article](docs/rainbow.html) embeds the last scene of the talk. In the [kernel fusion article](docs/fusion.html), one click joins three kernels. The [jazz article](docs/jazz.html) lets you isolate one voice, then hear the surrounding chords. Its clip uses the same notes and Web Audio instrument as the slides. The dedicated script renders those notes offline and synchronizes the key presses to the audio. Run the corresponding command after changing a sequence.
+The [rainbow article](https://hwanhuh.github.io/HTManimL/docs/rainbow.html) embeds the last scene of the talk. In the [kernel fusion article](https://hwanhuh.github.io/HTManimL/docs/fusion.html), one click joins three kernels. The [jazz article](https://hwanhuh.github.io/HTManimL/docs/jazz.html) lets you isolate one voice, then hear the surrounding chords. Its clip uses the same notes and Web Audio instrument as the slides. The dedicated script renders those notes offline and synchronizes the key presses to the audio. Run the corresponding command after changing a sequence.
 
 ```sh
-npm run render -- examples/rainbow.html docs/rainbow.mp4 --from 5.1 --to 5.4 --hold 650 --theme dark --lang en --fps 60 --size 1080p --crf 16
-npm run render -- examples/fusion-story.html docs/fusion.mp4 --from 2.4 --to 3.1 --hold 1250 --theme dark --fps 60
+npm run render -- examples/rainbow.mjs docs/rainbow.mp4 --from 5.1 --to 5.4 --hold 650 --theme dark --lang en --fps 60 --size 1080p --crf 16
+npm run render -- examples/fusion-story.mjs docs/fusion.mp4 --from 2.4 --to 3.1 --hold 1250 --theme dark --fps 60
 node scripts/render-jazz.mjs
 ```
 
@@ -276,12 +276,13 @@ The 39.6-second hero follows the full gallery loop. The 30-second promo carries 
 
 ```sh
 npm ci
+npm run check
 npm test
 npx playwright install chromium webkit
 npm run test:browser
 npm run test:webkit
-npm run review -- --strict
-npm run gallery
+npm run examples
+node scripts/check-examples.mjs
 npm run test:gallery
 ```
 
@@ -307,9 +308,9 @@ For a single output, run `node skills/htmaniml/scripts/deck.mjs review transfer.
 
 ## Measure playback cost
 
-[Open the wave field](examples/wave-field.html) or [edit its source](skills/htmaniml/examples/wave-field.mjs). The second step moves the surface, arrows and camera together. The third keeps the same camera and geometry while moving the panel. This shows when it is safe to reuse a frame. The benchmarks below use a separate fixed workload for repeatable measurements.
+[Open the wave field](https://hwanhuh.github.io/HTManimL/wave-field.html) or [edit its source](skills/htmaniml/examples/wave-field.mjs). The second step moves the surface, arrows and camera together. The third keeps the same camera and geometry while moving the panel. This shows when it is safe to reuse a frame. The benchmarks below use a separate fixed workload for repeatable measurements.
 
-After installing the gallery dependencies and Chromium, run either benchmark from the repository root.
+After running `npm run examples`, run either benchmark from the repository root.
 
 ```sh
 node scripts/benchmark-playback.mjs
@@ -317,7 +318,7 @@ node scripts/benchmark-3d.mjs --scale 1
 node scripts/benchmark-3d.mjs --scale 1 --held
 ```
 
-The playback test opens nine of the checked-in HTML examples in Chromium. It plays up to 1.4 seconds of each selected transition at normal speed, then measures 60 direct seeks with a layout read. Each JSON row includes frame intervals, average main-thread work per observed frame (`taskMs`), and median and 95th percentile seek times. Script and layout measurements are parts of browser work and may overlap. Refresh rate limits visible frame cadence, so check task time even when both runs show the same median interval.
+The playback test opens nine of the locally generated HTML examples in Chromium. It plays up to 1.4 seconds of each selected transition at normal speed, then measures 60 direct seeks with a layout read. Each JSON row includes frame intervals, average main-thread work per observed frame (`taskMs`), and median and 95th percentile seek times. Script and layout measurements are parts of browser work and may overlap. Refresh rate limits visible frame cadence, so check task time even when both runs show the same median interval.
 
 To compare builds, save the old HTML files before rebuilding. Run `node scripts/benchmark-playback.mjs old-examples examples` with the same filenames in both folders. The script alternates which build runs first. Repeat under similar load and check the listed renderers. A change in the browser or display can shift a result by more than the optimization being measured.
 
@@ -348,6 +349,16 @@ The build-only MathJax module lives in `skills/htmaniml/scripts/vendor`. It bund
 
 Run `npm run build` to compile the talks and authoring studies into `dist/` with Node.js alone. Run `npm run gallery` to generate the local gallery in `dist/` with Playwright and Chromium.
 
-To update the checked-in presentations, run `npm run examples`. It also refreshes the root `index.html` and `docs/posters/`. Check `npm run test:gallery`, then commit the generated files with the source changes. The [Pages task](docs/pages.md) checks that the committed examples match the build.
+To generate the local gallery, including the standalone `examples/*.html` files, run
+
+```sh
+npm ci
+npx playwright install chromium
+npm run examples
+```
+
+Open `index.html` directly. The build also creates the posters and the frames shown in **Browser review**. Edit the source files, rebuild, and run `npm run test:gallery`. Commit only your source changes. [Pages](docs/pages.md) builds a new copy from those sources.
+
+To inspect the rainbow example, run `node skills/htmaniml/scripts/deck.mjs review dist/rainbow.html review/rainbow --only 1.2 --midpoints --scan-labels --strict`. The captures and measured reveal order are in `review/rainbow/`. A passing sample checks the specified moment and conditions. It cannot judge the explanation or guarantee that every frame is clear.
 
 [Manrope](skills/htmaniml/assets/manrope-OFL.txt) supplies the Latin type in the example gallery and presentations. The conic sections and BF16 examples also include [Noto Sans KR subsets](examples/OFL.txt). [Quad remeshing](examples/quad-remesh/OFL.txt), [Gaussian splatting](examples/gaussian-splatting/OFL.txt) and [Flow matching](examples/flow-matching/OFL.txt) each embed a Korean subset. These fonts ship under the SIL Open Font License.

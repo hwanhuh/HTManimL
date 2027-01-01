@@ -1,4 +1,4 @@
-export default ({circle,text,numberText,math,link,rect,polyline,view3d,box3d}) => {
+export default ({circle,text,numberText,math,link,polyline,view3d,box3d}) => {
 const a=val=>[numberText('number',300+4*val,300,val,{size:50,align:'middle'})];
 const v=val=>view3d('world',400,200,800,500,{camera:{yaw:val*20},interactive:true,objects:[box3d('cube',[1,0,0],[1,1,2])]});
 const pinned=()=>circle('pin',0,0,12,{fill:'$accent2',pin:{view:'world',point:'cube'}});

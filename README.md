@@ -44,7 +44,7 @@ For a smaller example, [follow two copies of *x* into a single term](https://hwa
 
 ## One source, three formats
 
-Each row follows one editable talk into an article and a video. Open `index.html` after cloning to try all three examples offline.
+Each row follows one editable talk into an article and a video. Use **↓ HTML** in the [gallery](https://hwanhuh.github.io/HTManimL/#examples) to save a talk for offline use.
 
 | Ask your agent | Slides | Interactive article | Video |
 | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ Each row follows one editable talk into an article and a video. Open `index.html
 With Playwright Chromium and FFmpeg installed, render the same sequence as the article.
 
 ```sh
-npm run render -- examples/rainbow.html rainbow.mp4 --from 5.1 --to 5.4 --hold 650 --theme dark --lang en --fps 60 --size 1080p --crf 16
+npm run render -- examples/rainbow.mjs rainbow.mp4 --from 5.1 --to 5.4 --hold 650 --theme dark --lang en --fps 60 --size 1080p --crf 16
 ```
 
 Want to show how you rotate a model or pause on an equation? Press **T → Record**, choose the presentation tab, then press **V** to save. [Set up video export, trim a clip or render in 4K](skills/htmaniml/references/video.md).
@@ -68,14 +68,14 @@ Want to show how you rotate a model or pause on an equation? Press **T → Recor
 
 | [Quad remeshing](https://hwanhuh.github.io/HTManimL/quad-remesh.html) | [FlashAttention](https://hwanhuh.github.io/HTManimL/flash-attention.html) | [Flow matching](https://hwanhuh.github.io/HTManimL/flow-matching.html) |
 | :--- | :--- | :--- |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/posters/quad-remesh-dark.png"><img src="docs/posters/quad-remesh-light.png" width="320" alt="A patch of quad faces on the Armadillo's arm"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/posters/flash-attention-dark.png"><img src="docs/posters/flash-attention-light.png" width="320" alt="A highlighted tile shared by two attention matrices"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/posters/flow-matching-dark.png"><img src="docs/posters/flow-matching-light.png" width="320" alt="A single path highlighted in a moving probability distribution"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/quad-remesh-dark.png"><img src="docs/readme/quad-remesh-light.png" width="320" alt="A patch of quad faces on the Armadillo's arm"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/flash-attention-dark.png"><img src="docs/readme/flash-attention-light.png" width="320" alt="A highlighted tile shared by two attention matrices"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/flow-matching-dark.png"><img src="docs/readme/flow-matching-light.png" width="320" alt="A single path highlighted in a moving probability distribution"></picture> |
 | Follow a direction across a seam and see where rounding breaks the loop. | Lift a tile out of the score matrix. Watch the correction factor move outside the sum. | A training pair goes from 2 to 1. Why does the learned path from 2 end at 3? |
 
 How do [spinning arrows draw a hummingbird](https://hwanhuh.github.io/HTManimL/fourier-drawing.html)? Why does [light leaving a raindrop bunch up near 42°](https://hwanhuh.github.io/HTManimL/rainbow.html)?
 
 What changes when the chord moves but the top note stays put? In [Modal interchange in jazz](https://hwanhuh.github.io/HTManimL/jazz-modes.html#scene=6&step=3), try **Top voice only** in scene 6, step 3. Listen for A♭, A♭, G. Then switch to **All voices** and listen again.
 
-Each talk in [`examples/`](examples/) is a complete HTML file. On GitHub, select a talk and click **Download raw file**. Open it in your browser. If you cloned the repository, open **`index.html`** for the whole gallery. No build step.
+[Browse the source files](examples/) or [build the gallery locally](GUIDE.md#refresh-the-examples). You can also open a slide directly from [the published files](https://github.com/hwanhuh/HTManimL/tree/gh-pages) using **Download raw file**.
 
 **← / →** step through a talk &nbsp; · &nbsp; **R** replay &nbsp; · &nbsp; **T** scrub the timeline &nbsp; · &nbsp; **L** language &nbsp; · &nbsp; **D** theme
 
@@ -104,8 +104,8 @@ Open `dolly.html` and advance one step. Drag the scene to orbit, then double-cli
 - [Animate LaTeX terms](skills/htmaniml/references/terms.md) and keep a wire attached when two identical symbols swap places.
 - [Direct a 3D scene](skills/htmaniml/references/science.md) with Three.js geometry, a moving camera and live measurements.
 - [Follow player events](skills/htmaniml/references/events.md) to keep a simulation or a sound cue in sync with each click.
-- [Check a claim on screen](skills/htmaniml/references/review.md) at a specific moment, in either language or theme.
+- [Check a claim on screen](skills/htmaniml/references/review.md) in either language or theme. [See two browser captures](https://hwanhuh.github.io/HTManimL/#review) that show when a radius finishes drawing and when its angle appears.
 
-[Build and test the gallery](GUIDE.md#verify) · [Prepare GitHub Pages](docs/pages.md) · [Licenses and credits](GUIDE.md#license)
+[Contribute](CONTRIBUTING.md) · [Build and test the gallery](GUIDE.md#verify) · [Prepare GitHub Pages](docs/pages.md) · [Licenses and credits](GUIDE.md#license)
 
 The engine, skill and original example code use the [MIT license](LICENSE). The conference talk, artwork, fonts and bundled libraries retain their own terms.

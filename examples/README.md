@@ -2,33 +2,34 @@
 
 [Open the live gallery](https://hwanhuh.github.io/HTManimL/#examples) to try the talks in your browser.
 
-To save a talk offline, pick a title, click **Download raw file** on GitHub and open the saved HTML in your browser. Each file contains the slides, animations and both languages. With a local checkout, open `index.html` in the repository root to browse the full gallery.
+Click a title to play the talk or choose **HTML** to download a standalone file. Each one includes both languages. For the full collection, [build the local gallery](../GUIDE.md#refresh-the-examples) and open `index.html`.
 
 Use **← / →** to step, **R** to replay, **T** to scrub, **L** to switch between English and Korean, and **D** to change the theme. Drag a 3D view to orbit it.
 
-| Presentation | What to follow | Edit |
-| --- | --- | --- |
-| [A vector field on water](wave-field.html) | Orbit 50,000 points and watch 2,000 arrows follow the slope of a moving wave. | [Source](../skills/htmaniml/examples/wave-field.mjs) |
-| [Drawing with Fourier series](fourier-drawing.html) | Trace a hummingbird with rotating vectors. Can a better fit make the tail worse? | [Source](fourier-drawing.mjs) |
-| [Why 42°? The primary rainbow](rainbow.html) | Follow sunlight through a drop and see why so many rays leave at nearly the same angle. | [Source](rainbow.mjs) |
-| [From three kernels to one](fusion-story.html) | Trace the memory traffic, then follow Q and K through normalization and RoPE. | [Source](fusion-story.mjs) |
-| [BF16 packing and Triton decode](bf16-triton.html) | Follow two escape bytes through a lossless codec, decode three blocks in parallel and reuse a single layer buffer. | [Source](bf16-triton.mjs) |
-| [Gaussian splatting](gaussian-splatting.html) | Follow a 3D Gaussian into the tiles it overlaps and see how depth order determines one pixel’s color. | [Source](gaussian-splatting.mjs) |
-| [Mesh transitions](morph.html) | Follow an opening as a sphere turns into a torus. | [Source](../skills/htmaniml/examples/morph.mjs) |
-| [Quad remeshing](quad-remesh.html) | Transport a cross, resolve conflicting gradients with a Poisson solve, choose integer transitions and trace a quad through a seam. | [Source](quad-remesh.mjs) |
-| [Flow matching](flow-matching.html) | A training pair connects 2 to 1. Why does the sampled trajectory from 2 end at 3? | [Source](flow-matching.mjs) |
-| [Generalized Winding Number](gwn.html) | Follow one point through the missing face of a cube. See why an inside test alone cannot give the distance to a repaired surface. | [Source](gwn.mjs) |
-| [FlashAttention](flash-attention.html) | Follow two intermediate matrices to HBM, lift one tile, and move the correction factor outside the online softmax sum. | [Source](flash-attention.mjs) |
-| [Dolly zoom](dolly.html) | Compare the projected heights of a ring and a doorway while the camera moves back. | [Source](../skills/htmaniml/examples/dolly.mjs) |
-| [Adding fractions](fractions.html) | Watch two numerators move into the same fraction while the common denominator stays in place. | [Source](../skills/htmaniml/examples/fractions.mjs) |
-| [Tracking a moving subject](tracking.html) | Compare two camera moves when the ball stops halfway through the shot. | [Source](../skills/htmaniml/examples/tracking.mjs) |
-| [A moving tangent](tangency.html) | Grow a semicircle, then hold its radius fixed to see why the tangent makes a right angle with the radius. | [Source](../skills/htmaniml/examples/tangency.mjs) |
-| [Softmax shift](shift.html) | Watch the exponent digits change and cancel a shared factor while the probability stays fixed. | [Source](../skills/htmaniml/examples/shift.mjs) |
-| [Gradient descent](descent.html) | Orbit a 3D quadratic surface and compare two trajectories with the same starting point. | [Source](../skills/htmaniml/examples/descent.mjs) |
-| [Same resolution, different work](spatial.html) | Follow one orange voxel through a cross-section, sequence and score matrix. | [Source](spatial.mjs) |
-| [One kernel. Two reads.](kernel-fusion.html) | Follow lane 9 through the reduction. Count the bytes read and written at each step. | [Source](../skills/htmaniml/examples/kernel-fusion.mjs) |
-| [The wagon-wheel effect](wheel.html) | Predict the next spoke at 24 fps. Overlay the two candidate motions and double the frame rate. | [Source](wheel.mjs) |
-| [Conic sections](conics.html) | Follow the altitude and asymptote to solve a perimeter problem. | [Source](conics.mjs) |
-| [Towers of Hanoi](hanoi.html) | Follow the three legal moves and see why a two-disk tower needs each of them. | [Source](../skills/htmaniml/examples/hanoi.mjs) |
+| Presentation | What to follow | Edit | Save |
+| --- | --- | --- | --- |
+| [A vector field on water](https://hwanhuh.github.io/HTManimL/wave-field.html) | Orbit 50,000 points and watch 2,000 arrows follow the slope of a moving wave. | [Source](../skills/htmaniml/examples/wave-field.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/wave-field.html) |
+| [Drawing with Fourier series](https://hwanhuh.github.io/HTManimL/fourier-drawing.html) | Trace a hummingbird with rotating vectors. Can a better fit make the tail worse? | [Source](fourier-drawing.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/fourier-drawing.html) |
+| [Why 42°? The primary rainbow](https://hwanhuh.github.io/HTManimL/rainbow.html) | Follow sunlight through a drop and see why so many rays leave at nearly the same angle. | [Source](rainbow.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/rainbow.html) |
+| [From three kernels to one](https://hwanhuh.github.io/HTManimL/fusion-story.html) | Trace the memory traffic, then follow Q and K through normalization and RoPE. | [Source](fusion-story.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/fusion-story.html) |
+| [BF16 packing and Triton decode](https://hwanhuh.github.io/HTManimL/bf16-triton.html) | Follow two escape bytes through a lossless codec, decode three blocks in parallel and reuse a single layer buffer. | [Source](bf16-triton.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/bf16-triton.html) |
+| [Gaussian splatting](https://hwanhuh.github.io/HTManimL/gaussian-splatting.html) | Follow a 3D Gaussian into the tiles it overlaps and see how depth order determines one pixel’s color. | [Source](gaussian-splatting.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/gaussian-splatting.html) |
+| [Mesh transitions](https://hwanhuh.github.io/HTManimL/morph.html) | Follow an opening as a sphere turns into a torus. | [Source](../skills/htmaniml/examples/morph.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/morph.html) |
+| [Modal interchange in jazz](https://hwanhuh.github.io/HTManimL/jazz-modes.html) | Hold the top note steady and hear how the underlying chord changes its role. | [Source](jazz-modes.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/jazz-modes.html) |
+| [Quad remeshing](https://hwanhuh.github.io/HTManimL/quad-remesh.html) | Transport a cross, resolve conflicting gradients with a Poisson solve, choose integer transitions and trace a quad through a seam. | [Source](quad-remesh.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/quad-remesh.html) |
+| [Flow matching](https://hwanhuh.github.io/HTManimL/flow-matching.html) | A training pair connects 2 to 1. Why does the sampled trajectory from 2 end at 3? | [Source](flow-matching.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/flow-matching.html) |
+| [Generalized Winding Number](https://hwanhuh.github.io/HTManimL/gwn.html) | Follow one point through the missing face of a cube. See why an inside test alone cannot give the distance to a repaired surface. | [Source](gwn.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/gwn.html) |
+| [FlashAttention](https://hwanhuh.github.io/HTManimL/flash-attention.html) | Follow two intermediate matrices to HBM, lift one tile, and move the correction factor outside the online softmax sum. | [Source](flash-attention.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/flash-attention.html) |
+| [Dolly zoom](https://hwanhuh.github.io/HTManimL/dolly.html) | Compare the projected heights of a ring and a doorway while the camera moves back. | [Source](../skills/htmaniml/examples/dolly.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/dolly.html) |
+| [Adding fractions](https://hwanhuh.github.io/HTManimL/fractions.html) | Watch two numerators move into the same fraction while the common denominator stays in place. | [Source](../skills/htmaniml/examples/fractions.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/fractions.html) |
+| [Tracking a moving subject](https://hwanhuh.github.io/HTManimL/tracking.html) | Compare two camera moves when the ball stops halfway through the shot. | [Source](../skills/htmaniml/examples/tracking.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/tracking.html) |
+| [A moving tangent](https://hwanhuh.github.io/HTManimL/tangency.html) | Grow a semicircle, then hold its radius fixed to see why the tangent makes a right angle with the radius. | [Source](../skills/htmaniml/examples/tangency.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/tangency.html) |
+| [Softmax shift](https://hwanhuh.github.io/HTManimL/shift.html) | Watch the exponent digits change and cancel a shared factor while the probability stays fixed. | [Source](../skills/htmaniml/examples/shift.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/shift.html) |
+| [Gradient descent](https://hwanhuh.github.io/HTManimL/descent.html) | Orbit a 3D quadratic surface and compare two trajectories with the same starting point. | [Source](../skills/htmaniml/examples/descent.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/descent.html) |
+| [Same resolution, different work](https://hwanhuh.github.io/HTManimL/spatial.html) | Follow one orange voxel through a cross-section, sequence and score matrix. | [Source](spatial.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/spatial.html) |
+| [One kernel. Two reads.](https://hwanhuh.github.io/HTManimL/kernel-fusion.html) | Follow lane 9 through the reduction. Count the bytes read and written at each step. | [Source](../skills/htmaniml/examples/kernel-fusion.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/kernel-fusion.html) |
+| [The wagon-wheel effect](https://hwanhuh.github.io/HTManimL/wheel.html) | Predict the next spoke at 24 fps. Overlay the two candidate motions and double the frame rate. | [Source](wheel.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/wheel.html) |
+| [Conic sections](https://hwanhuh.github.io/HTManimL/conics.html) | Follow the altitude and asymptote to solve a perimeter problem. | [Source](conics.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/conics.html) |
+| [Towers of Hanoi](https://hwanhuh.github.io/HTManimL/hanoi.html) | Follow the three legal moves and see why a two-disk tower needs each of them. | [Source](../skills/htmaniml/examples/hanoi.mjs) | [HTML](https://github.com/hwanhuh/HTManimL/raw/refs/heads/gh-pages/hanoi.html) |
 
 The [original conference talk](../showcase/faster-inference-fewer-bytes.html) uses its own player. See the [guide](../GUIDE.md#examples) for references and the assumptions behind each example.
