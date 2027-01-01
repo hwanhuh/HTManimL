@@ -26,7 +26,7 @@
 <title>HTManimL — Technical Ideas in Motion</title>
 <meta name="author" content="Hwan Heo">
 <meta name="description" content="Agent-native HTML animation for technical explanations. Create interactive slides, web embeds and MP4 videos from one editable source.">
-<link rel="stylesheet" href="gallery.css?v=d3f79fec9ad0">
+<link rel="stylesheet" href="gallery.css?v=c2938a362bd1">
 <script src="gallery.js?v=b520af316170"></script>
 </head>
 <body>
@@ -112,11 +112,22 @@
   </section>
   <section id="examples" aria-labelledby="examples-heading">
     <div class="explain">
-      <div><small>One source, three formats</small><p>“Show me why kernel fusion reduces memory traffic.”</p></div>
-      <div class="links">
-        <a href="fusion-story.html#scene=2&amp;step=4" data-talk>Slides <em>↗</em></a>
-        <a href="docs/fusion.html" data-talk>Interactive article <em>↗</em></a>
-        <a href="docs/fusion.mp4">MP4 <em>↗</em></a>
+      <small>One source, three formats</small>
+      <div class="format-row" role="group" aria-labelledby="rainbow-question">
+        <p id="rainbow-question">“Show me why a rainbow is a circle.”</p>
+        <div class="links">
+          <a href="rainbow.html" data-talk>Slides <em>↗</em></a>
+          <a href="docs/rainbow.html" data-talk>Interactive article <em>↗</em></a>
+          <a href="docs/rainbow.mp4">MP4 <em>↗</em></a>
+        </div>
+      </div>
+      <div class="format-row" role="group" aria-labelledby="fusion-question">
+        <p id="fusion-question">“Show me why kernel fusion reduces memory traffic.”</p>
+        <div class="links">
+          <a href="fusion-story.html#scene=2&amp;step=4" data-talk>Slides <em>↗</em></a>
+          <a href="docs/fusion.html" data-talk>Interactive article <em>↗</em></a>
+          <a href="docs/fusion.mp4">MP4 <em>↗</em></a>
+        </div>
       </div>
     </div>
     <div class="bar">
@@ -298,7 +309,7 @@
     </div></article></div>
   </section>
 </main>
-<footer><span>HTManimL &nbsp; v1.2.0 &nbsp; · &nbsp; Inspired by <a href="https://www.manim.community/">Manim</a></span><a href="#top">Back to top ↑</a></footer>
+<footer><span>HTManimL &nbsp; v1.2.1 &nbsp; · &nbsp; Inspired by <a href="https://www.manim.community/">Manim</a></span><a href="#top">Back to top ↑</a></footer>
 <dialog id="prompt" aria-labelledby="prompt-title" aria-describedby="prompt-text">
   <form method="dialog"><button class="icon" aria-label="Close prompt" autofocus>×</button></form>
   <div class="prompt-kicker"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Starter prompt</div>
