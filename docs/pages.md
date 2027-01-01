@@ -31,6 +31,12 @@ git push origin gh-pages
 
 A normal push refuses divergent histories. If that happens, fetch the latest branch, fast-forward the local copy and rebuild. Keep site commits off `main`.
 
+## Link previews
+
+The Pages build adds Open Graph and X card tags to the beginning of each hosted HTML file. The gallery uses two frames rendered from the opening animation. The centered version keeps the name visible in square previews. The wide version at `share/htmaniml-wide.png` also fits GitHub’s repository social preview. Each talk uses its own poster. Share the talk’s HTML URL for that image. A fragment such as `#scene=3` controls playback in the browser and shares the same card as the rest of the talk.
+
+When adding a talk, include a short description in [scripts/share.mjs](../scripts/share.mjs). The build checks that every page has a card and that the image URLs, dimensions and file contents agree. The offline examples keep their original HTML.
+
 ## Hosting is a separate choice
 
 On a personal account a Pages site can be public even if its source repository is private. Check [Pages availability and plans](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) and [site visibility](https://docs.github.com/en/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site) first. The install prompt points to the source repository, so a visitor must have access to it.

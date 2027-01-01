@@ -1,5 +1,6 @@
 // Run against a Pages build at its real project-path depth, without a live site.
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {resolve, sep} from 'node:path';
@@ -8,7 +9,8 @@ import {access, readFile, readdir} from 'node:fs/promises';
 
 const root=resolve('dist'), file=name=>pathToFileURL(resolve(root,name)).href;
 const repo=process.env.GITHUB_REPOSITORY, [owner,project]=repo.split('/');
-const base=`https://${owner.toLowerCase()}.github.io/${project}/`;
+const host=`https://${owner.toLowerCase()}.github.io/`;
+const base=project.toLowerCase()===owner.toLowerCase()+'.github.io'?host:host+project+'/';
 
 test('the standalone Pages checkout opens offline and links to the skill repository',async t=>{
   const browser=await chromium.launch({args:['--use-angle=swiftshader','--disable-gpu-compositing']});
@@ -97,4 +99,46 @@ test('the GitHub project URL loads assets, posters, install prompt and slide lin
   assert.deepEqual(await p.evaluate(()=>[motionDeck.lang,motionDeck.stepIndex,motionDeck.terms.length]),['ko',2,2]);
   assert.deepEqual(errors,[]);
   assert.ok((await readFile('dist/.nojekyll')).length===0);
+});
+
+test('every share URL has a complete card before any scripts or inline assets',async()=>{
+  const pages=(await readdir(root,{recursive:true})).filter(f=>f.endsWith('.html'));
+  const examples=(await readdir('examples')).filter(f=>f.endsWith('.html'));
+  const png=async url=>{
+    assert.ok(url.startsWith(base),url);
+    const [path,hash]=url.slice(base.length).split('?v=');
+    const bytes=await readFile(resolve(root,path));
+    assert.equal(hash,createHash('sha256').update(bytes).digest('hex').slice(0,12),path);
+    assert.equal(bytes.toString('hex',0,8),'89504e470d0a1a0a',path);
+    assert.ok(bytes.length<1000000,path);
+    return [bytes.readUInt32BE(16),bytes.readUInt32BE(20)];
+  };
+  for(const name of pages){
+    const head=(await readFile(resolve(root,name),'utf8')).slice(0,8192).split(/<style|<script|<\/head>/)[0];
+    const tags=Object.fromEntries(Array.from(head.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]+)"/g),m=>[m[1],m[2]]));
+    const url=base+(name==='index.html'?'':name);
+    assert.ok(head.includes('<link rel="canonical" href="'+url+'">'),name);
+    assert.equal(tags['og:url'],url);
+    assert.equal(tags['og:site_name'],'HTManimL');
+    assert.ok(['article','website'].includes(tags['og:type']));
+    assert.equal(tags['twitter:card'],'summary_large_image');
+    for(const key of ['title','description','image:alt']){
+      assert.ok(tags['og:'+key],name+' '+key);
+      assert.equal(tags['twitter:'+key],tags['og:'+key]);
+    }
+    assert.equal(tags['og:image:type'],'image/png');
+    const size=await png(tags['og:image']);
+    assert.deepEqual(size,[+tags['og:image:width'],+tags['og:image:height']]);
+    assert.ok(size[0]>=900&&size[1]>=450);
+    if(name==='index.html'){
+      assert.deepEqual(size,[1200,630]);
+      assert.deepEqual(await png(tags['twitter:image']),[1280,640]);
+    }else{
+      assert.equal(tags['twitter:image'],tags['og:image']);
+      if(examples.includes(name))assert.equal(tags['og:image'].split('?')[0],base+'posters/'+name.replace('.html','-dark.png'));
+    }
+    assert.ok(head.includes('rel="apple-touch-icon" sizes="180x180" href="'+base+'apple-touch-icon.png"'),name);
+  }
+  const icon=await readFile(resolve(root,'apple-touch-icon.png'));
+  assert.deepEqual([icon.readUInt32BE(16),icon.readUInt32BE(20)],[180,180]);
 });

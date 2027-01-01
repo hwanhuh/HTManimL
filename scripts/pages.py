@@ -61,6 +61,10 @@ def main():
         for example in (build / "examples").glob("*.html"):
             if example.read_bytes() != (dist / example.name).read_bytes():
                 raise SystemExit(f"Stale example {example.name}. Run npm run examples and commit it.")
+        # Only hosted copies have a canonical URL. Preserve the byte-for-byte
+        # check above and keep the packaged HTML portable.
+        subprocess.run(["node", "scripts/share.mjs"], cwd=build, check=True,
+                       env=dict(os.environ, GITHUB_REPOSITORY=repo))
         (dist / ".nojekyll").touch()
         (dist / "LICENSE").write_bytes((build / "LICENSE").read_bytes())
         subprocess.run(["node", "--test", "tests/pages.mjs"], cwd=build, check=True,
