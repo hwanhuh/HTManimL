@@ -32,13 +32,14 @@ function cameraPath(source,destination){
   // A handoff uses the usual camera curve between the two current anchors.
   // All intermediate poses inherit the destination's live point, if any.
   const aim=(from,to)=>[0,1,2].map(k=>channel((c,j)=>(j?to??c.target:from)[k]));
-  const fixed=source.track||destination.track?null:aim(source.target);
-  return (t,panel,meshes)=>{
+  const fixed=source.track||destination.track||source.bind||destination.bind?null:aim(source.target);
+  return (t,panel,meshes,left,right,buffers)=>{
     let i=0;
     while(i<last-1&&t>times[i+1])i++;
     const u=(t-times[i])/(times[i+1]-times[i]);
-    const from=source.track?worldPoint(panel,source.track,meshes):source.target;
-    const to=!destination.track?null:destination.track===source.track?from:worldPoint(panel,destination.track,meshes);
+    const from=source.bind?left[source.bind.target]:source.track?worldPoint(panel,source.track,meshes,buffers):source.target;
+    const to=destination.bind?right[destination.bind.target]:!destination.track?null:
+      destination.track===source.track?from:worldPoint(panel,destination.track,meshes,buffers);
     // During a lock the entire aim curve is constant at this sample.
     const target=to&&to.every((v,k)=>v===from[k])?from:(fixed??aim(from,to)).map(get=>get(i,u));
     return {yaw:yaw(i,u),pitch:pitch(i,u),roll:roll(i,u),target,

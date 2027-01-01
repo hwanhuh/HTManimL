@@ -15,6 +15,15 @@ export function rodPose(a,b,radius){
     scale:length>1e-10?[radius,length,radius]:[0,0,0],
     rotation:[Math.atan2(Math.hypot(x,z),y)/radians,Math.atan2(x,z)/radians,0]};
 }
+// A bound rod retains its radius even at a collapsed stop. Recompute its
+// complete pose for fades, tracking and local-coordinate pins on either end.
+export function boundObject(o,values){
+  const {position,from,to}=o.bind;
+  if(position!=null)return {...o,position:values[position]};
+  const rod=[from==null?o.rod[0]:values[from],to==null?o.rod[1]:values[to]];
+  const radius=o.rodRadius??o.scale[0];
+  return {...o,rod,rodRadius:radius,...rodPose(...rod,radius)};
+}
 // Only imported Three.js snapshots use shortest-arc rotation. An authored
 // 360° spin has a different meaning and must retain its complete turn.
 export function snapshotRotation(a,b,t){
@@ -38,7 +47,7 @@ export function view(c,orbit,aspect){
 export const pointObject=point=>typeof point==='string'?point:point?.object;
 // Read the same indexed vertices and morph phase as the renderer. A local
 // coordinate is fixed in the object's frame, a triangle point deforms with it.
-export function worldPoint(panel,point,meshes){
+export function worldPoint(panel,point,meshes,buffers){
   const triple=v=>Array.isArray(v)&&v.length===3&&[...v].every(Number.isFinite);
   const fail=message=>{throw Error(panel.id+': '+message)};
   if(Array.isArray(point)){
@@ -47,6 +56,19 @@ export function worldPoint(panel,point,meshes){
   }
   const id=pointObject(point),o=panel.objects.find(o=>o.id===id);
   if(!o)fail('unknown 3D point object '+id);
+  if(o.glyph){
+    const vector=o.glyph==='vectors',{index,end}=point;
+    if(!Number.isInteger(index)||index<0||index>=o.count||
+       Object.keys(point).some(k=>!['object','index','end'].includes(k))||
+       (vector?!['from','to'].includes(end):end!==undefined))
+      fail('expected a valid batch index'+(vector?' and end (from or to)':'')+' on '+id);
+    const offset=index*(vector?6:3)+(end==='to'?3:0);
+    const a=buffers[o.batch],b=buffers[o.batchTo];
+    return [0,1,2].map(j=>{
+      const k=offset+j;
+      return b?a[k]+(b[k]-a[k])*o.phase:a[k];
+    });
+  }
   if(typeof point==='string')return o.position;
   let {local,triangle,weights}=point;
   if(Object.keys(point).some(k=>!['object','local','triangle','weights'].includes(k)))
@@ -72,10 +94,10 @@ export function worldPoint(panel,point,meshes){
   const offset=mv(rotate(o.rotation),local.map((v,k)=>v*o.scale[k]));
   return o.position.map((v,k)=>v+offset[k]);
 }
-export function projectPoint(panel,point,orbit=[0,0],meshes){
+export function projectPoint(panel,point,orbit=[0,0],meshes,buffers){
   const {x,y,w,h,camera,angle=0}=panel;
   const c=view(camera,orbit,w/h);
-  const world=worldPoint(panel,point,meshes);
+  const world=worldPoint(panel,point,meshes,buffers);
   const [a,b,z]=mv(c.basis,world.map((u,i)=>u-c.target[i]));
   const depth=c.distance-z;
   if(depth<=c.distance*.005||depth>=c.distance*100)return null;

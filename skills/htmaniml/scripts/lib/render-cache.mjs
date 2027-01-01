@@ -10,7 +10,12 @@ const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('h
 // numbering per transition to preserve identity tests (e.g. two distinct
 // images with identical pixels) and fingerprint only the referenced data.
 function transitionKeys({deck,html,width,height,fps,theme,lang},browser){
-  const {scenes,images,formulas,meshes,batches,fields,programs,...settings}=deck;
+  const {scenes,images,formulas,textures,meshes,batches,fields,programs,bindingTables,...settings}=deck;
+  // A constant table may feed many programs. Fingerprint it once, in place
+  // of its deck-wide index, without invalidating unrelated transitions.
+  const tables=bindingTables?.map(digest);
+  const graphs=tables?programs.map(p=>({...p,ops:p.ops.map(op=>op[2]?.table==null?op:
+    [op[0],op[1],{table:tables[op[2].table]}])})):programs;
   const tag='<script id="motion-data" type="application/json">';
   const start=html.indexOf(tag),end=html.indexOf('</script>',start+tag.length);
   if(start<0||end<0)throw Error('Expected compiled HTManimL data for --cache.');
@@ -35,7 +40,7 @@ function transitionKeys({deck,html,width,height,fps,theme,lang},browser){
       const pair=arrival?o.correspondence:null;
       const correspondence=pair?.method==='field'?{...pair,field:ref(fields,pair.field)}:
         pair?{...pair,a:ref(meshes,pair.a),b:ref(meshes,pair.b)}:undefined;
-      return {...o,mesh:ref(meshes,o.mesh),batch:ref(batches,o.batch),correspondence};
+      return {...o,texture:ref(textures,o.texture),mesh:ref(meshes,o.mesh),batch:ref(batches,o.batch),correspondence};
     }
     function node(n,arrival){
       if(n.type==='view3d')return {...n,objects:n.objects.map(o=>object(o,arrival))};
@@ -48,9 +53,9 @@ function transitionKeys({deck,html,width,height,fps,theme,lang},browser){
     function pose(p,arrival){
       // The next transition sees only the preceding boundary pose. Its
       // arrival beats, timeline and mesh correspondence have already ended.
-      const {params,bindingScene,camera2d}=p;
-      const props=arrival?p:{params,bindingScene,camera2d};
-      return {...props,program:ref(programs,p.program),nodes:p.nodes.map(n=>node(n,arrival)),
+      const {params,bindingScene,camera2d,layout}=p;
+      const props=arrival?p:{params,bindingScene,camera2d,layout};
+      return {...props,program:ref(graphs,p.program),nodes:p.nodes.map(n=>node(n,arrival)),
         beats:props.beats?.map(b=>pose(b,true))};
     }
     return digest([base,scene,step,prior&&pose(prior,false),pose(current,true)]);

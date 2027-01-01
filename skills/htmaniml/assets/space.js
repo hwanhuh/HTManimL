@@ -1,6 +1,7 @@
 // One WebGL2 context serves every viewport in the presentation. No free-running
 // loop. A seek, a step transition or a user orbit requests a fresh sample.
-function createSpace(meshes,fields,batches=[]) {
+function createSpace(meshes,fields,batches=[],textures) {
+  const maps=textures?.length?createTextures(textures):null;
   const offsets=batches.map(encoded=>{
     const data=atob(encoded),raw=new Uint8Array(data.length);
     for(let i=0;i<raw.length;i++)raw[i]=data.charCodeAt(i);
@@ -15,7 +16,6 @@ function createSpace(meshes,fields,batches=[]) {
     return {...o,dynamic:samplers.get(o.field)(o.phase)};
   }
   const rgb=hex=>[1,3,5].map(j=>parseInt(hex.slice(j,j+2),16)/255);
-  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const canvas=document.createElement('canvas');
   function device(){
     const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true});
@@ -71,6 +71,7 @@ function createSpace(meshes,fields,batches=[]) {
       }`);
     shader(gl.FRAGMENT_SHADER,`#version 300 es
       precision highp float;
+      ${maps?.uniforms??''}
       uniform float grid,wireWidth;
       uniform vec3 wireColor;
       in vec3 bary;
@@ -85,7 +86,9 @@ function createSpace(meshes,fields,batches=[]) {
         float light=0.48+0.54*max(dot(l,n),0.)+0.13*max(n.x,0.);
         float rim=pow(1.-max(0.,dot(n,v)),3.);
         float spec=pow(max(0.,dot(n,normalize(l+v))),32.);
-        vec3 c=base*light+vec3(0.11*rim+0.15*spec);
+        vec3 albedo=base;
+        ${maps?.sample??''}
+        vec3 c=albedo*light+vec3(0.11*rim+0.15*spec);
         if(grid>0.){
           vec2 u=coord*grid;
           vec2 d=abs(fract(u-0.5)-0.5)/max(fwidth(u),vec2(0.00001));
@@ -105,6 +108,7 @@ function createSpace(meshes,fields,batches=[]) {
     gl.useProgram(prog);
     const loc=name=>gl.getUniformLocation(prog,name);
     const u=Object.fromEntries('basis rot offset scale tint f distanceToTarget grid phase wireColor wireWidth'.split(' ').map(k=>[k,loc(k)]));
+    const applyTexture=maps?.gpu(gl,prog);
     const vaos=new Map(),buffers=new Map();
     function buffer(i,kind){
       const key=i+':'+kind;
@@ -155,7 +159,7 @@ function createSpace(meshes,fields,batches=[]) {
     }
     // Dynamic fields share one VAO and a pair of streaming buffers. They
     // never enter the immutable mesh cache, even during long scrubs.
-    let stream;
+    let stream,drawVectors,drawPoints;
     function upload(mesh){
       if(!stream){
         stream={vao:gl.createVertexArray(),v:gl.createBuffer(),i:gl.createBuffer()};
@@ -185,9 +189,17 @@ function createSpace(meshes,fields,batches=[]) {
       gl.uniform1f(u.distanceToTarget,c.distance);
       for(const instance of objects){
         const o=deform(instance);
+        if(o.glyph){
+          const draw=o.glyph==='vectors'?(drawVectors??=glyphRenderer(gl,offsets,true))
+            :(drawPoints??=glyphRenderer(gl,offsets,false));
+          draw(c,o,ratio,rgb(o.color));
+          gl.useProgram(prog);
+          continue;
+        }
         if(Math.max(...o.scale)<.0001)continue;
         const wire=o.wireWidth>0;
         if(o.dynamic)upload(o.dynamic);else bind(o.mesh,o.meshTo,o.batch,wire);
+        applyTexture?.(o);
         gl.uniform1f(u.wireWidth,wire?o.wireWidth*ratio:0);
         if(wire)gl.uniform3fv(u.wireColor,rgb(o.wire));
         gl.uniform1f(u.phase,o.phase??0);
@@ -208,7 +220,7 @@ function createSpace(meshes,fields,batches=[]) {
   // and flat lighting are intentional. The camera follows the authored timeline.
   function* expand(objects){
     for(const o of objects){
-      if(o.batch==null){yield o;continue}
+      if(o.batch==null||o.glyph){yield o;continue}
       const xyz=offsets[o.batch];
       // Limit triangle sorting on devices without WebGL. Retain every
       // center as a depth-sorted footprint when the face budget is large.
@@ -216,10 +228,19 @@ function createSpace(meshes,fields,batches=[]) {
       for(let i=0;i<xyz.length;i+=3)yield {...o,proxy,position:[xyz[i],xyz[i+1],xyz[i+2]]};
     }
   }
+  let pointPainter;
   function software(ctx,c,objects,ratio){
-    const {width:w,height:h}=ctx.canvas,triangles=[];
+    const mapped=maps&&objects.some(o=>o.uvClip);
+    const {width:w,height:h}=ctx.canvas;
+    // The fixed cost of radix sorting is only worthwhile for large clouds.
+    const mixed=!mapped&&objects.length>1&&objects.some(o=>o.glyph==='points'&&o.count>=512);
+    const triangles=mixed?(pointPainter??=pointQueue()).reset(objects.reduce((n,o)=>n+(o.count??1),0)):[];
     for(const instance of expand(objects)){
       const o=deform(instance);
+      if(o.glyph){
+        projectGlyphs(ctx,c,o,ratio,offsets,triangles,objects.length===1);
+        continue;
+      }
       if(o.proxy){
         const [x,y,z]=mv(c.basis,o.position.map((v,j)=>v-c.target[j])),d=c.distance-z;
         if(d>c.distance*.005&&d<c.distance*100)triangles.push([3*d,null,{proxy:true,color:o.color,
@@ -232,30 +253,38 @@ function createSpace(meshes,fields,batches=[]) {
       const v=dest?raw.map((x,i)=>x+(dest[i]-x)*o.phase):raw;
       const center=mv(c.basis,o.position.map((x,i)=>x-c.target[i])),pts=[],tint=rgb(o.color);
       // Project small round markers as shaded disks in the fallback.
-      if(!o.wireWidth&&!dest&&kind==='sphere'&&o.scale[0]===o.scale[1]&&o.scale[1]===o.scale[2]&&!o.grid){
+      if(!mapped&&!o.wireWidth&&!dest&&kind==='sphere'&&o.scale[0]===o.scale[1]&&o.scale[1]===o.scale[2]&&!o.grid){
         const depth=c.distance-center[2];
         if(depth>c.distance*.005)triangles.push([3*depth,null,{
           x:w/2*(1+c.f[0]*center[0]/depth), y:h/2*(1-c.f[1]*center[1]/depth),
           r:h*.5*c.f[1]*o.scale[0]/depth, color:o.color}]);
         continue;
       }
+      // Project positions and inverse-scaled normals directly from each
+      // packed row. Keep only the final vertex referenced by the painter.
+      const [sx,sy,sz]=o.scale,[xx,yx,zx,xy,yy,zy,xz,yz,zz]=R;
       for(let i=0;i<v.length;i+=11){
-        const p=mv(R,o.scale.map((s,j)=>s*v[i+j])).map((x,j)=>x+center[j]);
-        const d=c.distance-p[2];
-        const normal=mv(R,o.scale.map((s,j)=>v[i+3+j]/s));
-        const l=.49+.54*Math.abs(dot(normal,[-.42,.7,.56]))/(Math.hypot(...normal)||1);
-        pts.push([w/2*(1+c.f[0]*p[0]/d),h/2*(1-c.f[1]*p[1]/d),d,
-          ...tint.map((x,j)=>255*x*l*v[i+j+8]),v[i+6],v[i+7]]);
+        const x=sx*v[i],y=sy*v[i+1],z=sz*v[i+2];
+        const px=xx*x+xy*y+xz*z+center[0],py=yx*x+yy*y+yz*z+center[1];
+        const d=c.distance-(zx*x+zy*y+zz*z+center[2]);
+        const a=v[i+3]/sx,b=v[i+4]/sy,e=v[i+5]/sz;
+        const nx=xx*a+xy*b+xz*e,ny=yx*a+yy*b+yz*e,nz=zx*a+zy*b+zz*e;
+        const l=.49+.54*Math.abs(nx*-.42+ny*.7+nz*.56)/(Math.hypot(nx,ny,nz)||1);
+        pts.push([w/2*(1+c.f[0]*px/d),h/2*(1-c.f[1]*py/d),d,
+          255*tint[0]*l*v[i+8],255*tint[1]*l*v[i+9],255*tint[2]*l*v[i+10],v[i+6],v[i+7]]);
       }
       for(let k=0;k<indices.length;k+=3){
         const a=pts[indices[k]],b=pts[indices[k+1]],d=pts[indices[k+2]];
         if(Math.min(a[2],b[2],d[2])>c.distance*.005)triangles.push([a[2]+b[2]+d[2],a,b,d,o.grid,
-          o.wireWidth>0?o:null,edges?.[k/3]??7,dest?meshes[o.meshTo].edges?.[k/3]??7:null]);
+          o.wireWidth>0?o:null,edges?.[k/3]??7,dest?meshes[o.meshTo].edges?.[k/3]??7:null,o]);
       }
     }
-    for(const [,a,b,d,grid,wire,mask,endMask] of triangles.sort((a,b)=>b[0]-a[0])){
+    if(mapped)return maps.software(ctx,triangles,ratio);
+    const ordered=mixed?triangles.paintPoints(ctx):triangles.sort((a,b)=>b[0]-a[0]);
+    for(const [,a,b,d,grid,wire,mask,endMask] of ordered){
       if(!a){
         const {x,y,r,color}=b;
+        if(b.arrow){paintArrow(ctx,b);continue}
         if(b.proxy){ctx.fillStyle=color;ctx.fillRect(x-r,y-r,r*2,r*2);continue}
         const g=ctx.createRadialGradient(x-.35*r,y-.45*r,0,x,y,r);
         g.addColorStop(0,'#ffffff');g.addColorStop(.36,color);
@@ -263,9 +292,8 @@ function createSpace(meshes,fields,batches=[]) {
         ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();
         continue;
       }
-      const fill=[3,4,5].map(i=>Math.round((a[i]+b[i]+d[i])/3));
-      ctx.fillStyle='rgb('+fill.join(',')+')';
-      ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.65;
+      const fill=[Math.round((a[3]+b[3]+d[3])/3),Math.round((a[4]+b[4]+d[4])/3),Math.round((a[5]+b[5]+d[5])/3)];
+      ctx.strokeStyle=ctx.fillStyle='rgb('+fill.join(',')+')';ctx.lineWidth=.65;
       ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(d[0],d[1]);ctx.closePath();ctx.fill();ctx.stroke();
       if(grid>0){
         // Slice a projected face at regular UV intervals. Perspective weights
@@ -309,8 +337,14 @@ function createSpace(meshes,fields,batches=[]) {
   canvas.addEventListener('webglcontextlost',()=>{draw=null});
   function paint(el,n){
     const target=el.firstElementChild,ctx=el._ctx;
-    const ratio=Math.min(draw?1.5:1,2048/Math.max(n.w,n.h));
+    const ratio=Math.min(n.renderScale??(draw?1.5:1),2048/Math.max(n.w,n.h));
     const w=Math.max(1,Math.round(n.w*ratio)),h=Math.max(1,Math.round(n.h*ratio));
+    // The visible canvas already owns the last image. A caption, opacity
+    // change or CSS translation need not clear and redraw a static model.
+    // Only unbound constant poses keep their references across samples.
+    const prev=el._raster,[yaw,pitch]=el._orbit;
+    if(prev&&target.width===w&&target.height===h&&prev.draw===draw&&prev.w===n.w&&prev.h===n.h&&prev.ratio===ratio&&
+        prev.camera===n.camera&&prev.objects===n.objects&&prev.yaw===yaw&&prev.pitch===pitch)return;
     if(target.width!==w)target.width=w;
     if(target.height!==h)target.height=h;
     const c=view(n.camera,el._orbit,n.w/n.h);
@@ -319,7 +353,9 @@ function createSpace(meshes,fields,batches=[]) {
     let accelerated=false;
     try{accelerated=draw?.(ctx,c,objects,ratio)}catch(err){console.warn('3D fallback',err.message)}
     if(!accelerated){draw=null;software(ctx,c,objects,ratio)}
-    target.dataset.renderer=accelerated?'webgl2':'canvas2d';
+    el._raster={draw,w:n.w,h:n.h,ratio,camera:n.camera,objects,yaw,pitch};
+    const backend=accelerated?'webgl2':'canvas2d';
+    if(target.dataset.renderer!==backend)target.dataset.renderer=backend;
   }
   function attach(el){
     const target=document.createElement('canvas');
@@ -352,14 +388,18 @@ function createSpace(meshes,fields,batches=[]) {
     target.onlostpointercapture=target.onpointercancel=target.onpointerup=()=>{drag=null};
     target.ondblclick=()=>{el._orbit=[0,0];paint(el,el._current);el._notify?.()};
   }
-  return (el,n,notify)=>{
+  function render(el,n,notify){
     if(!el.firstElementChild)attach(el);
     el._notify=notify;
+    const prev=el._current,target=el.firstElementChild;
     el._current=n;
-    const target=el.firstElementChild;
-    target.style.touchAction=n.interactive?'none':'auto';
-    target.style.cursor=n.interactive?'grab':'inherit';
-    target.setAttribute('aria-label',n.label||'3D');
+    if(!prev||prev.interactive!==n.interactive){
+      target.style.touchAction=n.interactive?'none':'auto';
+      target.style.cursor=n.interactive?'grab':'inherit';
+    }
+    if(!prev||prev.label!==n.label)target.setAttribute('aria-label',n.label||'3D');
     paint(el,n);
-  };
+  }
+  render.buffers=offsets;
+  return render;
 }

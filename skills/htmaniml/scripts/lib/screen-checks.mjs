@@ -2,6 +2,8 @@
 // layer transforms, actual fonts and the current 2D camera all count.
 export function screenChecks({t,probe=false}){
   const root=document.getElementById('stage');
+  const clip=root._visibleBox??((el,box)=>box);
+  const bounds=el=>clip(el,el.getBoundingClientRect());
   const marks=()=>root.querySelectorAll('[data-id]');
   const warnings=new Set(), labels=[];
   function fraction(a,b){
@@ -59,7 +61,8 @@ export function screenChecks({t,probe=false}){
     if(kind==='rect'&&node.getAttribute('fill')!=='none'&&+node.getAttribute('opacity')>.83&&
         !node.getAttribute('transform')?.includes('rotate')){
       // Only a later, opaque mark can conceal a previously painted label.
-      const b=node.getBoundingClientRect();
+      const b=bounds(node);
+      if(!b)continue;
       for(const label of labels)if(covered(label,b)){
         label.blocked=true;
         warnings.add('label covered: '+label.id+' by '+id);
@@ -69,15 +72,18 @@ export function screenChecks({t,probe=false}){
     const math=node.getAttribute('data-formula')==='transition';
     if(kind==='text'||node.hasAttribute('data-inline')||node.hasAttribute('data-formula')){
       const boxes=words.length?words:[node];
-      for(const el of boxes)labels.push({id,el,box:el.getBoundingClientRect()});
+      for(const el of boxes){
+        const box=bounds(el);
+        if(box)labels.push({id,el,box});
+      }
     }
     if(!math&&words.length<2)continue;
     // Compare the printed terms, not the one outer SVG box. Ignore
     // naturally touching glyphs and adjacent components of the same term.
     const boxes=(math?[...node.children].filter(visible):words).map(el=>({
-      box:el.getBoundingClientRect(),key:el.getAttribute('data-match')?.split('-').map(Number),
+      box:bounds(el),key:el.getAttribute('data-match')?.split('-').map(Number),
       kind:el.localName,el,y:+el.getAttribute("y")
-    }));
+    })).filter(piece=>piece.box);
     for(let i=0;i<boxes.length;i++)for(let j=0;j<i;j++){
       const a=boxes[i],b=boxes[j];
       if(math){
@@ -95,7 +101,7 @@ export function screenChecks({t,probe=false}){
       window.motionDeck.seek(phase);
       const map=new Map();
       for(const el of marks()){
-        if(!visible(el))continue;
+        if(!visible(el)||!bounds(el))continue;
         const id=(el.closest('.dissolve-layer')?.dataset.layer??'')+el.dataset.id, kind=el.localName;
         if(kind==='path'&&el.getAttribute('d')?.startsWith('M ')){
           const coords=el.getAttribute('d').split(/[ L]+/).slice(1).map(Number);
@@ -105,12 +111,19 @@ export function screenChecks({t,probe=false}){
           // its printed bounds. The viewport is also its link anchor.
           map.set(id,['x','y','width','height'].map(k=>+el.getAttribute(k)));
           for(const mark of el.querySelectorAll('[data-match]'))if(visible(mark)){
-            const b=mark.getBoundingClientRect();
-            map.set(id+' / '+mark.dataset.match,[b.x,b.y]);
+            const b=bounds(mark);
+            if(b)map.set(id+' / '+mark.dataset.match,[b.x,b.y]);
           }
         }else if(['rect','circle','line','image','polyline'].includes(kind)){
-          const b=el.getBoundingClientRect();
-          map.set(id,[b.left,b.top,b.right,b.bottom]);
+          const b=el.getBoundingClientRect(),edges=[b.left,b.top,b.right,b.bottom];
+          const label=el._fitLabel,first=label?.firstElementChild;
+          if(first&&visible(label)){
+            const box=label.getBoundingClientRect();
+            const anchor=new DOMPoint(+first.getAttribute('x'),+first.getAttribute('y')).matrixTransform(label.getScreenCTM());
+            edges.fit={label,value:label.textContent,offsets:[anchor.x,anchor.y,
+              b.left-box.left,b.top-box.top,b.right-box.right,b.bottom-box.bottom]};
+          }
+          map.set(id,edges);
         }else if(kind==='text'&&el.firstElementChild){
           const first=el.firstElementChild;
           if(visible(first))map.set(id,[+first.getAttribute('x'),+first.getAttribute('y')]);
@@ -120,9 +133,15 @@ export function screenChecks({t,probe=false}){
     }
     try{
       const before=points(t-.00001),after=points(t+.00001);
+      const jumped=(a,b)=>a.some((x,k)=>Math.abs(x-b[k])>12);
       for(const [id,left] of before){
         const right=after.get(id);
-        if(right&&left.some((x,k)=>Math.abs(x-right[k])>12))warnings.add('position jump: '+id);
+        if(!right||!jumped(left,right))continue;
+        // At a categorical switch the fitted edges may change instantly.
+        // The same label's anchor and its gaps must still be continuous.
+        if(left.fit&&left.fit.label===right.fit?.label&&left.fit.value!==right.fit.value&&
+           !jumped(left.fit.offsets,right.fit.offsets))continue;
+        warnings.add('position jump: '+id);
       }
     }finally{window.motionDeck.seek(t)}
   }

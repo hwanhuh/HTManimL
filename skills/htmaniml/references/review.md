@@ -28,6 +28,16 @@ Follow three moments in the exported file.
 2. In scene 3, click 2, the definition stays visible through both substitutions. Pause at the first cue. The exponent frequencies change color before the exponent result appears. At the second cue the fraction frequencies have caught up. The two calculations have their own IDs so the same definition can support both.
 3. At the end, verify both numbers, the earlier of the two results and the last caption. Temporarily changing the displayed 0.81 to 8.10 in a *copy* should fail strict review even when the original computation still passes.
 
+## Review one change
+
+Keep the previous HTML before rebuilding. Compare the same numbered click in both files at the same fractions of its duration.
+
+```sh
+node "$SKILL/scripts/deck.mjs" review talk.html review/changed --only 3.1 --compare previous.html --midpoints --strict
+```
+
+`--only 3` selects a whole scene. `--only 3.1` includes the way into its first click, even across a scene boundary. In `compare-*.png`, the left frame is the previous version and the right is the current one. The previous file must support the selected clicks, language and theme. The checks and warnings apply to the current selection. Run a full review before handoff, especially after reordering clicks.
+
 ## Author expectations
 
 Attach `expect` to a step. Use one check per observable fact. The compiler validates the declarations. The review command evaluates them against the live DOM after browser layout and reports the result under `checks`. Use `--strict` to fail on a violation. The following rules refer to the final click of the study.
@@ -46,11 +56,12 @@ expect: [
 | --- | --- |
 | `target` | One exact node ID in the arriving step or its beats. Generated text such as `@caption` is eligible. Use the actual ID shown on the timeline. |
 | `at` | One fraction or a nonempty array of fractions of the entire incoming click, including all beats. Defaults to 1. An initial frame or cut only allows 1. Each sample is captured even without `--midpoints`. |
-| `visible` | Defaults to true. At least half opacity, a nonempty box and intersection with the stage. Use false as a separate assertion to hold back a new node. A reused ID may still contain the old wording. |
+| `visible` | Defaults to true. At least half opacity, a nonempty box and intersection with the stage and any camera viewport. Use false as a separate assertion to hold back a new node. A reused ID may still contain the old wording. |
 | `equals` | Exact text or TeX, or a number for one printed numeric value. A number permits surrounding units with no additional digits. Use `tolerance` for a nonnegative absolute numeric error. For example, `{target:'mean',at:.27,equals:3.54,tolerance:.005}`. |
 | `contains` | A literal substring of text or TeX. Both string checks also accept complete translation maps. For unambiguous numeric results include the neighboring operator or check the whole expression. |
 | `minHeight` | Positive CSS pixels at the requested viewport, after scaling. This is a rendered box height. Inspect small indices, glyphs and fractions separately. Choose a threshold appropriate to the viewport. |
 | `after` | ID whose final content must first become visible in an earlier sample than the target's final content. Give entering results distinct IDs. Order probes run every 2% plus captured samples and named cues. For a very short action, add explicit `at` samples. |
+| `afterDraw` | A visible `polyline` or `link` must reach `draw:1` at an earlier sample than the result. For example, `{target:'total',afterDraw:'transfer'}`. Use a separate endpoint check if the destination also matters. Choose one of `after` and `afterDraw` per rule. |
 
 For formulas, value checks use the settled TeX accessibility label and require drawn SVG elements. A moving formula cannot satisfy a value assertion until its transition settles. Ordinary text uses the rendered characters. Inline formula outlines do not add their TeX to text content. Use a separate `math` node when you need a check on the expression. For shapes with no text, `after` observes first visibility only. It cannot identify completion of a path, a color change, a correct equation or occlusion. Check geometry separately and inspect the pixels for color or occlusion.
 
@@ -74,6 +85,7 @@ The compiler calls `equals(t)` once per listed fraction and stores the answers a
 | A connector starts at the bottom of a named term | `{target:'edge',anchor:'start',at:.4,distanceTo:{target:'eq',term:'q',anchor:'bottom'},equals:0}` |
 | A 3D object's origin projects to the stage center | `{target:'world',object:'ball',at:.6,equals:[800,450]}` |
 
+- The camera viewport clips the boxes used for visibility, height, overlap and edge checks. A clipped-away mark is hidden. Geometry checks still use the original point or edge and fail if that anchor is outside the clip. A bounding box can intersect a viewport even when a curved path misses it. Inspect the pixels for those cases.
 - Positions are measured after transforms in 1600 × 900 stage units. The origin is at top left, with y increasing downward. Position error is Euclidean distance. Distance error is the absolute difference from the requested gap. Both default to `tolerance:.5`. Printed numbers default to zero tolerance.
 - `anchor` defaults to `'center'`. Use `'left'`, `'right'`, `'top'` or `'bottom'` for the midpoint of a side of the screen-aligned box. A `term` selects a unique visible named ink group within a formula, including during motion. A hidden, missing or ambiguous group fails the check.
 - `'start'` and `'end'` read the actual SVG geometry of a line, polyline, path or link, including a partial trace. They exclude arrowheads and stroke thickness. Account for link ports and gaps.

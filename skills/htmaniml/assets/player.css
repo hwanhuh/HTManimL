@@ -37,8 +37,10 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 }
 #stage { display: block; overflow: hidden; position:relative; isolation:isolate }
 #stage > .dissolve-layer { position:absolute; inset:0; pointer-events:none; overflow:hidden }
-#stage > svg, .dissolve-layer > svg { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none }
-#stage > .scene3d, .dissolve-layer > .scene3d { position:absolute; overflow:hidden }
+[data-camera-clip] { position:absolute; inset:0; pointer-events:none }
+[data-camera-clip] > .scene3d { pointer-events:auto }
+#stage > svg, .dissolve-layer > svg, [data-camera-clip] > svg { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none }
+#stage > .scene3d, .dissolve-layer > .scene3d, [data-camera-clip] > .scene3d { position:absolute; overflow:hidden }
 #navigation {
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
   flex: none; padding: 7px clamp(10px, 2.2vw, 42px); gap: 8px;
@@ -184,9 +186,9 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 
 
 /* Inline SVG prose and formula positions share unrounded font metrics. */
-#stage svg text { text-rendering: geometricPrecision; }
+#stage svg text, .layout-meter text { text-rendering: geometricPrecision; }
 /* WebKit otherwise reverts absolutely positioned spans to an alphabetic baseline. */
-#stage svg text > tspan { dominant-baseline: central; }
+#stage svg text > tspan, .layout-meter text > tspan { dominant-baseline: central; }
 
 /* The recording itself uses the full viewport. Keep the tools out of the take. */
 #deckPlayer[data-recording] :is(.md-score,#navigation,#orientationTip){display:none!important}

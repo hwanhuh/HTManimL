@@ -45,6 +45,9 @@ test('keys track the two poses, the player, display options and resource content
       await check(open(edited),'fresh');
     }
   }
+  const shifted=structuredClone(options);
+  shifted.deck.scenes[0].steps[0].layout=[{id:'previous',x:200,children:[]}];
+  await check(open(shifted),'fresh');
   // A preceding beat is already over. The current beat is in the sampled step.
   const edited=structuredClone(options);
   edited.deck.scenes[0].steps[0].beats[0].at=.1;
@@ -52,6 +55,30 @@ test('keys track the two poses, the player, display options and resource content
   await check(open({...edited,jobs:1,crf:25,hold:300}),'original');
   edited.deck.scenes[1].steps[0].beats[0].at=.6;
   await check(open(edited),'fresh');
+});
+
+test('an edited table invalidates only transitions whose programs reference it',async t=>{
+  const options=await fixture(t);
+  const {deck}=options;
+  deck.programs=[{ops:[['input','x'],['lookup',0,{table:1}]]}];
+  deck.bindingTables=[{kind:'lookup',rows:[1,2]},{kind:'lookup',rows:[3,4]}];
+  await open(options).capture(frame,()=>Buffer.from('original'));
+  deck.bindingTables.shift();
+  deck.programs[0].ops[1][2].table=0;
+  assert.equal((await open(options).capture(frame,()=>assert.fail('renumbered table'))).toString(),'original');
+  deck.bindingTables[0].rows[1]=5;
+  assert.equal((await open(options).capture(frame,()=>Buffer.from('edited'))).toString(),'edited');
+});
+
+test('texture pixels follow the referenced material across pool renumbering',async t=>{
+  const options=await fixture(t),{deck}=options;
+  const face=deck.scenes[1].steps[0].beats[0].nodes[0].objects[0];
+  deck.textures=['unused','checker'];face.texture=1;
+  await open(options).capture(frame,()=>Buffer.from('original'));
+  deck.textures.shift();face.texture=0;
+  assert.equal((await open(options).capture(frame,()=>assert.fail('renumbered texture'))).toString(),'original');
+  deck.textures[0]='stripes';
+  assert.equal((await open(options).capture(frame,()=>Buffer.from('edited'))).toString(),'edited');
 });
 
 test('incomplete or corrupt entries are isolated and repaired one sample at a time',async t=>{

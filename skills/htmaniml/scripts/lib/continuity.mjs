@@ -2,7 +2,7 @@
 export function subject(n){
   if(!n||n.id.startsWith('@')||n.fixed||n.opacity<=.05||n.draw===0)return false;
   switch(n.type){
-    case 'text':return n.number!=null||n.matchWords===true;
+    case 'text':return n.number!=null||n.bind?.text!=null||n.matchWords===true;
     case 'circle':return n.r>=6;
     case 'line':return Math.hypot(n.x2-n.x1,n.y2-n.y1)>=45&&n.strokeWidth>=2;
     case 'rect':return n.w*n.h>=500&&n.w*n.h<1300000;
@@ -32,7 +32,51 @@ export function sharedSubjects(a,b){
   for(const n of left.values())if(!right.has(n.id)&&right.has(n.exitTo))ids.push(n.id+' → '+n.exitTo);
   return ids;
 }
-export function audit(scenes){
+// A shared ID can hide a chord across a curve. Trace the fields that actually
+// depend on a changed local input, ignoring unused parameters and constants.
+function endpointInterpolation(a,b,programs){
+  const left=programs?.[a.program],right=programs?.[b.program];
+  if(!left||!right)return [];
+  const changed=new Set(Object.keys(a.params).filter(k=>Object.hasOwn(b.params,k)&&
+    a.params[k]!==b.params[k]&&!b.carryParams?.includes(k)));
+  if(!changed.size)return [];
+  function inputs(program,bind){
+    const pending=Object.values(bind),seen=new Set(),names=new Set();
+    while(pending.length){
+      const slot=pending.pop();
+      if(seen.has(slot))continue;
+      seen.add(slot);
+      const op=program.ops[slot];
+      if(!Array.isArray(op))continue;
+      if(op[0]==='input'){
+        if(changed.has(op[1]))names.add(op[1]);
+      }else for(let i=1;i<op.length;i++)if(Number.isInteger(op[i]))pending.push(op[i]);
+    }
+    return names;
+  }
+  // Keep object identity local to its view, including two panels with
+  // identically named geometry. The human-readable path is display only.
+  function* targets(pose){
+    if(pose.camera2d?.bind)yield ['@camera','@camera',pose.camera2d.bind];
+    for(const n of pose.nodes){
+      if(n.bind)yield [JSON.stringify([n.id]),n.id,n.bind];
+      if(n.type!=='view3d')continue;
+      if(n.camera?.bind)yield [JSON.stringify([n.id,null]),n.id+'/@camera',n.camera.bind];
+      for(const o of n.objects)if(o.bind)yield [JSON.stringify([n.id,o.id]),n.id+'/'+o.id,o.bind];
+    }
+  }
+  const before=new Map([...targets(a)].map(([key,,bind])=>[key,bind]));
+  const notes=[];
+  for(const [key,id,bind] of targets(b)){
+    const old=before.get(key);
+    if(!old)continue;
+    const prev=inputs(left,old);
+    const params=[...inputs(right,bind)].filter(name=>prev.has(name)).sort();
+    if(params.length)notes.push({id,params});
+  }
+  return notes;
+}
+export function audit(scenes,programs){
   const boundaries=[];
   let prev;
   for(const [i,scene] of scenes.entries())for(const [j,step] of scene.steps.entries()){
@@ -44,7 +88,12 @@ export function audit(scenes){
       const kind=step.transition??(!step.duration?'cut':segments.every(s=>s.shared.length)?'linked':'unlinked');
       const methods=poses.slice(1).flatMap(p=>p.nodes.flatMap(n=>(n.objects??[])
         .filter(o=>o.correspondence).map(o=>({view:n.id,id:o.id,method:o.correspondence.method,resolution:o.correspondence.resolution}))));
-      boundaries.push({...(step.score?{score:step.score}:{}),...(methods.length?{methods}:{}),scene:i+1,step:j+1,sceneChange:j===0,duration:step.duration,kind,reason:step.transitionReason??step.cutReason,segments});
+      const boundary={...(step.score?{score:step.score}:{}),...(methods.length?{methods}:{}),scene:i+1,step:j+1,sceneChange:j===0,duration:step.duration,kind,reason:step.transitionReason??step.cutReason,segments};
+      if(j===0&&step.duration&&!step.transition){
+        const notes=endpointInterpolation(prev,poses[1],programs);
+        if(notes.length)boundary.endpointInterpolation=notes;
+      }
+      boundaries.push(boundary);
     }
     prev=step;
   }
@@ -56,6 +105,12 @@ export function printAudit(boundaries,strict){
   console.log(`Scene changes: ${changes.filter(b=>b.kind==='linked').length}/${changes.length} linked, ${changes.filter(b=>b.kind==='dissolve').length} dissolves, ${changes.filter(b=>b.kind==='cut'&&b.reason).length} intentional cuts`);
   for(const b of boundaries)for(const m of b.methods??[])
     console.log(`  scene ${b.scene} step ${b.step} · ${m.view}/${m.id} · ${m.method} (${m.resolution})`);
+  for(const b of changes)if(b.endpointInterpolation){
+    const notes=b.endpointInterpolation;
+    const detail=notes.slice(0,5).map(n=>n.id+' ('+n.params.join(', ')+')').join(', ');
+    const more=notes.length>5?' and '+(notes.length-5)+' more':'';
+    console.warn(`  scene ${b.scene} step ${b.step} · blending endpoint results for ${detail}${more}. If the inputs have the same meaning and units, use carryParams to move them together.`);
+  }
   for(const b of warnings){
     const detail=b.kind==='cut'?'0 ms cut without cutReason':'no shared drawing at '+b.segments.filter(s=>!s.shared.length).map(s=>s.start+'–'+s.end).join(', ');
     console.warn(`  scene ${b.scene} step ${b.step}: ${detail}`);

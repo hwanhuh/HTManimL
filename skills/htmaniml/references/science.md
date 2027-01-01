@@ -70,11 +70,35 @@ Destructure the helpers from the default export argument. All input geometry is 
 | `mesh3d(id,{positions,indices,normals?,uv?,colors?},opts)` | Indexed triangles. Provide flat numeric xyz and zero-based index arrays. Use consistent winding. Normals default to area-weighted vertex normals. UVs are flat pairs. Colors are one hex string per vertex. Set `color:'#ffffff'` to preserve vertex colors. |
 | `mesh3d(id,{positions,faces},opts)` | Each face is a boundary loop of three or four distinct vertex indices. Use convex quads in cyclic order. A quad `[a,b,c,d]` is filled as `ABC, ACD` with its internal diagonal hidden. |
 
+### Paint and clip a deforming sheet
+
+In the [checkerboard study](recipes/texture.mjs), follow the yellow cell through a wave, a shear and the shear applied to the wave. The last click bends the sheets and isolates the same patch on all three. Drag a sheet to inspect the edges.
+
+```js
+// Include texture3d and surface3d in the deck factory's helper list.
+const texture = texture3d(8,8,(u,v,i,j) => {
+  if (i===4 && j===5) return '#ffd051';
+  return (i+j)%2 ? '#419790' : '#c4e9dc';
+});
+const sheet = (bend,inset) => surface3d('sheet',(u,v) => [
+  2*u-1, 2*v-1, bend*Math.cos(2*Math.PI*v)
+], {texture, uvClip:[inset,inset,1-inset,1-inset], morph:true});
+// Use sheet(0,0) and sheet(.36,.22) in consecutive poses of one view3d.
+```
+
+- `texture3d(width,height,sample)` calls the sampler at texel centers at build time. It receives normalized `u,v` and integer column and row `i,j`. Return `'#rrggbb'` or four RGBA bytes. A direct `texture:{width,height,rgba}` with row-major bytes also works. Each dimension is 1–1024. Row zero starts at `v=0`. Use alpha 255 for a solid pixel or 0 for a hole. The offline deck stores each distinct image once.
+- `surface3d` generates UVs from its two parameters. For `mesh3d`, supply `geometry.uv` as flat pairs in vertex order. Keep corresponding vertices and use `morph:true` for deformation. Duplicate vertices at a seam where one position needs two UVs. Automatic retessellation cannot preserve this correspondence.
+- `uvClip:[uMin,vMin,uMax,vMax]` keeps a rectangle in **material coordinates**. Each interval includes the lower bound and excludes the upper bound. The default window is `[0,0,1,1]`. Equal endpoints hide that axis. You can use a window alone on a plain UV mesh. The bounds interpolate on the object track. A changed image switches halfway through the object track. To retain the pattern, use one texture on both poses.
+- Texture pixels multiply the vertex colors and material tint before lighting. A textured mesh defaults to white tint. The pixels stay fixed across theme changes. Nearest-neighbor sampling preserves a categorical grid. For photos, supply decoded RGBA data yourself. Three.js material maps, translucent blending and image filters are outside this API.
+- WebGL and the Canvas fallback both use perspective-correct UVs and depth testing for textured panels. The fallback approximates lighting, grid lines and wire widths and can be slower for large panels. Holes and clipped fragments let geometry behind them show through. A triangle pin remains a projected overlay even if its point is cropped or occluded. Keep markers inside the window or hide them explicitly.
+
 ### Show connectivity
 
 For edges of the **actual faces**, use `{wire:'$ink',wireWidth:2}`. Width is in stage units. `wire:true` gives a dark default. Set width to zero to fade out the lines. `grid` draws a UV pattern and says nothing about edge connectivity. A flat `indices` list contains triangles, so it shows every diagonal. Supply `faces` when the source contains quads. The player does not guess which triangles to pair.
 
 Try the [folding strip](recipes/edges.mjs). Keep one vertex order while unfolding it, then change only the face grouping. With `morph:true` the triangle indices must agree after triangulation. Corresponding diagonals can then fade while the boundary holds. For an actual change of tessellation, mark the cut explicitly. Hide wires before using automatic volume correspondence, whose intermediate edges are unrelated to the source mesh.
+
+For live 3D positions, rod endpoints and camera aim, see [binding a point in space](bindings.md#follow-one-point-in-3d). For dense moving samples, see [point clouds and vector fields](#animate-point-clouds-and-vector-fields).
 
 A persistent `rod3d` interpolates its two endpoints. If the ends coincide midflight, the segment disappears at that instant. Setting a custom transform gives ordinary object interpolation. Keep endpoint markers on the same timeline as the rod.
 
@@ -124,7 +148,7 @@ const tele=dollyZoom(wide,20);
 
 Object options include `color` (hex or theme token), `position`, `rotation:[x,y,z]` in degrees, `scale` (positive number or triple) and `grid` (UV grid interval count). The convenience constructors set scale from their dimensions. An explicit scale overrides those dimensions. Transform order is scale, rotate X then Y then Z, then translate. The runtime interpolates camera target and angles, object transforms, grid density and color. Entering and departing objects scale up and down. Matching geometry is stored once. Without an explicit morph, a mesh replacement switches at halfway. Give unrelated meshes separate IDs and stage the change.
 
-Set `interactive:true` for optional drag orbit. Double-click resets the view. Navigating restores the authored camera. Keep some space for taps or swipes outside the viewport. Playback uses WebGL2 depth testing and shaded, double-sided, opaque surfaces. If unavailable, Canvas 2D projects and sorts triangles. Its lighting, intersections and sphere shading are approximate. Use modest triangle counts. Avoid coplanar faces. This API accepts mesh arrays and procedural geometry. Convert any needed file formats before authoring.
+Set `interactive:true` for optional drag orbit. Double-click resets the view. Navigating restores the authored camera. Keep some space for taps or swipes outside the viewport. Playback uses WebGL2 depth testing and shaded, double-sided, opaque surfaces. If unavailable, Canvas 2D projects and sorts triangles for ordinary panels and rasterizes [textured panels](#paint-and-clip-a-deforming-sheet) with a depth buffer. Its lighting, intersections and sphere shading are approximate. Use modest triangle counts. Avoid coplanar faces. This API accepts mesh arrays and procedural geometry. Convert any needed file formats before authoring.
 
 ## Quality checks
 
@@ -163,6 +187,36 @@ const body = (geometry,color) =>
 **Approximation.** A sampled ray test can miss fine concavities. Field mode computes nearest-triangle distances and scanline parity at build time, stores two quantized signed grids and reconstructs polygons in the browser using a shared face rule. The sign describes the solid under the even–odd convention. Interpolated values generally do not remain exact signed distances. The result is a visual explanation. Thin structures, sharp corners and the time of a topology change depend on sampling. Only the original stops preserve the exact source surfaces. Slight endpoint shifts can occur.
 
 **Cost.** `resolution` is an integer from 12 through 64. The default is 24 subdivisions per side of the radial cube, or 36 samples per axis for fields. Field memory grows cubically. Inspect a modest setting first and increase only when the key feature needs it. The software fallback can be slower. The CLI and review report give the selected method and resolution. Scrub near each opening, closing and endpoint. Use [timing tracks](timing.md) to pause a difficult event while the viewpoint changes.
+
+## Animate point clouds and vector fields
+
+The [wave field example](../examples/wave-field.mjs) uses 50,000 points and 2,000 arrows. It builds two sampled surfaces, then reuses the second surface while the panel slides across the stage. Keep the row order stable between poses so each arrow stays with the same patch.
+
+Try [shearing a cube](recipes/shear.mjs). Its seven layers slide by different amounts. The slanted edge length is nonlinear, so the recipe computes it from the live displacement. The camera, rods, corner, numerical reading and two batches all use the same linear clock.
+
+```js
+const starts = [[-1,0,0],[-1,1,0],[-1,2,0]];
+function shot(s){
+  const tips = starts.map(([x,y,z])=>[x+s*y,y,z]);
+  return [
+    view3d('flow',100,200,1200,560,{
+      camera:{target:[0,1,0],distance:6},renderScale:1,interactive:true,
+      objects:[
+        vectors3d('wind',starts,tips,{width:3,color:'$accent'}),
+        points3d('particles',tips,{size:8,color:'$accent2'})
+      ]
+    }),
+    text('label',0,0,'P',{offset:[12,-20],
+      pin:{view:'flow',point:{object:'wind',index:2,end:'to'}}})
+  ];
+}
+const steps = [{nodes:shot(0)},{nodes:shot(1),duration:1800,ease:'linear'}];
+```
+
+- Pass nonempty arrays of xyz triples, flat numeric arrays or flat typed arrays. Vectors take absolute origins and endpoints in world units. Each batch has one color. The player uses square points with `size` (default 4) and arrows with shaft `width` (default 2), both in stage units. The point-size limit depends on the WebGL device. Arrows disappear when projected length is zero or either endpoint falls outside camera depth.
+- Keep the ID, kind, row count and row order across poses. Distinct buffers are stored once as float32, 12 bytes per point or 24 per arrow before base64. WebGL2 interpolates them in one draw per batch. Canvas interpolates the same coordinates and approximates intersections by painter sorting. The `objects` track controls the entire batch. Set `objects:['wind','particles']` to time both together. The input arrays are sampled at build time. For curved travel, supply intermediate beats and check the straight segments between samples. For an exact nonlinear trajectory, [bind an individual mesh or rod](bindings.md#follow-one-point-in-3d).
+- Use zero-based `{object:'particles',index:2}` for a point or `{object:'wind',index:2,end:'from'}` / `end:'to'` for an arrow. These references work with `pin.point`, `camera.track` and `project3d`. A camera fit uses the batch's world coordinates. Allow extra padding for screen-sized marks.
+- Set `renderScale:1` on `view3d` to draw one backing pixel per stage unit. Defaults are 1.5 for WebGL2 and 1 for Canvas, with the longest side capped at 2048 pixels. Use the same positive scale on both poses to avoid reallocating the canvas. At the repository root, `node scripts/benchmark-3d.mjs --scale 1` times 2,000 arrows and 50,000 points separately and together. It uses headless Chromium with SwiftShader and forced Canvas, including a synchronous pixel readback. Check playback on the presentation device.
 
 ## Dense repeated geometry
 

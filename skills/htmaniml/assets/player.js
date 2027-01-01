@@ -85,7 +85,9 @@ function installPlayer(deck, render, appearance) {
     el.setAttribute('aria-label', text);
     el.title = shortcut ? text + '  ·  ' + shortcut : text;
   }
+  let syncedIndex,syncedLang;
   function sync() {
+    syncedIndex=index;syncedLang=lang;
     const {i, j, step} = frames[index], count = deck.scenes[i].steps.length;
     const title = localized(step.title, lang) || sceneName(i);
     document.documentElement.lang = lang;
@@ -177,12 +179,15 @@ function installPlayer(deck, render, appearance) {
     finish();
   }
   function scrub(value) {
+    // Consecutive scrubs update the playhead and deep link. The controls
+    // and contents list only change at a stop or a navigation change.
+    const held=paused&&!direction&&syncedIndex===index&&syncedLang===lang;
     halt();
     direction = 0;
     progress = hasMotion(index) ? clamp(value,1) : 1;
     paused = progress < 1;
     draw();
-    sync();
+    if(held&&paused)savePosition();else sync();
   }
   function run(sign, explicit = false) {
     halt();

@@ -16,12 +16,16 @@ export async function bundle(deck) {
   const license=await asset('../LICENSE');
   const [markup,css,renderer,player]=await Promise.all(
     ['player.html','player.css','render.js','player.js'].map(asset));
+  const textures=deck.textures?.length?await asset('texture.js'):'';
   const space=deck.scenes.some(s=>s.steps.some(t=>[t,...(t.beats??[])].some(b=>b.nodes.some(n=>n.type==='view3d'))))?(await asset('projection.mjs')).replace(/^export /gm,'')+'\n'+(await asset('camera.js'))+'\n'+(await asset('space.js')):'';
+  const glyphs=deck.batches?.length&&deck.scenes.some(s=>s.steps.some(t=>[t,...(t.beats??[])].some(
+    b=>b.nodes.some(n=>n.objects?.some(o=>o.glyph)))))?await asset('glyphs.js'):'';
   const inspector=await asset('inspector.js');
   const clock=(await asset('clock.mjs')).replace(/^export /gm,'');
   const surface=deck.fields?.length?(await asset('surface.mjs')).replace(/^export /gm,''):'';
   const tracks=(await asset('tracks.mjs')).replace(/^export /gm,'');
   const bindings=deck.programs?.length?(await asset('bindings.mjs')).replace(/^export /gm,''):'';
+  const layout=deck.scenes.some(s=>s.steps.some(t=>t.layout||t.beats?.some(b=>b.layout)))?await asset('layout.js'):'';
   const terms=deck.formulas?.length?await asset('terms.js'):'';
   const title=typeof deck.title==='string'?deck.title:deck.title[deck.lang];
   const data=JSON.stringify(deck).replaceAll('<','\\u003c');
@@ -46,7 +50,10 @@ ${markup}
 'use strict';
 ${clock}
 ${surface}
+${glyphs}
+${textures}
 ${space}
+${layout}
 ${terms}
 ${tracks}
 ${bindings}

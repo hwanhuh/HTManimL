@@ -335,10 +335,6 @@ export default function({text,numberText,math,tex,line,polyline,circle,group,exp
     timeLabel,{...timeNumber,bind:{number:'t'}},
     eq('ode',426,odeEq,42,blue),rule(496),eq('solution',577,answerEq,42,hot)
   ];
-  const timeSteps=(a,b,frame,n)=>range(n-1).map(j=>{
-    const q=(j+1)/n;
-    return {at:q,nodes:frame(lerp(a,b,q)),ease:'linear'};
-  });
   const odeScene=scene('sample',4,tr('SAMPLING THE ODE','ODE 샘플링'),tr('Where does one Euler step land?','오일러 방법으로 한 번에 가면?'),[
     stop([base(.7),field('all',.46),initial(),vector('slope',0,2,-1,.20,hot,6),
       focus('bead0',at(0,2),12),head(tr('One step of length 1','시간 간격이 1인 한 걸음')),
@@ -388,32 +384,56 @@ export default function({text,numberText,math,tex,line,polyline,circle,group,exp
   // quantile, the pen and the final vertex use the identical time sample.
   const population=tex`Y_t=t+s_t Z`;
   const lawEq=tex`Y_t\sim\mathcal N(t,s_t^2)`;
-  function sweep(t){
+  // Every stream, its endpoint and the density use the same moving time.
+  const through=(z,n)=>along(n,q=>{
+    if(q===1)return level(z);
+    const u=mul(q,'t');
+    return project(u,add(u,mul(z,widthAt(u))));
+  });
+  const density=along(68,q=>{
+    const z=lerp(-2.42,2.42,q);
+    return add(level(z),[div(71*exp(-z*z/2),'width'),0]);
+  });
+  const lo=level(-2.42),hi=level(2.42);
+  function sweep(){
+    const fade=expr.min(1,mul(10,'t'),mul(10,sub(1,'t')));
+    const rider=(id,points,width,opacity,fill='none')=>P(id,[],blue,width,
+      {fill,bind:{points,opacity:mul(.96*opacity,fade)}});
     return [
-      base(.60),bell(t,s(t),plot,1,'rider',blue,t===0||t===1?0:.96),
+      base(.60),
+      rider('riderShade',[lo,...density,hi,lo],0,.105,blue),
+      rider('rider',density,2.7,.83),
+      L('riderSpine',[0,0],[0,0],blue,1.75,{bind:{from:lo,to:hi,opacity:mul(.576,fade)}}),
       qs.map((z,i)=>i%2===0&&[
-        P('stream'+i,along(22,q=>at(t*q,flow(t*q,z))),trailColor(z),1.85,{opacity:.47}),
-        dot('spark'+i,at(t,flow(t,z)),3.7,trailColor(z),{opacity:.85})]),
-      P('sampleRoute',along(40,q=>at(t*q,flow(t*q,2))),hot,5),
-      ring('origin',at(0,2),10),focus('bead0',at(t,flow(t,2)),12),
+        P('stream'+i,[],trailColor(z),1.85,{opacity:.47,bind:{points:through(z,22)}}),
+        dot('spark'+i,[0,0],3.7,trailColor(z),{opacity:.85,bind:{position:level(z)}})]),
+      P('sampleRoute',[],hot,5,{bind:{points:through(2,40)}}),
+      ring('origin',at(0,2),10),focus('bead0',[0,0],12,hot,{bind:{position:'point'}}),
       head(tr('Move every starting value','모든 시작값을 옮기면')),
-      valueTime(t),eq('solution',428,population,41,hot),
+      timeLabel,{...timeNumber,bind:{number:'t'}},eq('solution',428,population,41,hot),
       eq('zLaw',501,tex`Z\sim\mathcal N(0,1)`,34),
       rule(561),eq('checkLaw',640,lawEq,37,blue)
     ];
   }
+  const sweepAt=t=>({params:{t},derive,ease:'linear',expect:[
+    {target:'bead0',at:[.1,.31,.5,.73,.9,1],equals:q=>{
+      const u=t-.5*(1-q);
+      return [178+722*u,513-93*(u+2*Math.hypot(u,1-u))];
+    },tolerance:.05},
+    {target:'sampleRoute',anchor:'end',distanceTo:'bead0',equals:0,at:[.17,.54,.91],tolerance:.05}
+  ]});
   const cohort=scene('marginals',5,tr('PROBABILITY FLOW','확률 흐름'),tr('What happens to the other samples?','다른 샘플들은 어떻게 될까요?'),[
-    stop(sweep(0),tr('Start again with a whole bell of samples. Each dot marks a representative quantile.','종 모양 분포 전체에서 다시 출발합니다. 각 점은 분포의 한 분위수를 나타냅니다.'),2200,
-      {beats:[{at:.33,nodes:[base(),P('sampleRoute',trace(2),hot,5),ring('origin',at(0,2),10),
+    stop(sweep(),tr('Start again with a whole bell of samples. Each dot marks a representative quantile.','종 모양 분포 전체에서 다시 출발합니다. 각 점은 분포의 한 분위수를 나타냅니다.'),2200,
+      {params:{t:0},derive,beats:[{at:.33,nodes:[base(),P('sampleRoute',trace(2),hot,5),ring('origin',at(0,2),10),
         focus('bead0',at(1,3),12,hot,{follow:'sampleRoute'}),eq('solution',577,answerEq,41,hot)]},
         {at:.68,nodes:[base(),P('sampleRoute',trace(2),hot,5,{draw:0}),
           ring('origin',at(0,2),10),focus('bead0',at(0,2),12,hot,{follow:'sampleRoute'})]}]}),
-    stop([sweep(.5),eq('halfLaw',724,tex`Y_{1/2}\sim\mathcal N(\tfrac12,\tfrac12)`,30,blue)],
+    stop([sweep(),eq('halfLaw',724,tex`Y_{1/2}\sim\mathcal N(\tfrac12,\tfrac12)`,30,blue)],
       tr('The particles keep their order as the distribution contracts. Its midpoint variance is exactly one half.','분포가 좁아지는 동안 입자의 순서는 유지됩니다. 중간 시각의 분산은 정확히 절반입니다.'),2440,
-      {title:tr('The same narrowing appears in the flow','흐름의 분포도 똑같이 좁아집니다'),ease:'linear',beats:timeSteps(0,.5,sweep,5)}),
-    stop([sweep(1),eq('endLaw',724,tex`Y_1\sim\mathcal N(1,1)`,30,sea)],
+      {title:tr('The same narrowing appears in the flow','흐름의 분포도 똑같이 좁아집니다'),...sweepAt(.5)}),
+    stop([sweep(),eq('endLaw',724,tex`Y_1\sim\mathcal N(1,1)`,30,sea)],
       tr('The orange sample ends at 3. Together, the samples reproduce the target distribution.','주황색 샘플은 3에 도착하고, 샘플 전체는 목표 분포를 이룹니다.'),2440,
-      {title:tr('The cloud regains its width','분포의 폭이 원래대로 돌아옵니다'),ease:'linear',beats:timeSteps(.5,1,sweep,5)}),
+      {title:tr('The cloud regains its width','분포의 폭이 원래대로 돌아옵니다'),...sweepAt(1)}),
     stop([base(),bundle('flow'),head(tr('At every time','모든 시각에서')),
       eq('sameLaw',345,tex`Y_t\overset{d}{=} X_t`,46,blue),
       eq('checkLaw',434,lawEq,36),rule(508),

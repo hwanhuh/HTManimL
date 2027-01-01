@@ -1,3 +1,4 @@
+import {inGroup} from './layout.mjs';
 // An arriving pose owns one clock. Convert names and offsets to local
 // milliseconds once, and resolve selections before packaging the deck.
 export function compileTimeline(spec,a,b,duration,where){
@@ -40,19 +41,24 @@ export function compileTimeline(spec,a,b,duration,where){
     const channel=t.channel??'all', gap=t.stagger??0;
     if(!Number.isFinite(gap)||gap<0)fail('stagger must be nonnegative milliseconds');
     if(t.label!=null&&typeof t.label!=='string')fail('label must be text');
-    if(channel!=='terms'&&(t.terms!=null||t.via!=null))fail('terms and via require the terms channel');
+    if(channel!=='terms'&&(t.terms!=null||t.via!=null||t.swing!=null||t.pivot!=null))
+      fail('terms, via, swing and pivot require the terms channel');
+    if(t.swing!=null&&!Number.isFinite(t.swing))fail('term swing must be finite degrees');
+    if(t.pivot!=null&&(t.swing==null||!Array.isArray(t.pivot)||t.pivot.length!==2||!t.pivot.every(Number.isFinite)))
+      fail('term pivot needs swing and a point [x,y]');
     if(t.via!=null&&(!Array.isArray(t.via)||t.via.length!==2||!t.via.every(Number.isFinite)))
       fail('term via must be a point [x,y]');
     const targets=[t.target].flat().flatMap(key=>{
       if(typeof key!=='string'||!key)fail('missing target');
       if(key.startsWith('$')){
-        const ids=[...nodes.values()].filter(n=>n.group===key.slice(1)).map(n=>n.id);
+        const ids=[...nodes.values()].filter(n=>inGroup(n,key.slice(1))).map(n=>n.id);
         if(!ids.length)fail('empty group '+key);
         return ids;
       }
       if(key.startsWith('@param.')){
         const name=key.slice(7);
-        if(a.bindingScene!==b.bindingScene)fail('parameter tracks must stay within one scene');
+        if(a.bindingScene!==b.bindingScene&&!b.carryParams?.includes(name))
+          fail('parameter tracks must stay within one scene unless carryParams includes '+name);
         if(!Object.hasOwn(a.params??{},name)||!Object.hasOwn(b.params??{},name))
           fail('parameter '+name+' needs values at both endpoints');
       }else if(!nodes.has(key)&&key!=='@camera')fail('unknown target '+key);
@@ -70,9 +76,9 @@ export function compileTimeline(spec,a,b,duration,where){
         if(!names.length||t.terms==null)fail('select one or more terms on '+id);
         return names.map(term=>{
           if(!dst.terms?.includes(term))fail('unknown destination term '+term+' on '+id);
-          if(t.via!=null&&(dst.hiddenTerms?.includes(term)||!Object.hasOwn(dst.termFrom??{},term)&&
+          if((t.via!=null||t.swing!=null)&&(dst.hiddenTerms?.includes(term)||!Object.hasOwn(dst.termFrom??{},term)&&
               (!src?.terms?.includes(term)||src.hiddenTerms?.includes(term))))
-            fail('term via needs a visible source and destination for '+id+' / '+term);
+            fail('term path needs a visible source and destination for '+id+' / '+term);
           return {id,term};
         });
       }
@@ -86,7 +92,9 @@ export function compileTimeline(spec,a,b,duration,where){
       if(!ids.length)fail('empty object selection');
       return ids.map(object=>{if(!pool.has(object))fail('unknown object '+object);return {id,object}});
     });
-    const first=time(t.from??0),last=time(t.to??duration);
+    if(t.duration!=null&&(!Number.isFinite(t.duration)||t.duration<=0||t.to!=null))
+      fail('track duration needs positive milliseconds and cannot be combined with to');
+    const first=time(t.from??0),last=t.duration==null?time(t.to??duration):first+t.duration;
     if(!Array.isArray(t.keys??[]))fail('keys must be an array');
     const keys=[[first,0],...(t.keys??[]).map(k=>{
       if(!Array.isArray(k)||k.length<2||k.length>3||!Number.isFinite(k[1])||k[1]<0||k[1]>1)fail('invalid key');
@@ -98,12 +106,16 @@ export function compileTimeline(spec,a,b,duration,where){
       const sig=JSON.stringify([id,channel,object??term]);
       if(selected.has(sig))fail('conflicting tracks for '+id+' '+channel);
       selected.add(sig);
-      tracks.push({id,object,channel,...(term?{term,...(t.via?{via:t.via}:{})}:{}),
+      tracks.push({id,object,channel,...(term?termOptions(term,t):{}),
         label:t.label??(term?id+'/'+term:(object??id)+(channel==='all'?'':' · '+channel)),
         keys:keys.map(([at,...rest])=>[at+gap*i,...rest])});
     }
   }
   return {duration,cues,tracks};
+}
+
+function termOptions(term,{via,swing,pivot}){
+  return {term,...(via?{via}:{}),...(swing!=null?{swing}:{}),...(pivot?{pivot}:{})};
 }
 
 // Used by both the browser and offline review. A score can contain several
@@ -116,7 +128,7 @@ export function scoreFor(step){
     if(t){
       for(const c of t.cues)marks.push({name:c.name,ms:offset+c.ms});
       for(const row of t.tracks)rows.push({label:row.label,id:row.id,channel:row.channel,...(row.object?{object:row.object}:{}),
-        ...(row.term?{term:row.term,...(row.via?{via:row.via}:{})}:{}),keys:row.keys.map(([ms,v])=>[ms+offset,v])});
+        ...(row.term?termOptions(row.term,row):{}),keys:row.keys.map(([ms,v])=>[ms+offset,v])});
     }
     // A beat without an explicit timeline usually moves under its own easing.
     // Treat the whole interval as occupied instead of calling it an idle gap.

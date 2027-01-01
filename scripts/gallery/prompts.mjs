@@ -1,6 +1,7 @@
 // Edited starting prompts, independent of the generated talks. Reference URLs
 // are public inputs a reader can give to an agent along with the prompt.
 export const prompts = {
+  'wave-field': 'Build a rotatable wave in HTManimL from 50,000 points. Lay 2,000 arrows along its surface and show how they tilt as the wave changes. Then hold the camera still and slide the entire view across the stage.',
   'gaussian-splatting': 'Turn this article into an HTManimL talk on 3D Gaussian splatting. Start with a jellyfish, zoom in on one splat and follow it all the way to a pixel. Show why depth order matters.',
   'fourier-drawing': 'Draw a hummingbird with Fourier series in HTManimL. As you add rotating vectors, zoom in on the tail. Can the whole drawing get better while the tip gets worse?',
   rainbow: 'Use HTManimL to explain why a rainbow appears at 42°. Move a ray across a raindrop and plot its return angle as it moves. Show how the turning point becomes a bright arc in the sky.',

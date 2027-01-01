@@ -46,6 +46,8 @@ test('fusion has presenter stops, intact transfer counts and three ordered Q/K s
         seen.add(formula);
       }
       motionDeck.seek(.715);
+      const early=visible('fused-ledger');
+      motionDeck.seek(1);
       const fixed=visible('fused-ledger');
       motionDeck.go(5);
       const order=[.70,.89].map(at=>{
@@ -55,9 +57,10 @@ test('fusion has presenter stops, intact transfer counts and three ordered Q/K s
       motionDeck.go(6);
       const paths=[0,1,2].map(i=>find('split-'+i).getAttribute('d'));
       motionDeck.go(7);
-      return {seen:[...seen],fixed,order,paths,single:[0,1,2].map(i=>visible('split-'+i))};
+      return {seen:[...seen],early,fixed,order,paths,single:[0,1,2].map(i=>visible('split-'+i))};
     },[lang,mode]);
     assert.deepEqual(result.seen,['3(S+S)=6S','S+S=2S']);
+    assert.equal(result.early,0);
     assert.equal(result.fixed,1);
     const [a,b]=result.order;
     assert.ok(a[0]>.95&&a[1]>.95&&a[2]>.95&&a[3]>0&&a[3]<.95&&a[4]===0);

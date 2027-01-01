@@ -106,12 +106,23 @@ node skills/htmaniml/scripts/deck.mjs review parabola.html review/parabola --mid
 
 Open `parabola.html#scene=1&step=2&at=.5`. The height should be 1 and the slope 2. The [geometry checks](skills/htmaniml/references/review.md#measure-moving-geometry) independently measure the point and tangent on the rendered stage. Failed checks include a link to the sampled time.
 
-Two other studies use the same build and review commands with a different source file.
+Use the same build and review commands with a different source to try these studies.
+
+- [Crossing a scene boundary](skills/htmaniml/references/recipes/carry-params.mjs) moves from 0 to 2 in two seconds. At the midpoint the height is 1. Remove `carryParams:['u']` to see why interpolating endpoint heights gives 2. Only carry inputs whose meaning and units stay the same. [Play the study](https://hwanhuh.github.io/HTManimL/recipes/carry-params.html?replay=1#scene=2&step=1)
+- [A thousand temperature readings](skills/htmaniml/references/recipes/sensor.mjs) uses a table prepared at build time. At reading 599 the displayed mean rounds up to 27.00 °C. The label and line use the same rounded value. The unrounded mean reaches 27 °C one reading later. [Play the study](https://hwanhuh.github.io/HTManimL/recipes/sensor.html?replay=1#scene=1&step=3)
+- [Six cards](skills/htmaniml/references/recipes/layout.mjs) switch from a row to two columns. Change languages or reverse the move. [Measured layout](skills/htmaniml/references/layout.md) keeps the frames and arrows attached. [Play the study](https://hwanhuh.github.io/HTManimL/recipes/layout.html?replay=1#scene=1&step=2)
+- [A parabola up close](skills/htmaniml/references/recipes/camera2d.mjs) follows the point through three zooms. The camera and tick labels read the same magnification. [Play the study](https://hwanhuh.github.io/HTManimL/recipes/camera2d.html?replay=1#scene=1&step=3)
 
 - [Curves](skills/htmaniml/references/recipes/curves.mjs) moves the point and tangent on a growing semicircle. At the midpoint the radius is 90. The [curve guide](skills/htmaniml/references/curves.md) also shows how to split a graph at a pole.
 - [Tracking](skills/htmaniml/examples/tracking.mjs) shows two cameras watching the same ball. Look at the crosshairs when the ball stops halfway through the shot. [Camera tracking](skills/htmaniml/references/tracking.md) follows the subject through an orbit and a lens change.
 
 ## Equations and 3D
+
+Three short studies show how to keep a reference point visible as the drawing changes.
+
+- [The area of a square](skills/htmaniml/references/recipes/derivation.mjs) sends two colored copies of `x` from different strips into a sum. [Align the four rows](skills/htmaniml/references/terms.md#line-up-a-derivation) on the equals signs and follow the two copies into `2x`. [Play the study](https://hwanhuh.github.io/HTManimL/recipes/derivation.html?replay=1#scene=1&step=2)
+- [Shearing a cube](skills/htmaniml/references/recipes/shear.mjs) moves seven layers by different amounts. Rotate the result to compare the slanted edge and the perpendicular height. For larger fields, [point and arrow batches](skills/htmaniml/references/science.md#animate-point-clouds-and-vector-fields) keep stable row indices. Measure the local rendering cost with `node scripts/benchmark-3d.mjs --scale 1`. [Play the study](https://hwanhuh.github.io/HTManimL/recipes/shear.html?replay=1#scene=1&step=2)
+- [Two maps on one sheet](skills/htmaniml/references/recipes/texture.mjs) tracks three colored cells through two deformations and their composition. A [UV window](skills/htmaniml/references/science.md#paint-and-clip-a-deforming-sheet) cuts the same patch from all three sheets. [Play the study](https://hwanhuh.github.io/HTManimL/recipes/texture.html?replay=1#scene=1&step=2)
 
 The [fraction study](skills/htmaniml/examples/fractions.mjs) copies two numerators into an already typeset result. Scrub the move and watch the arrows. A single formula can have [separate timing and paths for named terms](skills/htmaniml/references/terms.md), even when the sources belong to different equations.
 
@@ -266,11 +277,37 @@ npm run test:gallery
 node skills/htmaniml/scripts/deck.mjs review dist/recipes/bf16.html review/bf16-phone --theme dark --lang ko --viewport 390x844 --midpoints --strict
 ```
 
+To inspect one edit, keep the previous HTML and compare the same scene and click in both files. Each row in `compare-*.png` shows the previous and current frames at the same fraction. Run the full review before sharing.
+
+```sh
+node skills/htmaniml/scripts/deck.mjs review talk.html review/edit --only 3.1 --compare previous.html --midpoints --strict
+```
+
+The [kernel fusion example](examples/fusion-story.mjs) uses `afterDraw` to verify the full memory transfer is visible before the cost appears. The check samples the rendered path and equation. Add explicit samples for very short events.
+
 Use `step.expect` or an external `--expect checks.json` file to check displayed values, minimum size, visibility and reveal order. Failed expectations fail strict review. The reviewer also flags sparse formula transitions and possible pauses in `attention-*.png` when it finds them. Check those frames in context. An empty list of expectations means the reviewer has no numerical claims to test.
 
 The WebKit regression checks composited pixels at desktop and phone sizes, including a simulated failed WebGL copy. Set `MOTION_WEBKIT_PATH` for a custom Playwright WebKit executable.
 
 For a single output, run `node skills/htmaniml/scripts/deck.mjs review transfer.html review/transfer --midpoints`. Chromium captures every step and beat plus 25%, 50% and 75% of each animated segment, named cues, interior timing keys and up to 32 distinct active interval midpoints per click. Open `bridges-*.png` to see the outgoing, middle and incoming frames together. `--strict` on check, build and review rejects unexplained cuts and scene changes with no detected shared subject. Strict review also rejects detected blank frames, missing subjects, empty 3D views, clipped bounds and text collisions. Strict mode checks continuity and the listed visual problems. It does not validate every JavaScript option name. Inspect the visual result even after a clean report. A new review replaces its own captures and removes obsolete sheets from the previous report. Use one output directory per deck and language if you need to retain multiple reviews. Open the numbered contact sheets and inspect suspected overlaps in `report.json`. Non-text occlusion, scientific correctness and whether the animation communicates the idea require a visual and editorial pass. Use the same fonts and browser you expect at presentation time.
+
+## Measure playback cost
+
+[Open the wave field](examples/wave-field.html) or [edit its source](skills/htmaniml/examples/wave-field.mjs). The second step moves the surface, arrows and camera together. The third keeps the same camera and geometry while moving the panel. This shows when it is safe to reuse a frame. The benchmarks below use a separate fixed workload for repeatable measurements.
+
+After installing the gallery dependencies and Chromium, run either benchmark from the repository root.
+
+```sh
+node scripts/benchmark-playback.mjs
+node scripts/benchmark-3d.mjs --scale 1
+node scripts/benchmark-3d.mjs --scale 1 --held
+```
+
+The playback test opens nine of the checked-in HTML examples in Chromium. It plays up to 1.4 seconds of each selected transition at normal speed, then measures 60 direct seeks with a layout read. Each JSON row includes frame intervals, average main-thread work per observed frame (`taskMs`), and median and 95th percentile seek times. Script and layout measurements are parts of browser work and may overlap. Refresh rate limits visible frame cadence, so check task time even when both runs show the same median interval.
+
+To compare builds, save the old HTML files before rebuilding. Run `node scripts/benchmark-playback.mjs old-examples examples` with the same filenames in both folders. The script alternates which build runs first. Repeat under similar load and check the listed renderers. A change in the browser or display can shift a result by more than the optimization being measured.
+
+The 3D workload measures 50,000 points and 2,000 vectors separately and together, with a one-pixel readback to wait for drawing. Pass `--held` to move the combined panel across the stage while keeping its geometry and camera fixed. At scale 1 the drawing buffer is 1280 × 720. It uses SwiftShader for WebGL2 and runs the Canvas fallback separately. These are software measurements. Test on the intended device before promising a frame rate.
 
 ## Switching to a different subject
 

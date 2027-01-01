@@ -1,7 +1,10 @@
 import {projectPoint,rodPose} from '../../assets/projection.mjs';
 import {prepareCamera} from './camera.mjs';
+import {glyphCompiler} from './instances.mjs';
+import {textureCompiler} from './texture.mjs';
+export {texture3d} from './texture.mjs';
 export {dollyZoom} from './camera.mjs';
-// All user functions run at compile time. Only indexed triangles and poses ship.
+// All user functions run at compile time. The player receives poses and numeric buffers.
 const finite=Number.isFinite, vec=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(finite);
 const size3=s=>finite(s)?[s,s,s]:s;
 const check=(ok,msg)=>{if(!ok)throw new Error(msg)};
@@ -10,6 +13,8 @@ const diff=(a,b)=>a.map((v,i)=>v-b[i]);
 const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a];
 
 export const view3d=(id,x,y,w,h,options={})=>({type:'view3d',id,x,y,w,h,...options});
+export const points3d=(id,positions,options={})=>({id,glyph:'points',positions,...options});
+export const vectors3d=(id,from,to,options={})=>({id,glyph:'vectors',from,to,...options});
 export const mesh3d=(id,geometry,options={})=>({id,geometry,...options});
 export const box3d=(id,position,size,options={})=>mesh3d(id,'box',{position,scale:size3(size),...options});
 export const sphere3d=(id,position,radius,options={})=>mesh3d(id,'sphere',{position,scale:size3(radius),...options});
@@ -17,8 +22,12 @@ export const cylinder3d=(id,position,radius,height,options={})=>mesh3d(id,'cylin
 export function rod3d(id,from,to,radius,options={}){
   check(vec(from,3)&&vec(to,3),id+': invalid rod endpoints');
   const pose=rodPose(from,to,radius);
-  check(pose.scale[1]>0,id+': zero length rod');
-  return mesh3d(id,'cylinder',{...pose,rod:[from,to],...options});
+  check(pose.scale[1]>0||options.bind!=null,id+': zero length rod');
+  if(options.bind!=null){
+    check(finite(radius)&&radius>0,id+': invalid rod radius');
+    check(!['position','rotation','scale'].some(k=>Object.hasOwn(options,k)),id+': bound rod endpoints conflict with transforms');
+  }
+  return mesh3d(id,'cylinder',{...pose,rod:[from,to],...options,...(options.bind!=null?{rodRadius:radius}:{})});
 }
 
 function sampled(fn,m,n,colorAt){
@@ -123,10 +132,12 @@ function pack(input,resolveColor,where){
 }
 
 export function sceneCompiler(){
-  const meshes=[], names=new Map(), known=new Map();
+  const meshes=[], names=new Map(), known=new Map(), glyphs=glyphCompiler(), maps=textureCompiler();
   function prepare(n,where,resolveColor){
     const fail=msg=>{throw Error(where+': '+msg)};
     if(!(n.w>0&&n.h>0)||!Array.isArray(n.objects))fail('view3d needs positive bounds and an objects array');
+    if(n.renderScale!==undefined&&(!finite(n.renderScale)||n.renderScale<=0))
+      fail('renderScale needs a positive number');
     n.interactive??=false;
     if(typeof n.interactive!=='boolean'||(n.label!=null&&typeof n.label!=='string'))fail('invalid view3d controls or label');
     const ids=new Set();
@@ -135,14 +146,17 @@ export function sceneCompiler(){
       const {id,geometry}=o;
       if(typeof id!=='string'||!id||ids.has(id))fail('missing or duplicate 3D object id '+id);
       ids.add(id);
+      if(o.glyph==='points'||o.glyph==='vectors')return glyphs.pack(o,rgb,where);
       const scale=size3(o.scale??1),position=o.position??[0,0,0],rotation=o.rotation??[0,0,0];
-      if(![scale,position,rotation].every(v=>vec(v,3))||scale.some(x=>x<=0))fail('invalid transform on '+id);
+      const collapsed=o.bind&&o.rod&&scale?.[1]===0&&o.rodRadius>0;
+      if(![scale,position,rotation].every(v=>vec(v,3))||!collapsed&&scale.some(x=>x<=0))fail('invalid transform on '+id);
       const grid=o.grid??0;
       if(!finite(grid)||grid<0||grid>512)fail('invalid grid on '+id);
       const wire=o.wire===true?'#18333f':o.wire;
       const wireWidth=o.wireWidth??(wire?1.8:0);
       if(!finite(wireWidth)||wireWidth<0||(!wire&&wireWidth>0))fail('wireWidth needs a wire color and a nonnegative width on '+id);
       if(wire!=null&&wire!==false&&typeof wire!=='string')fail('invalid wire on '+id);
+      const material=maps.prepare(o,fail);
       if(!known.has(geometry)){
         const model=pack(geometry,rgb,where+' / '+id);
         const key=typeof geometry==='string'?geometry:JSON.stringify(model);
@@ -156,20 +170,23 @@ export function sceneCompiler(){
       const rod=o.rod&&rodPose(...o.rod,scale[0]);
       const ends=rod&&same(position,rod.position)&&same(rotation,rod.rotation)&&same(scale,rod.scale)?{rod:o.rod}:{};
       const snapshot=o.snapshot&&same(rotation,o.snapshot.angles)?{quaternion:o.snapshot.q}:{};
-      return {id,...ends,...snapshot,mesh:known.get(geometry),...(wire?{wire:rgb(wire),wireWidth}:{}),...(o.morph?{morph:o.morph,resolution:o.resolution}:{}),position,scale,rotation,grid,color:rgb(o.color??'$accent')};
+      const live=o.bind?{bind:o.bind,...(o.rod?{rodRadius:o.rodRadius}:{})}:{};
+      return {id,...ends,...snapshot,...live,...material,mesh:known.get(geometry),...(wire?{wire:rgb(wire),wireWidth}:{}),...(o.morph?{morph:o.morph,resolution:o.resolution}:{}),position,scale,rotation,grid,color:rgb(o.color??(o.texture?'#ffffff':'$accent'))};
     });
-    n.camera=prepareCamera(n,meshes,fail);
+    n.camera=prepareCamera(n,meshes,fail,glyphs.buffers);
   }
-  return {meshes,prepare};
+  return {meshes,prepare,batches:glyphs.batches,buffers:glyphs.buffers,textures:maps.textures};
 }
 
 // Project the authored pose through the same camera used for playback.
 export function project3d(panel,point){
   if(panel?.type!=='view3d')throw Error('project3d needs a view3d node');
+  if(panel.camera?.bind||panel.objects?.flat(Infinity).some(o=>o?.bind))
+    throw Error('project3d needs a static pose. Use pin for live 3D bindings.');
   const copy={...panel};
   const compiler=sceneCompiler();
   compiler.prepare(copy,panel.id,()=>'#ffffff');
-  const projected=projectPoint(copy,point,undefined,compiler.meshes);
+  const projected=projectPoint(copy,point,undefined,compiler.meshes,compiler.buffers);
   if(!projected)throw Error('project3d point outside camera depth range');
   return projected;
 }

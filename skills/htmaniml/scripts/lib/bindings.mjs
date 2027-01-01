@@ -1,24 +1,68 @@
-import {bindingMath,bindingEvaluator,boundNode} from '../../assets/bindings.mjs';
+import {bindingMath,bindingEvaluator,boundNode,boundCamera} from '../../assets/bindings.mjs';
+import {boundObject} from '../../assets/projection.mjs';
 
-// Names are resolved by the compiler. A string is always one name, never code.
+// Only literal table entries can be strings other than names.
+const selectors=['lookup','bucket','fixed','choose','paint'];
 const components=['x','y','z'];
-export const expr=Object.freeze(Object.fromEntries([...Object.keys(bindingMath),...components]
+export const expr=Object.freeze(Object.fromEntries([...Object.keys(bindingMath),...components,...selectors]
   .map(op=>[op,(...args)=>({op,args})])));
 
 const fields={
-  circle:['x','y','r'], rect:['x','y','w','h','rx'], text:['x','y','number'],
-  math:['x','y'], image:['x','y','w','h'], view3d:['x','y','w','h'],
-  line:['x1','y1','x2','y2'], polyline:['points','draw'], link:['draw'], path:[]
+  circle:['x','y','r','fill','stroke'], rect:['x','y','w','h','rx','fill','stroke'],
+  text:['x','y','number','text','fill','stroke'], math:['x','y','fill'],
+  image:['x','y','w','h'], view3d:['x','y','w','h'],
+  line:['x1','y1','x2','y2','stroke'], polyline:['points','draw','fill','stroke'],
+  link:['draw','stroke'], path:['fill','stroke']
 };
 const pairs={position:['x','y'],from:['x1','y1'],to:['x2','y2']};
 const record=v=>v&&typeof v==='object'&&!Array.isArray(v)&&
   [Object.prototype,null].includes(Object.getPrototypeOf(v));
 
-export function bindingCompiler(){
-  const programs=[],pool=new Map();
+export function bindingCompiler(languages,color){
+  const programs=[],pool=new Map(),tables=[],tableIds=new Map(),known=new WeakMap();
+
+  const nested=n=>n?.type==='view3d'&&(n.camera?.bind!==undefined||
+    Array.isArray(n.objects)&&n.objects.flat(Infinity).some(o=>o?.bind!==undefined));
+
+  // Validate and copy every row, including entries unreachable at either stop.
+  // Reused arrays are scanned once. Equal literals across different programs
+  // share one serialized table as well.
+  function table(kind,source,where){
+    const fail=message=>{throw Error(where+': '+message)};
+    if(!Array.isArray(source)||!source.length)fail('expected a nonempty literal array');
+    if(known.get(source)?.has(kind))return known.get(source).get(kind);
+    const size=Array.isArray(source[0])?source[0].length:0;
+    const rows=Array.from(source,(row,i)=>{
+      if(kind==='bucket'){
+        if(!Number.isFinite(row)||i&&row<=source[i-1])fail('bounds must be finite and strictly increasing');
+      }else if(kind==='lookup'){
+        if(size){
+          if(![2,3].includes(size)||!Array.isArray(row)||row.length!==size||!Array.from(row).every(Number.isFinite))
+            fail('row '+i+' needs a matching finite 2D or 3D vector');
+          return Array.from(row);
+        }
+        if(!Number.isFinite(row))fail('row '+i+' needs a finite number');
+      }else if(kind==='paint'){
+        if(typeof row!=='string')fail('row '+i+' needs a color');
+        return color(row,where+' / row '+i);
+      }else if(typeof row!=='string'){
+        if(!record(row)||!languages.every(l=>Object.hasOwn(row,l)&&typeof row[l]==='string'))
+          fail('row '+i+' needs a string or all translations ('+languages.join(', ')+')');
+        return Object.fromEntries(languages.map(l=>[l,row[l]]));
+      }
+      return row;
+    });
+    const entry={kind,rows},key=JSON.stringify(entry);
+    if(!tableIds.has(key))tableIds.set(key,tables.push(entry)-1);
+    const id=tableIds.get(key);
+    if(!known.has(source))known.set(source,new Map());
+    known.get(source).set(kind,id);
+    return id;
+  }
   function compile(scene,step,nodes,where,copy){
-    if(step.params===undefined&&step.derive===undefined&&scene.derive===undefined&&
-       !nodes.some(n=>n?.bind!==undefined))return nodes;
+    const camera=step.camera2d?.bind;
+    if(camera===undefined&&step.params===undefined&&step.derive===undefined&&scene.derive===undefined&&
+       !nodes.some(n=>n?.bind!==undefined||nested(n)))return nodes;
     const fail=message=>{throw Error(where+' / bindings: '+message)};
     for(const [key,map] of [['params',step.params],['derive',step.derive],['derive',scene.derive]])
       if(map!==undefined&&!record(map))fail(key+' must be a name map');
@@ -72,6 +116,26 @@ export function bindingCompiler(){
           Object.keys(value).some(k=>!['op','args'].includes(k)))
         fail(context+' needs a finite number, name, vector or expression');
       const {op,args}=value;
+      if(selectors.includes(op)){
+        if(args.length!==2)fail(context+' / '+op+' expects 2 arguments');
+        const input=lower(args[0],context);
+        if(types[input]!=='scalar')fail(context+' / '+op+' expects a scalar input');
+        if(op==='fixed'){
+          const precision=args[1];
+          if(!Number.isInteger(precision)||precision<0||precision>10)fail(context+' / fixed needs precision 0–10');
+          return emit([op,input,{precision}],'scalar');
+        }
+        const id=table(op,args[1],where+' / bindings: '+context+' / '+op);
+        const first=tables[id].rows[0];
+        if(op==='lookup'&&Array.isArray(first)){
+          // Fetch a vector once. Lower its components to scalar slots so the
+          // usual vector arithmetic, position and path bindings all apply.
+          const row=emit([op,input,{table:id}],'row');
+          const indices=first.map((_,axis)=>emit(['component',row,{axis}],'scalar'));
+          return emit(['vec',...indices],'vec'+first.length);
+        }
+        return emit([op,input,{table:id}],op==='choose'?'text':op==='paint'?'paint':'scalar');
+      }
       const component=components.indexOf(op);
       if(component<0&&!Object.hasOwn(bindingMath,op))fail(context+' has unknown operation '+op);
       const arity=component<0?bindingMath[op].length:1;
@@ -101,18 +165,43 @@ export function bindingCompiler(){
       });
     }
     for(const name of Object.keys(derive))resolve(name,'derive');
+    // Nested bindings share slots with the rest of the page. Keep each
+    // index on its owner, so no parallel object-ID tables need to be synced.
+    function spatialBinding(owner,label,allowed){
+      if(owner?.bind===undefined)return owner;
+      if(!record(owner.bind)||!Object.keys(owner.bind).length)fail(label+' needs a nonempty bind map');
+      const bind={};
+      for(const [key,expression] of Object.entries(owner.bind)){
+        if(!allowed.includes(key))fail('unsupported field '+label+'.'+key);
+        const i=lower(expression,label+'.'+key);
+        if(types[i]!=='vec3')fail(label+'.'+key+' expects a 3D point');
+        bind[key]=i;
+      }
+      return {...owner,bind};
+    }
     const compiled=nodes.map(node=>{
+      if(nested(node)){
+        const camera=spatialBinding(node.camera,node.id+'.camera',['target']);
+        if(camera?.bind&&(camera.fit!==undefined||camera.track!==undefined||camera.target!==undefined))
+          fail(node.id+'.camera.bind.target conflicts with target, fit or track');
+        const objects=Array.isArray(node.objects)?node.objects.flat(Infinity).map(o=>
+          spatialBinding(o,node.id+'.'+o?.id,o?.rod?['from','to']:['position'])):node.objects;
+        node={...node,objects,camera};
+      }
       if(node?.bind===undefined)return node;
       if(!record(node.bind)||!Object.keys(node.bind).length)fail(node.id+' needs a nonempty bind map');
       const bind={};
       function assign(field,i){
         const label=node.id+'.'+field;
+        const paint=field==='fill'||field==='stroke';
         if(!fields[node.type]?.includes(field)&&!['angle','strokeWidth','opacity'].includes(field))
           fail('unsupported field '+label);
         if(Object.hasOwn(bind,field))fail('duplicate binding for '+label);
         if(['x','y'].includes(field)&&(node.pin||node.follow||node.via))fail(label+' conflicts with pin, follow or via');
         if(field==='number'&&(!Object.hasOwn(node,'number')||node.readout))fail(label+' needs numberText without readout');
-        const expected=field==='points'?'points':'scalar';
+        if(field==='text'&&(Object.hasOwn(node,'number')||node.matchWords||node.inlineMath))
+          fail(label+' needs plain text without numberText, matchWords or inlineMath');
+        const expected=paint?'paint':['points','text'].includes(field)?field:'scalar';
         if(types[i]!==expected)fail(label+' expects '+expected+', got '+types[i]);
         bind[field]=i;
       }
@@ -125,12 +214,31 @@ export function bindingCompiler(){
       }
       return {...node,bind};
     });
+    if(camera!==undefined){
+      if(!record(camera)||!Object.keys(camera).length)fail('camera2d needs a nonempty bind map');
+      const bind={};
+      for(const [field,expression] of Object.entries(camera)){
+        const label='camera2d.'+field;
+        if(!['center','anchor','zoom'].includes(field))fail('unsupported field '+label);
+        const i=lower(expression,label),expected=field==='zoom'?'scalar':'vec2';
+        if(types[i]!==expected)fail(label+' expects '+expected+', got '+types[i]);
+        bind[field]=i;
+      }
+      copy.camera2d.bind=bind;
+    }
     const program={ops,names:Object.fromEntries(named)};
     const key=JSON.stringify(program);
     if(!pool.has(key))pool.set(key,programs.push(program)-1);
     copy.params=params;copy.program=pool.get(key);
-    const values=bindingEvaluator(program,where)(params);
-    return compiled.map(node=>node?.bind?boundNode(node,values):node);
+    const values=bindingEvaluator(program,where,tables)(params);
+    if(camera!==undefined)copy.camera2d=boundCamera(copy.camera2d,values,where);
+    return compiled.map(node=>{
+      const n=node?.bind?boundNode(node,values):node;
+      if(!nested(n))return n;
+      const camera=n.camera?.bind?{...n.camera,target:values[n.camera.bind.target]}:n.camera;
+      const objects=Array.isArray(n.objects)?n.objects.map(o=>o?.bind?boundObject(o,values):o):n.objects;
+      return {...n,camera,objects};
+    });
   }
-  return {programs,compile};
+  return {programs,tables,compile};
 }

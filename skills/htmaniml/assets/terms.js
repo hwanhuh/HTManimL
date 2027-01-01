@@ -2,7 +2,7 @@
 // mathematical tree first, then the remaining printed symbols. No parsing of
 // author TeX is required at playback. Measure each named group once per
 // formula, then use the same matrices for its drawing, pins and ports.
-function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
+function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette,layout,attr){
   const cache=new Map(), I=[1,0,0,1,0,0];
   function product([a,b,c,d,e,f],[g,h,i,j,k,l]){
     return [a*g+c*h,b*g+d*h,a*i+c*j,b*i+d*j,a*k+c*l+e,b*k+d*l+f];
@@ -276,7 +276,8 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
   }
   function centre(mark,m,n,lang){
     const [x,y]=boxAt(m,mark.box);
-    return rotate(x,y,n.pivot??formulaBox(n,lang),n.angle);
+    const p=rotate(x,y,n.pivot??formulaBox(n,lang),n.angle);
+    return n._pose?layout.point(n._pose,p):p;
   }
   function prepare(a,b,lang,info={},clock){
     const entering=info.imports?.size&&!info.src;
@@ -300,7 +301,12 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
         const src=p.origin??info.src,dst=info.dst;
         p.start=product(place(src,lang),p.a.m);p.end=product(place(dst,lang),p.b.m);
         p.first=centre(p.a,p.start,src,lang);p.last=centre(p.b,p.end,dst,lang);
-        p.angles=[src.angle,dst.angle];p.via=row?.via;
+        p.angles=[src,dst].map(n=>n.angle+(n._pose?.angle??0));p.via=row?.via;
+        p.swing=row?.swing;p.pivot=row?.pivot;
+        // Timed terms and transfers own a stage-space path. Carry their
+        // endpoint scale too, even when the destination frame is moving.
+        for(const [n,m] of [[src,p.start],[dst,p.end]])if(n._pose)
+          for(let i=0;i<4;i++)m[i]*=n._pose.scale;
       }else{
         if(p.a)p.start=product(from,p.a.m);
         if(p.b)p.end=product(to,p.b.m);
@@ -339,7 +345,11 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
         box[i]=mix(left,right,t)+(p.via?2*t*(1-t)*(p.via[i]-(left+right)/2):0);
       }
       if(!p.via)box[1]+=lift(p,t,n._motion.arc);
-      box.push(mix(p.angles[0],p.angles[1],t));
+      // A temporary turn peaks halfway through this term's own clock.
+      // The same box steers the ink, pins, neighbouring links and outlines.
+      const turn=(p.swing??0)*(4*t*(1-t))**2;
+      if(turn&&p.pivot)[box[0],box[1]]=rotate(box[0],box[1],p.pivot,turn);
+      box.push(mix(p.angles[0],p.angles[1],t)+turn);
     }else{
       box[0]+=n.x;box[1]+=n.y+lift(p,t,n._motion.arc);
     }
@@ -371,8 +381,9 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
   function paintNamed(node,p,n,opacity,t){
     const box=sample(p,n,t);
     // The enclosing SVG already applies the formula's live rotation.
-    const [x,y]=p.first?rotate(box[0],box[1],n.pivot??formulaBox(n,n._motion.lang),-n.angle):box;
-    const angle=p.first?box[4]-n.angle:0;
+    const local=p.first&&n._pose?layout.inverse(n._pose,box):box;
+    const [x,y]=p.first?rotate(local[0],local[1],n.pivot??formulaBox(n,n._motion.lang),-n.angle):box;
+    const angle=p.first?box[4]-n.angle-(n._pose?.angle??0):0;
     // A second copy becomes legible as the two centres separate. Retire
     // the redundant ink before the copies would print on top of each other.
     if(p.copy)opacity*=Math.min(1,t/.46)**2;
@@ -381,10 +392,11 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
     if(p.changed)opacity*=.24+.76*Math.min(1,Math.abs(t-.5)/.13);
     attrs(node,{opacity,transform:'translate('+x+' '+y+')'+(angle?' rotate('+angle+')':''),
       color:p.origin?palette(p.origin.fill,n.fill,t):null});
-    const v=basis(p,t);
+    const v=basis(p,t).slice(0,4);
+    if(p.first&&n._pose)for(let i=0;i<4;i++)v[i]/=n._pose.scale;
     const draw=(child,mark,alpha)=>{
       const [cx,cy]=mark.box;
-      attrs(child,{opacity:alpha,display:alpha?null:'none',transform:'matrix('+v.slice(0,4).join(' ')+
+      attrs(child,{opacity:alpha,display:alpha?null:'none',transform:'matrix('+v.join(' ')+
         ' 0 0) translate('+(-cx)+' '+(-cy)+')'});
     };
     const change=p.changed?Number(t>=.5):node.children.length>1?Math.max(0,Math.min(1,(t-.32)/.36)):0;
@@ -421,11 +433,11 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
         const left=p.a.spec[1],right=p.b.spec[1];
         for(const name of ['fill','stroke']){
           const l=left[name]==='currentColor'?n.fill:left[name],r=right[name]==='currentColor'?n.fill:right[name];
-          if(l!==r&&/^#[\da-f]{6}$/i.test(l)&&/^#[\da-f]{6}$/i.test(r))node.setAttribute(name,palette(l,r,t));
-          else if(left[name]!==right[name])node.setAttribute(name,t<.5?left[name]:right[name]);
+          if(l!==r&&/^#[\da-f]{6}$/i.test(l)&&/^#[\da-f]{6}$/i.test(r))attr(node,name,palette(l,r,t));
+          else if(left[name]!==right[name])attr(node,name,t<.5?left[name]:right[name]);
         }
         if(node.localName==='rect')for(const name of ['x','y','width','height'])
-          node.setAttribute(name,mix(Number(left[name]||0),Number(right[name]||0),t));
+          attr(node,name,mix(Number(left[name]||0),Number(right[name]||0),t));
       }
       attrs(node,{transform:'matrix('+m.join(' ')+')',opacity});
     });

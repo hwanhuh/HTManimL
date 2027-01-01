@@ -4,7 +4,8 @@ export function mathRisks(){
   const risks=[];
   const opacity=n=>+(n.style.opacity||n.getAttribute('opacity')||'1');
   for(const math of document.querySelectorAll('#stage [data-formula="transition"]')){
-    if(opacity(math)<.5)continue;
+    const clip=document.getElementById('stage')._visibleBox;
+    if(opacity(math)<.5||clip&&!clip(math,math.getBoundingClientRect()))continue;
     const parts=[...math.children],live=parts.filter(child=>opacity(child)>=.45).length;
     if(parts.length>=12&&live/parts.length<.32)
       risks.push({kind:'math-dropout',target:math.dataset.id,live,total:parts.length,

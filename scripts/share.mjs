@@ -1,5 +1,6 @@
 // Only run on the staged Pages tree, after checking the pristine offline files.
 // All metadata is static. Crawlers never need to execute the presentation.
+import {studies} from './studies.mjs';
 import {chromium} from 'playwright';
 import {mkdir, readFile, readdir, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -14,13 +15,6 @@ const base=project.toLowerCase()===owner.toLowerCase()+'.github.io'?origin:origi
 const site=resolve(process.argv[2]||'dist');
 process.chdir(site);
 const local=path=>pathToFileURL(resolve(path)).href;
-const studies={
-  first:['Double a circle’s radius and follow the change in its area.',1],
-  'named-terms':['Track two copies of the same variable as they trade places in an equation.',2],
-  bf16:['Compare the exponents and fractions of eight BF16 values to see which field repeats.',1],
-  'bf16-together':['Compare two fields of a BF16 value with both results revealed at once.',1]
-};
-
 async function renderCards(){
   await mkdir('share',{recursive:true});
   const browser=await chromium.launch({args:['--use-angle=swiftshader','--disable-gpu-compositing']});
@@ -73,16 +67,18 @@ async function renderCards(){
     await icon.addStyleTag({content:'svg{background:#0e1014;box-sizing:border-box;padding:25px;width:180px;height:180px}'});
     await icon.screenshot({path:'apple-touch-icon.png'});
     await page.setViewportSize({width:1200,height:675});
-    for(const [name,[,step]] of Object.entries(studies)){
+    for(const [name,[,scene,step,at=1]] of Object.entries(studies)){
       await page.goto(local('recipes/'+name+'.html')+'?theme=dark&lang=en');
-      await page.evaluate(async step=>{
+      await page.evaluate(async ([scene,step,at])=>{
         await window.motionDeckReady;
         await document.fonts.ready;
-        motionDeck.go(0,step);
+        motionDeck.go(scene,step,at);
+        if(motionDeck.sceneIndex!==scene||motionDeck.stepIndex!==step||Math.abs(motionDeck.progress-at)>.001)
+          throw Error('Missing study frame in '+location.pathname);
         const stage=document.querySelector('#stage');
         document.body.replaceChildren(stage);
         stage.style.cssText='position:fixed;inset:0;width:1600px;height:900px;transform-origin:0 0;transform:scale(.75);background:var(--ui-bg)';
-      },step);
+      },[scene,step,at]);
       await page.screenshot({path:'share/'+name+'.png'});
     }
     if(errors.length)throw Error(errors.join('\n'));
@@ -90,6 +86,7 @@ async function renderCards(){
 }
 
 const descriptions={
+  'wave-field':'Orbit a surface made of 50,000 points. Watch 2,000 arrows tilt as the slope of each wave changes.',
   'gaussian-splatting':'Orbit a jellyfish made of Gaussian splats and see how projected ellipses blend into an image.',
   'fourier-drawing':'Draw a hummingbird with rotating vectors. Why can a better drawing leave the tip of its tail farther off?',
   rainbow:'Follow a ray through a raindrop and see why so much light returns near 42°.',

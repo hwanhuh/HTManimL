@@ -6,6 +6,7 @@ import {compileTimeline,scoreFor} from './timeline.mjs';
 import {compileExpectations} from './review-expect.mjs';
 import {morphCompiler} from './correspondence.mjs';
 import * as staging from './staging.mjs';
+import {compileLayout} from './layout.mjs';
 import {projectPoint} from '../../assets/projection.mjs';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
@@ -65,8 +66,6 @@ function prepare(node,theme,langs,where,resources){
     n.image=resources.media.compile(n.src,where);delete n.src;
   }
   if(type==='view3d'){
-    if(n.camera?.bind!==undefined||Array.isArray(n.objects)&&n.objects.flat(Infinity).some(o=>o?.bind!==undefined))
-      fail(where,'3D camera or object bindings are unsupported, bind fields on the viewport');
     resources.space.prepare(n,where,v=>color(v,theme,where));
   }
   if(type==='text'){
@@ -83,7 +82,7 @@ function prepare(node,theme,langs,where,resources){
       n.value=Object.fromEntries(langs.map(l=>[l,tr(n.prefix,l)+n.number.toFixed(n.precision)+tr(n.suffix,l)]));
     }
     n.value=localizedText(n.value,langs,where);
-    if(n.inlineMath??resources.inlineMath){
+    if(n.bind?.text==null&&(n.inlineMath??resources.inlineMath)){
       let runs;
       if(n.number==null)runs=inlineRuns(n.value,langs,resources.math,where);
       else {
@@ -152,6 +151,7 @@ function header({bare,eyebrow,title,subtitle,caption}){
 }
 export function normalize(source, langOverride) {
   if(!source||!Array.isArray(source.scenes)||!source.scenes.length)fail('deck','provide a nonempty scenes array');
+  if(source.carryParams!==undefined)fail('deck','set carryParams on the first step of the arriving scene');
   const lang=langOverride||source.lang||source.languages?.[0]||'en';
   const languages=source.languages??[source.lang||'en'];
   if(!Array.isArray(languages)||!languages.includes(lang)||new Set(languages).size!==languages.length||
@@ -170,11 +170,12 @@ export function normalize(source, langOverride) {
     theme.font='Manrope, '+theme.font;
   }
   const title=localizedText(source.title,languages,'deck title');
-  const ids=new Set(), kinds=new Map(), bindings=bindingCompiler();
+  const ids=new Set(), kinds=new Map(), bindings=bindingCompiler(languages,(v,where)=>color(v,theme,where));
   const resources={math:mathCompiler(),space:space.sceneCompiler(),inlineMath:source.inlineMath,
     rich:new Set(),media:imageCompiler()};
   const scenes=source.scenes.map((scene,i)=>{
     const id=scene.id??'scene-'+(i+1);
+    if(scene.carryParams!==undefined)fail(id,'set carryParams on the first step of the arriving scene');
     if(typeof id!=='string'||!id||ids.has(id))fail('deck','invalid or duplicate scene id '+id);
     ids.add(id);
     const title=localizedText(scene.title,languages,id+' title');
@@ -190,6 +191,7 @@ export function normalize(source, langOverride) {
         if(!finite(beat?.at)||beat.at<=last||beat.at>=1)fail(where,'at must increase strictly between 0 and 1');
         if(beat.duration!=null||beat.beats!=null)fail(where,'set duration and beats only on the parent step');
         if(beat.expect!==undefined)fail(where,'set expect on the parent step using whole-click fractions');
+        if(beat.carryParams!==undefined)fail(where,'set carryParams on the parent step');
         last=beat.at;
         return {...frame({...step,...beat,timeline:beat.timeline,nodes:beat.nodes},where),at:last};
       });
@@ -201,6 +203,15 @@ export function normalize(source, langOverride) {
           fail(label,'give a transitionReason for changing the subject');
         result.transition='dissolve';
         result.transitionReason=step.transitionReason;
+      }
+      if(step.carryParams!==undefined){
+        if(!i||j||!result.duration||result.transition)
+          fail(label,'carryParams needs an animated first step of a later scene without a cut or dissolve');
+        const names=Array.isArray(step.carryParams)?[...step.carryParams]:[];
+        if(!names.length||names.some(k=>typeof k!=='string'||!k)||new Set(names).size!==names.length)
+          fail(label,'carryParams must be a nonempty array of distinct parameter names');
+        // Only the first segment of a click crosses the scene boundary.
+        (beats[0]??result).carryParams=names;
       }
       if(step.captionAt!=null){
         if(!finite(step.captionAt)||step.captionAt<0||step.captionAt>=1||!result.duration||(!i&&!j)||
@@ -223,10 +234,17 @@ export function normalize(source, langOverride) {
         copy.cutReason=step.cutReason;
       }
       if(step.camera2d!=null){
-        if(step.camera2d.bind!==undefined)fail(where,'camera2d does not support bind');
-        const {center=[800,450],zoom=1,anchor=[800,450]}=step.camera2d;
+        const {center=[800,450],zoom=1,anchor=[800,450],viewport}=step.camera2d;
         if(!pair(center)||!pair(anchor)||!finite(zoom)||zoom<=0)fail(where,'invalid camera2d');
         copy.camera2d={center,zoom,anchor};
+        if(viewport!==undefined){
+          if(!Array.isArray(viewport)||viewport.length!==4||!Array.from(viewport).every(finite))
+            fail(where,'camera2d.viewport needs [x,y,width,height]');
+          const [x,y,w,h]=viewport;
+          if(x<0||y<0||w<=0||h<=0||x+w>1600||y+h>900)
+            fail(where,'camera2d.viewport needs positive bounds inside the stage');
+          copy.camera2d.viewport=viewport;
+        }
       }
       for(const k of ['title','eyebrow','subtitle','caption'])
         copy[k]=localizedText(step[k]??scene[k]??'',languages,where+' '+k);
@@ -259,7 +277,7 @@ export function normalize(source, langOverride) {
           const panel=index.get(n.pin.view);
           if(panel?.type!=='view3d')fail(where,'unknown pin viewport '+n.pin.view);
           let pt;
-          try{pt=projectPoint(panel,n.pin.point,undefined,resources.space.meshes)}
+          try{pt=projectPoint(panel,n.pin.point,undefined,resources.space.meshes,resources.space.buffers)}
           catch(err){fail(where+' / '+n.id+' / pin',err.message)}
           if(!pt)fail(where,'pin outside camera depth range');
           const [dx,dy]=n.offset??[0,0];
@@ -307,6 +325,8 @@ export function normalize(source, langOverride) {
         busy.delete(n);done.add(n);
       }
       prepared.forEach(validateRoute);
+      const layout=compileLayout(prepared,where);
+      if(layout)copy.layout=layout;
       return {duration,ease,...copy,nodes:prepared};
     }
     return {id,title,steps};
@@ -316,6 +336,9 @@ export function normalize(source, langOverride) {
   for(const scene of scenes)for(const [j,step] of scene.steps.entries()){
     let at=0;
     for(const pose of [...(step.beats??[]),step]){
+      for(const name of pose.carryParams??[])
+        if(!Object.hasOwn(preceding.params??{},name)||!Object.hasOwn(pose.params??{},name))
+          fail(scene.id+' step '+(j+1),'carryParams needs input '+name+' in params on the previous step and the first arriving pose');
       if(pose.timeline)pose.timeline=compileTimeline(pose.timeline,preceding,pose,
         ((pose.at??1)-at)*step.duration,scene.id+' step '+(j+1));
       if(step.captionAt!=null&&pose.timeline?.tracks.some(row=>row.id==='@caption'))
@@ -369,11 +392,17 @@ export function normalize(source, langOverride) {
         const objects=new Map(prior.get(n.id).objects.map(o=>[o.id,o]));
         for(const o of n.objects){
           const old=objects.get(o.id);
+          if(old&&(old.glyph||o.glyph)){
+            if(step.duration&&(old.glyph!==o.glyph||old.count!==o.count))
+              fail(n.id+' / '+o.id,'animated batches need matching kinds and row counts');
+            continue;
+          }
           if(!old||old.mesh===o.mesh)continue;
           if(step.duration&&anchored.get(n.id)?.has(o.id)&&o.morph!==true)
             fail(n.id+' / '+o.id,'a triangle point needs unchanged geometry or indexed morph:true');
           if(!o.morph)continue;
           if(o.morph!==true){
+            if(old.texture!=null||o.texture!=null)fail(n.id+' / '+o.id,'UV textures and clipping require indexed morph:true');
             if(old.wireWidth||o.wireWidth)fail(n.id+' / '+o.id,'automatic remeshing changes wire connectivity. Use indexed morph:true or hide the wire first');
             o.correspondence=geometry.plan(old,o,n.id+' / '+o.id);
             continue;
@@ -390,10 +419,11 @@ export function normalize(source, langOverride) {
         fail('step '+(i+1),'unknown exitTo '+n.exitTo+' for '+n.id);
     }
   });
-  const batches=poolInstances(frames);
+  const batches=poolInstances(frames,resources.space.batches);
   for(const f of frames)for(const n of f.nodes)if(resources.rich.has(n.id))n.rich=true;
-  const images=resources.media.images;
-  return {title,lang,languages,theme,scenes,...(bindings.programs.length?{programs:bindings.programs}:{}),...(appearance?{appearance}:{}),...(fonts.length?{fonts}:{}),...(images.length?{images}:{}),...(batches.length?{batches}:{}),formulas:resources.math.formulas,meshes:resources.space.meshes,...(geometry.fields.length?{fields:geometry.fields}:{})};
+  const images=resources.media.images,textures=resources.space.textures;
+  return {title,lang,languages,theme,scenes,...(bindings.programs.length?{programs:bindings.programs}:{}),
+    ...(bindings.tables.length?{bindingTables:bindings.tables}:{}),...(appearance?{appearance}:{}),...(fonts.length?{fonts}:{}),...(images.length?{images}:{}),...(textures.length?{textures}:{}),...(batches.length?{batches}:{}),formulas:resources.math.formulas,meshes:resources.space.meshes,...(geometry.fields.length?{fields:geometry.fields}:{})};
 }
 export async function readDeck(filename,lang){
   const m=await import(pathToFileURL(resolve(filename)).href);

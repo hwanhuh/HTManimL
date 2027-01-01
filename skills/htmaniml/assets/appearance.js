@@ -28,6 +28,8 @@ function appearanceFor(deck){
         if(node.type==='view3d')for(const material of node.objects){bind(material,'color');bind(material,'wire')}
       }
     }
+    for(const {kind,rows} of deck.bindingTables??[])if(kind==='paint')
+      for(let i=0;i<rows.length;i++)bind(rows,i);
     for(const f of deck.formulas)f.parts.forEach(formula);
   }
   function apply(next){

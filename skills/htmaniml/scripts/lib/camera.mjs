@@ -4,12 +4,17 @@ import {worldPoint} from '../../assets/projection.mjs';
 // camera around a fitted object never reveals a clipped corner.
 const finite=Number.isFinite;
 const vector=v=>Array.isArray(v)&&v.length===3&&v.every(finite);
-function bounds(objects,meshes){
+function bounds(objects,meshes,buffers){
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(v=>-v);
   let radius=0;
   const used=new Map();
   function each(fn){
     for(const obj of objects){
+      if(obj.glyph){
+        const data=buffers[obj.batch];
+        for(let k=0;k<data.length;k+=3)fn([data[k],data[k+1],data[k+2]]);
+        continue;
+      }
       const m=meshes[obj.mesh].vertices;
       const [x,y,z]=obj.rotation.map(a=>a*Math.PI/180);
       const sx=Math.sin(x),sy=Math.sin(y),sz=Math.sin(z),cx=Math.cos(x),cy=Math.cos(y),cz=Math.cos(z);
@@ -28,7 +33,7 @@ function bounds(objects,meshes){
   each(p=>{radius=Math.max(radius,Math.hypot(...p.map((v,i)=>v-center[i])))});
   return {center,radius};
 }
-export function prepareCamera(n,meshes,fail){
+export function prepareCamera(n,meshes,fail,buffers){
   const defaults={yaw:30,pitch:23,roll:0,distance:8,fov:38,target:[0,0,0]};
   function pose(raw,inherited){
     const {yaw,pitch,roll,fov}=Object.assign({},inherited,raw);
@@ -47,12 +52,12 @@ export function prepareCamera(n,meshes,fail){
       });
     };
     if(fit!=null){
-      const {center,radius}=bounds(select(fit),meshes);
+      const {center,radius}=bounds(select(fit),meshes,buffers);
       if(!(radius>0))fail('camera subject has no extent');
       target=center;
       const half=Math.atan(Math.tan(fov*Math.PI/360)*Math.min(1,n.w/n.h));
       distance=radius*padding/Math.sin(half);
-    }else if(typeof target==='string')target=bounds(select(target),meshes).center;
+    }else if(typeof target==='string')target=bounds(select(target),meshes,buffers).center;
     if(!vector(target))fail('invalid camera target');
     return {yaw,pitch,roll,fov,distance,target,turns};
   }
@@ -61,7 +66,7 @@ export function prepareCamera(n,meshes,fail){
     fail('camera.track needs an object point without target or fit');
   const end=pose(raw,defaults);
   if(track!==undefined){
-    try{end.target=worldPoint(n,track,meshes)}
+    try{end.target=worldPoint(n,track,meshes,buffers)}
     catch(err){fail('camera.track: '+err.message)}
     end.track=track;
   }
@@ -69,12 +74,14 @@ export function prepareCamera(n,meshes,fail){
   let t=0;
   const keyframes=(raw.keyframes??[]).map(v=>{
     if(!finite(v?.at)||v.at<=t||v.at>=1||v.keyframes!=null)fail('camera keyframes must increase strictly between 0 and 1');
+    if(v.bind!==undefined||raw.bind&&(v.target!==undefined||v.fit!==undefined))
+      fail('set camera.bind on the pose and omit target and fit from its keyframes');
     if(v.track!==undefined||track!==undefined&&(v.target!==undefined||v.fit!==undefined))
       fail('set camera.track on the pose and omit target and fit from its keyframes');
     t=v.at;
     return {at:t,...pose(v,end)};
   });
-  return {...end,keyframes};
+  return {...end,keyframes,...(raw.bind?{bind:raw.bind}:{})};
 }
 export function dollyZoom(camera,fov){
   if(!finite(camera?.distance)||camera.distance<=0||![camera.fov,fov].every(d=>finite(d)&&d>=5&&d<=150))

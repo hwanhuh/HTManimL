@@ -19,6 +19,26 @@ Name something that must stay true **between** clicks. Examples include a pen to
 
 When a long article includes several solvers, keep the chosen unknown visible. Try a fractional period, trace where it misses, solve a small integer case and close the loop in the original view. Say which assumptions make that reduction possible. Avoid suggesting that an illustration of pairing triangles implements a remesher.
 
+## Carry an input across scenes
+
+Suppose a point follows a parabola as `u` moves from 0 to 2. Halfway through, its height should be 1. By default each scene owns its inputs, even when the names and node IDs match. Blending the endpoint heights 0 and 4 puts the point at 2 and takes it off the curve.
+
+Keep the calculation in one scene, or put `carryParams` on the **first step of the arriving scene**. In the [two-second parabola](recipes/carry-params.mjs), both scenes evaluate the square of the same moving input.
+
+```js
+const derive = {height:expr.mul('u','u')};
+const scenes = [
+  {title, derive, steps:[{nodes, params:{u:0}}]},
+  {title, derive, steps:[{nodes, params:{u:2}, carryParams:['u'], duration:2000, ease:'linear'}]}
+];
+```
+
+- Carry only inputs with matching meaning and units. List distinct scalar names from `params` on both sides. Derived values stay with each scene. If a formula changes, the node blends the two live results on its own clock. Check that both formulas make sense over the whole interval.
+- The crossing ends at the first beat, or at the end of the click if there are no beats. A beat inherits the arriving step's `params` unless it supplies a complete replacement. Give that first beat its own `params:{u:1}` at `.5` to split the move evenly. The remaining segments follow ordinary [binding rules](bindings.md#choose-the-clock).
+- The arriving segment supplies the ease. To give `u` its own clock, put an `@param.u` track on that segment's timeline. With beats, this means the first beat's timeline. Keep `carryParams` on the step. Cuts and dissolves cannot carry inputs.
+
+The `check` and `review` commands flag shared marks whose bindings use a changed, uncarried input on both sides. Review lists these marks and input names under `boundaries[].endpointInterpolation` in `report.json`. The note leaves strict checks unchanged. To test the actual relationship, [measure the point and reading](review.md#measure-moving-geometry) at several fractions and seek back through them.
+
 ## Carry a count into a calculation
 
 In the [BF16 study](recipes/bf16.mjs), each tile represents a sample. Its ID includes the sample index so six copies of 126 remain distinct. First move the tiles to their final heights in separate columns. Then collapse the columns. The stack of six becomes the source of 6/8, with the histogram still visible while that frequency enters the calculation.

@@ -5,13 +5,14 @@ import {bundle} from './lib/bundle.mjs';
 import {resolve,dirname} from 'node:path';
 import {writeFile,mkdir} from 'node:fs/promises';
 
-const version='1.1.0';
+const version='1.2.0';
 const usage=`htmaniml ${version}
   node deck.mjs doctor    (check Playwright and Chromium for review)
   node deck.mjs check deck.mjs [--strict]
   node deck.mjs build deck.mjs output.html [--lang en] [--strict]
   node deck.mjs render talk.html|talk.mjs movie.mp4 [--help]
   node deck.mjs review output.html review-directory [--lang en] [--strict] [--midpoints]
+       [--only SCENE[.STEP]] [--compare previous.html]
        [--theme light|dark] [--viewport WIDTHxHEIGHT] [--expect checks.json]
 Source files are executable JavaScript. Only run sources you trust.`;
 
@@ -29,7 +30,7 @@ async function main(){
     const {render}=await import('./lib/render.mjs');
     return render(args);
   }
-  const positional=[];let lang,theme,viewport,expect,midpoints=false,strict=false;
+  const positional=[];let lang,theme,viewport,expect,only,compare,midpoints=false,strict=false;
   for(let i=0;i<args.length;i++){
     if(args[i]==='--lang') {lang=args[++i];if(!lang)throw Error('missing language');}
     else if(args[i]==='--theme'){
@@ -42,6 +43,12 @@ async function main(){
     }else if(args[i]==='--expect'){
       expect=args[++i];
       if(!expect||expect.startsWith('--'))throw Error('use --expect checks.json');
+    }else if(args[i]==='--only'){
+      only=args[++i];
+      if(!only||only.startsWith('--'))throw Error('use --only SCENE or SCENE.STEP');
+    }else if(args[i]==='--compare'){
+      compare=args[++i];
+      if(!compare||compare.startsWith('--'))throw Error('use --compare previous.html');
     }else if(args[i]==='--strict')strict=true;
     else if(args[i]==='--midpoints')midpoints=true;
     else if(args[i].startsWith('-'))throw Error('unknown flag '+args[i]);
@@ -51,15 +58,15 @@ async function main(){
   if(!['check','build','review'].includes(command)||positional.length!==(command==='check'?1:2))throw Error(usage);
   if(command==='review'){
     const {review}=await import('./lib/review.mjs');
-    return review(src,dest,{lang,midpoints,strict,theme,viewport,expect});
+    return review(src,dest,{lang,midpoints,strict,theme,viewport,expect,only,compare});
   }
-  if(!src.endsWith('.mjs')||midpoints||theme||viewport||expect)throw Error(usage);
+  if(!src.endsWith('.mjs')||midpoints||theme||viewport||expect||only||compare)throw Error(usage);
   const data=await readDeck(src,lang);
   const steps=data.scenes.flatMap(s=>s.steps);
   console.log(`${data.scenes.length} scenes, ${steps.length} steps, ${data.languages.join('/')}`);
   const expectations=steps.reduce((n,step)=>n+(step.expect?.length??0),0);
   if(expectations)console.log(expectations+' declared expectation(s). Run review --strict on the HTML to verify them.');
-  printAudit(audit(data.scenes),strict);
+  printAudit(audit(data.scenes,data.programs),strict);
   if(command==='check')return;
   if(!/\.html?$/i.test(dest)||resolve(dest)===resolve(src))throw Error('choose a separate .html output file');
   const html=await bundle(data);

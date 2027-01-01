@@ -9,14 +9,20 @@ function inspectBindings(dock,ticks,api,tr){
   dock.insertBefore(row,ticks);
   let pose,show;
   const format=v=>Array.isArray(v)?(Array.isArray(v[0])?v.length+tr(' points','개 점'):'['+v.map(format).join(', ')+']'):
-    Number.isFinite(v)?String(+v.toPrecision(6)):'—';
+    typeof v==='string'?v:Number.isFinite(v)?String(+v.toPrecision(6)):'—';
   return (step,t,changed)=>{
     const current=step.beats?.find(p=>p.at>=t)??step;
     if(changed||pose!==current){
       pose=current;
       const program=api.programs[pose.program];
       const nodes=new Map(pose.nodes.map(n=>[n.id,n]));
-      const options=pose.nodes.filter(n=>n.bind||n.follow||n.pin||n.type==='link');
+      const options=pose.nodes.filter(n=>n.bind||n.follow||n.pin||n.readout||n.type==='link'||
+        (n.type==='view3d'&&(n.camera?.bind||n.objects.some(o=>o.bind))));
+      if(pose.camera2d?.bind){
+        const camera={id:'@camera',bind:pose.camera2d.bind};
+        nodes.set(camera.id,camera);
+        options.push(camera);
+      }
       row.hidden=!program||!options.length;
       show=null;
       if(row.hidden){
@@ -33,17 +39,24 @@ function inspectBindings(dock,ticks,api,tr){
           if(slots.has(slot))return;
           slots.add(slot);
           const op=program.ops[slot];
-          if(Array.isArray(op)&&op[0]!=='input')op.slice(1).forEach(visit);
+          if(Array.isArray(op)&&op[0]!=='input')op.slice(1).filter(Number.isInteger).forEach(visit);
         }
         function trace(id){
           const n=nodes.get(id);
           if(!n||targets.has(id))return;
           targets.add(id);
           Object.values(n.bind??{}).forEach(visit);
-          [n.source,n.target,n.follow,n.pin?.view,n.pin?.math].forEach(trace);
+          if(n.type==='view3d'){
+            Object.values(n.camera?.bind??{}).forEach(visit);
+            for(const o of n.objects)if(o.bind)Object.values(o.bind).forEach(visit);
+          }
+          [n.source,n.target,n.follow,n.pin?.view,n.pin?.math,n.readout?.view].forEach(trace);
         }
         trace(select.value);
-        if(!nodes.get(select.value)?.fixed)targets.add('@camera');
+        if(!nodes.get(select.value)?.fixed){
+          if(nodes.has('@camera'))trace('@camera');
+          else targets.add('@camera');
+        }
         const names=Object.keys(program.names).filter(k=>slots.has(program.names[k]));
         for(const k of names)if(Object.hasOwn(pose.params,k))targets.add('@param.'+k);
         const tracks=(pose.timeline?.tracks??[]).filter(r=>targets.has(r.id));

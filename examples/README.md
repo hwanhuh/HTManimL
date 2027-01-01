@@ -8,6 +8,7 @@ Use **← / →** to step, **R** to replay, **T** to scrub, **L** to switch betw
 
 | Presentation | What to follow | Edit |
 | --- | --- | --- |
+| [A vector field on water](wave-field.html) | Orbit 50,000 points and watch 2,000 arrows follow the slope of a moving wave. | [Source](../skills/htmaniml/examples/wave-field.mjs) |
 | [Drawing with Fourier series](fourier-drawing.html) | Trace a hummingbird with rotating vectors. Can a better fit make the tail worse? | [Source](fourier-drawing.mjs) |
 | [Why 42°? The primary rainbow](rainbow.html) | Follow sunlight through a drop and see why so many rays leave at nearly the same angle. | [Source](rainbow.mjs) |
 | [From three kernels to one](fusion-story.html) | Trace the memory traffic, then follow Q and K through normalization and RoPE. | [Source](fusion-story.mjs) |

@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 import {readDeck,normalize} from '../skills/htmaniml/scripts/lib/compile.mjs';
 import {bundle} from '../skills/htmaniml/scripts/lib/bundle.mjs';
-import {circle,rect,link,path, text} from '../skills/htmaniml/scripts/lib/shapes.mjs';
+import {circle,rect,link,path,text,numberText} from '../skills/htmaniml/scripts/lib/shapes.mjs';
 
 const {chromium}=createRequire(import.meta.url)('playwright');
 test('offline playback and rendering',async t=>{
@@ -90,6 +90,24 @@ test('offline playback and rendering',async t=>{
       await page.touchscreen.tap(stage.x+stage.width*.8,stage.y+stage.height*.5);
       assert.deepEqual(await pos(),[1,0,1,'en']);
     }
+  });
+  await t.test('scrubbing reuses controls and numeric spans while preserving deep links and stops',async()=>{
+    const steps=[0,100,200].map(value=>({nodes:[numberText('value',600,400,value)]}));
+    await open('scrub',normalize({title:'Scrub',ease:'linear',scenes:[{title:'Counts',steps}]}),
+      '#scene=1&step=2&at=0.1');
+    const result=await page.evaluate(async()=>{
+      await window.motionDeckReady;
+      const number=document.querySelector('[data-id="value"] tspan');
+      const indicator=document.querySelector('#steps .active');
+      motionDeck.seek(.75);
+      const middle=[number.isConnected,number.textContent,indicator.isConnected,location.hash];
+      motionDeck.go(0,2,.2);
+      const next=[document.querySelector('#steps :nth-child(3)').className,location.hash];
+      motionDeck.seek(1);
+      return [middle,next,location.hash,document.querySelector('#next').disabled];
+    });
+    assert.deepEqual(result,[[true,'75',true,'#scene=1&step=2&at=0.75'],
+      ['active','#scene=1&step=3&at=0.2'],'#scene=1&step=3',true]);
   });
   assert.deepEqual(errors,[]);
 });

@@ -71,13 +71,13 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
         ],progress)],
       // These count different executions. Swap whole equations so a scrub
       // can never leave the shared symbols behind as "S + S = S".
-      eq(fused?'fused-ledger':'ledger',558,778,fused?tex`S+S=2S`:tex`3(S+S)=6S`,36,teal)
+      (!fused||progress<0)&&eq(fused?'fused-ledger':'ledger',558,778,fused?tex`S+S=2S`:tex`3(S+S)=6S`,36,teal)
     ];
   }
   const toyTitle=L('Three operations, three kernels','연산 세 개, 커널 세 개');
   const fusedTitle=L('Three operations, one kernel','연산 세 개, 커널 한 개');
   const eSub=L('Each kernel reads and writes the entire activation of size $S$.','커널마다 크기가 $S$인 활성값 전체를 읽고 씁니다.');
-  const fSub=L('Only the input and output cross the global memory boundary.','입력과 출력만 전역 메모리를 오갑니다.');
+  const fSub=L('Which values still have to cross the global memory boundary?','어떤 값이 여전히 전역 메모리를 오갈까요?');
   const eager={title:toyTitle,subtitle:eSub,caption:count};
   const fused={title:fusedTitle,subtitle:fSub,caption:L('The arithmetic stays the same. Two round trips disappear.',
     '계산은 그대로 두고 전역 메모리 왕복 두 번을 없앴습니다.')};
@@ -102,14 +102,13 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
         ]}
       }))]},
     {...fused,eyebrow:section,steps:[{
-      duration:3800,beats:[
+      duration:3800,expect:[{target:'fused-ledger',afterDraw:'fused-flow'}],beats:[
         phase(.12,toy(),{...eager,caption:''}),
         phase(.53,toy(-1,true,0),{...fused,caption:'',timeline:{tracks:[
           {target:'ledger',to:365,label:'Clear the three-kernel cost'},
           {target:['store-0','load-1','store-1','load-2'],to:730,label:'Remove two round trips'},
           {target:'envelope',from:320,to:1120,label:'One kernel boundary'},
-          {target:['bypass-0','bypass-1'],from:700,to:1320,stagger:145,label:'Stay in registers'},
-          {target:'fused-ledger',from:760,to:1320,label:'Count the remaining read and write'}
+          {target:['bypass-0','bypass-1'],from:700,to:1320,stagger:145,label:'Stay in registers'}
         ]}}),
         phase(.86,toy(-1,true,1),{...fused,caption:'',timeline:{tracks:[
           {target:'fused-flow',channel:'draw',ease:'linear',label:'One input and one output'}

@@ -55,7 +55,7 @@ test('typed forward references, vector arithmetic, point lists and component ext
   assert.deepEqual(nodes[0].bind,{position:'xy'});
   assert.deepEqual(data,deck(source));
 });
-test('bad dependencies, operations, types, field conflicts and unsupported nested bindings fail at build',()=>{
+test('bad dependencies, operations, types, field conflicts and unsupported nested fields fail at build',()=>{
   const input=pose(1);
   const bad=bind=>({nodes:[dot(bind)]});
   const cyclic=[];cyclic.push(cyclic,2);
@@ -73,7 +73,7 @@ test('bad dependencies, operations, types, field conflicts and unsupported neste
     [{nodes:[{...dot({x:1}),follow:'route'}]},/conflicts/],
     [{nodes:[text('plain',0,0,'n',{bind:{number:'x'}})]},/numberText/],
     [{nodes:[polyline('ray',[],{bind:{points:[0,1]}})]},/expects points/],
-    [{nodes:[view3d('v',0,0,600,400,{objects:[[mesh3d('p','box',{bind:{position:[1,2,3]}})]]})]},/3D camera or object/]
+    [{nodes:[view3d('v',0,0,600,400,{objects:[[mesh3d('p','box',{bind:{position:[1,2]}})]]})]},/expects a 3D point/]
   ])assert.throws(()=>deck({...input,...change}),rx);
   for(const [track,rx] of [
     [{target:'@param.bad'},/both endpoints/],

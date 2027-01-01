@@ -581,10 +581,14 @@ function motionEase(t,ease){
   return t*t*t*(10+t*(-15+6*t));
 }
 function trackAt(keys,ms){
-  if(ms<=keys[0][0])return keys[0][1];
+  // Converting a playback fraction to milliseconds can round slightly
+  // past a cue. Keep a scheduled zero exactly zero in the term inspector.
+  const tolerance=Number.EPSILON*Math.max(1,keys.at(-1)[0])*4;
+  if(ms<=keys[0][0]+tolerance)return keys[0][1];
   for(let i=1;i<keys.length;i++){
     const [end,b,ease]=keys[i], [start,a]=keys[i-1];
-    if(ms<=end)return a+(b-a)*motionEase((ms-start)/(end-start),ease);
+    if(Math.abs(ms-end)<=tolerance)return b;
+    if(ms<end)return a+(b-a)*motionEase((ms-start)/(end-start),ease);
   }
   return keys.at(-1)[1];
 }
@@ -1711,7 +1715,7 @@ function construction(stage,button,slider){
       </div>
     </div>
     <div class="bar">
-      <h2 id="examples-heading">Examples <sup>19</sup></h2>
+      <h2 id="examples-heading">Examples <sup>20</sup></h2>
       <label><select aria-label="Filter by topic"><option value="">All topics</option><option>Geometry</option><option>Systems</option><option>Math</option><option>Optics</option></select>
         <svg viewBox="0 0 18 18"><path d="m5 7 4 4 4-4"/></svg></label>
     </div>
@@ -1807,6 +1811,14 @@ function construction(stage,button,slider){
         data-prompt="Turn this article into an HTManimL explanation of generalized winding numbers. Track the angle around a square, then move a point through the missing face of a cube. When does the inside test become ambiguous?" data-source="examples/gwn.mjs" data-reference="https://hwan-h-heo.github.io/blogs/posts/generalized-winding-number/">
         <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
     </div></article>
+<article data-category="Geometry"><a href="examples/wave-field.html" data-talk>
+      <div class="poster"><img data-poster="docs/posters/wave-field-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/wave-field-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
+      <h3>A vector field on water</h3>
+    </a><div class="card-meta"><p>Geometry<span></span>4 steps</p>
+      <button id="prompt-wave-field" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for A vector field on water"
+        data-prompt="Build a rotatable wave in HTManimL from 50,000 points. Lay 2,000 arrows along its surface and show how they tilt as the wave changes. Then hold the camera still and slide the entire view across the stage." data-source="skills/htmaniml/examples/wave-field.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Math"><a href="examples/fractions.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/fractions-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/fractions-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Adding fractions</h3>
@@ -1881,7 +1893,7 @@ function construction(stage,button,slider){
     </div></article></div>
   </section>
 </main>
-<footer><span>HTManimL &nbsp; v1.1.0 &nbsp; · &nbsp; Inspired by <a href="https://www.manim.community/">Manim</a></span><a href="#top">Back to top ↑</a></footer>
+<footer><span>HTManimL &nbsp; v1.2.0 &nbsp; · &nbsp; Inspired by <a href="https://www.manim.community/">Manim</a></span><a href="#top">Back to top ↑</a></footer>
 <dialog id="prompt" aria-labelledby="prompt-title" aria-describedby="prompt-text">
   <form method="dialog"><button class="icon" aria-label="Close prompt" autofocus>×</button></form>
   <div class="prompt-kicker"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Starter prompt</div>

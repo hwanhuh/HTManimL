@@ -18,6 +18,22 @@ const collect = math('sum',800,350,tex`2\term{input}{x_1}`,{
 const steps = [first,split,swap,collect].map(formula=>({duration:2000,nodes:[formula]}));
 ```
 
+## Line up a derivation
+
+In the [square-area example](recipes/derivation.mjs), two different strips each supply an \(x\). The original square and completed equations stay in view while the two copies meet in the coefficient \(2x\). A final substitution checks all four areas.
+
+```js
+const rows = [
+  math('definition',0,0,tex`A(x)\term{eq}{=}(x+1)^2`,{size:54}),
+  math('expanded',0,0,tex`A(x)\term{eq}{=}x^2+2x+1`,{size:54})
+];
+const work = alignTerms('work', rows, {x:760,y:320,gap:64});
+```
+
+`alignTerms` takes an ordered array of unplaced `math` marks. Give each row its own ID and mark the relation with `\term{eq}{=}`. To use other names, set `term:'relation'` or supply one name per row with `term:['equals','implies']`. The helper sets each row's coordinates, preserving typography, styling, timing and term references.
+
+The result is a [2D frame](layout.md). Its local origin sets the relation column and the first formula's vertical anchor. In this example the measured centers of both equals signs lie at x=760. The first formula sits at y=320. The second starts 64 units below the first formula's ink. The default gap is 32. Append rows at later stops to keep the earlier lines still. To place just one relation, use `alignTo(formula,760,'centerX',{term:'eq'})` in the parent's coordinates.
+
 ## Choose the correspondence
 
 - On the arriving formula, each key in `termFrom` names a destination. A string refers to a source in the preceding pose of the same formula. Use an array to merge several sources. A beat counts as a pose. A name omitted from the map follows its previous occurrence automatically. To keep `a` and make another copy called `b`, use only `termFrom:{b:'a'}`.
@@ -55,6 +71,23 @@ const steps = [
 - Keep the source in its own formula to send a copy. Remove the source formula or hide the source term in the arriving pose to move the original. For several outgoing branches the first uses the original and additional branches are copies. A continuing local occurrence takes priority. A new formula can receive an existing term on its first appearance.
 - Select one destination name or an ordered list on the `terms` channel. For instance, `{...track,terms:['a','b'],to:1000,stagger:1200}` moves the first term over 0–1000 ms and the second over 1200–2200 ms. [Timeline cues, easing and keys](timing.md) work on these tracks. Merged sources share the destination clock. Other terms inherit formula timing.
 - `via:[x,y]` is a quadratic Bézier control point in 1600 × 900 stage coordinates before the stage camera. The path joins measured ink centres in the two poses. A term can wait at its starting position or finish early while its formula moves. Use a separate row for each different curve. A newly revealed group with no source, such as the plus sign above, fades in on its track and has no path.
+
+## Turn one term during a move
+
+```js
+const carry = {target:'parts', channel:'terms', duration:1040};
+const timeline = {
+  cues:{first:80, second:'first+710'},
+  tracks:[
+    {...carry, terms:'a', from:'first',  swing:-16, via:[780,345]},
+    {...carry, terms:'b', from:'second', swing: 16, via:[895,545]}
+  ]
+};
+```
+
+`swing` turns the selected term by the given number of clockwise degrees at half progress on its own track. It returns to the formula's orientation at the end. Both ends need visible ink. A track hold at progress .5 holds the full turn. The turn normally happens around the moving ink center. Add `pivot:[800,450]` to turn its path and orientation together about that point in stage coordinates before the camera. Give two terms the same pivot and timing to rotate them together. Pins, links and fitted outlines follow the turn.
+
+The square-area recipe waits for the colored copies before introducing the rest of each new line. Review can flag these partial formulas as `math-dropout`. Check that the preceding equation stays readable and that each incoming sign appears only when the operands arrive.
 
 ## Connect a drawing
 

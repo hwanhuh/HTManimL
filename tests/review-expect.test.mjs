@@ -57,3 +57,11 @@ test('the BF16 example retains the definition and checks the displayed frequenci
   assert.deepEqual(b.expect.filter(r=>r.after).map(r=>[r.after,r.target]),[['evalE','evalF'],['evalF','@caption']]);
   assert.deepEqual(deck.scenes.flatMap(s=>s.steps.filter(step=>step.score?.gaps)),[]);
 });
+
+test('draw completion requires a trace and a distinct ordered result',()=>{
+  for(const [rule,re] of [
+    [{target:'n',afterDraw:'a'},/polyline or link/],
+    [{target:'n',afterDraw:'a',after:'a'},/either after or afterDraw/],
+    [{target:'n',afterDraw:'a',visible:false},/hidden content/]
+  ])assert.throws(()=>make({expect:[rule]}),re);
+});

@@ -20,6 +20,7 @@ const entries=[
   ['bf16-triton','BF16 packing and Triton decode','Systems',2,2,901,460,1250,/^(tag|lo\d|hi\d|return\d)/],
   ['flash-attention','FlashAttention','Systems',0,0,1155,402,1275,/^(s-cell|p-cell|drop)/],
   ['gwn','Generalized winding numbers','Geometry',5,2,418,479,1110,/^sphere-view/],
+  ['wave-field','A vector field on water','Geometry',0,0,800,449,1250,/^water$/],
   ['fractions','Adding fractions','Math',0,1,800,470,1230,/^(left|plus|right|result|arrow-.*)$/,.75],
   ['tracking','Tracking a moving subject','Optics',0,1,800,507,1550,/^(live-|poses-|live$|poses$|divider$)(?!label)/,.50],
   ['tangency','A moving tangent','Geometry',0,2,555,475,1000,/^(diameter|arc|spoke|center|origin|square|rim-|label)/,.25],

@@ -36,6 +36,12 @@ HTManimL pairs a [Manim](https://github.com/3b1b/manim)-inspired animation engin
 
 Choose **Prompt** under an example in the [gallery](https://hwanhuh.github.io/HTManimL/#examples) to try it with your agent. Start with [a hummingbird drawn with Fourier series](https://hwanhuh.github.io/HTManimL/#prompt-fourier-drawing) or [the angle of a rainbow](https://hwanhuh.github.io/HTManimL/#prompt-rainbow). Choose **View code** for the exact implementation.
 
+## New in 1.2
+
+[Turn a wave made of 50,000 points](https://hwanhuh.github.io/HTManimL/wave-field.html?replay=1#scene=1&step=2) and watch 2,000 arrows tilt with the surface. On the next click the panel slides across the screen. The player reuses the rendered image until the camera or the geometry changes.
+
+For a smaller example, [follow two copies of *x* into a single term](https://hwanhuh.github.io/HTManimL/recipes/derivation.html?replay=1#scene=1&step=2). The [authoring studies](GUIDE.md#keep-a-diagram-accurate-between-clicks) pair each animation with the source you can give your agent.
+
 ## One source, three formats
 
 > “Show me why kernel fusion reduces memory traffic.”
