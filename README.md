@@ -34,6 +34,8 @@ You get an editable **`.mjs` source** and **one self-contained `.html` file**. O
 
 HTManimL pairs a [Manim](https://github.com/3b1b/manim)-inspired animation engine with an [agent skill](skills/htmaniml/). You can also [install it manually](skills/htmaniml/README.md#install-the-skill).
 
+Choose **Prompt** under an example in the [gallery](https://hwanhuh.github.io/HTManimL/#examples) to try it with your agent. Start with [a hummingbird drawn with Fourier series](https://hwanhuh.github.io/HTManimL/#prompt-fourier-drawing) or [the angle of a rainbow](https://hwanhuh.github.io/HTManimL/#prompt-rainbow). Choose **View code** for the exact implementation.
+
 ## One source, three formats
 
 > “Show me why kernel fusion reduces memory traffic.”

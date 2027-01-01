@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "author": "Hwan Heo (https://hwan-h-heo.github.io/)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Agent-native HTML animation for technical explanations. Create interactive slides, web embeds and MP4 videos from one editable source.",
   "type": "module",
   "engines": {

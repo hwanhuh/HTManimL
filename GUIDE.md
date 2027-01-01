@@ -65,6 +65,10 @@ For a short demo open `examples/gwn.html#scene=6&step=3` and advance once. Ten s
 
 ## Examples
 
+Each HTManimL example has a **Prompt** button in the [gallery](https://hwanhuh.github.io/HTManimL/#examples). These edited starting prompts give your agent the teaching goal and a visual cue. **Copy prompt** includes the reference URL when one is shown. The agent chooses the scenes, drawing and timing. **View code** opens the source of the version in the gallery.
+
+To see one prompt directly, open [the FlashAttention prompt](https://hwanhuh.github.io/HTManimL/#prompt-flash-attention). The original conference talk predates the engine and has its own player.
+
 [Browse the presentations and their editable sources](examples/). Each presentation includes the English and Korean versions. Use Node.js 20 or later to rebuild a talk. The [refresh instructions](#refresh-the-examples) cover library and gallery changes.
 
 Three short studies each isolate one idea. [Adding fractions](examples/fractions.html) brings two numerators into the same fraction. [Tracking a moving subject](examples/tracking.html) shows what happens when a ball finishes its move a second before the camera. [A moving tangent](examples/tangency.html) follows a point on a growing semicircle, then fixes the radius to derive the right angle.
