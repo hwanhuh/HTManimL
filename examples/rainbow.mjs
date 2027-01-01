@@ -49,7 +49,7 @@ for(const n of [red.n,nWater,violet.n])for(const j of range(90)){
   assert(abs(n*tangent(3,2)+tangent(3,4))<1e-10);
 }
 
-export default function({circle,rect,line,polyline,path,math,tex,text,numberText,expr,group,
+export default function({circle,rect,line,polyline,path,math,tex,text,numberText,expr,group,frame2d,
                          view3d,rod3d,sphere3d,mesh3d,project3d}){
   const ink='$ink',quiet='$muted',bg='$bg',blue='$accent',gold='$accent2';
   const appearance={
@@ -178,21 +178,24 @@ export default function({circle,rect,line,polyline,path,math,tex,text,numberText
   }
   const [sky,...terrain]=scenery();
   // Use the same radial coordinate in the landscape and the last 3D view.
-  function bow(center,f,ground=false){
-    // Below the distant ridgeline the opaque terrain hides the lower arc.
-    const ps=r=>arc(center,r,-1.5*PI,.5*PI,148)
-      .map(([x,y])=>[+x.toFixed(2),+Math.min(y,ground?755:900).toFixed(2)]);
-    const rad=t=>f*tan(band(t).a);
-    return [
-      P('sky-inner',ps(rad(.7)),'none',0,{fill:shine,opacity:.108}),
-      range(21).map(k=>P('bow-glow'+k,ps(rad(.5)),k%2?shine:haze,144-5.35*k,{opacity:.002+.027*(k/20)**2})),
-      series(22,t=>P('bow-'+Math.round(t*22),ps(rad(t)),spectrum(t),
-        (rad(0)-rad(1))/22+1.4,{opacity:.84-.20*Math.abs(2*t-1)**6})),
-      P('bow-warm',ps(rad(0)),spectrum(0),12,{opacity:.16}),
-      P('bow-cool',ps(rad(1)),spectrum(1),14,{opacity:.15})
-    ];
+  // The ground hides the lower part of the circle. Keep the optical radius
+  // exact throughout the final camera move and clip the sky at the frame.
+  function bow([cx, cy], focalLength) {
+    const center = [cx - 800, cy - 450];
+    const radiusAt = t => focalLength * tan(band(t).a);
+    const middle = radiusAt(.5);
+    const width = (radiusAt(0) - radiusAt(1)) / 22 + 1.4;
+    return frame2d('bow-window', [
+      C('sky-inner', center, radiusAt(.7), shine, {opacity: .108}),
+      range(21).map(k => O('bow-glow' + k, center, middle, k % 2 ? shine : haze,
+        144 - 5.35 * k, {opacity: .002 + .027 * (k / 20) ** 2})),
+      series(22, t => O('bow-' + Math.round(t * 22), center, radiusAt(t), spectrum(t),
+        width, {opacity: .84 - .20 * Math.abs(2 * t - 1) ** 6})),
+      O('bow-warm', center, radiusAt(0), spectrum(0), 12, {opacity: .16}),
+      O('bow-cool', center, radiusAt(1), spectrum(1), 14, {opacity: .15})
+    ], {x: 800, y: 450, clip: [1600, 900]});
   }
-  const landscape=[sky,bow(skyCenter,focal,true),terrain];
+  const landscape=[sky,bow(skyCenter,focal),terrain];
   const label=tr('THE PRIMARY RAINBOW','1차 무지개');
   const coverTitle=tr('Why 42°?','왜 42°일까?');
   const cover=[
@@ -218,9 +221,9 @@ export default function({circle,rect,line,polyline,path,math,tex,text,numberText
       T('sky-copy',86,424,tr('The arc lies about 42° from\nthe point opposite the Sun.','태양의 정반대 지점에서 약 42°\n떨어진 곳에 무지개가 보입니다.'),32,coverSmall,
         {lineHeight:47,maxWidth:517}),radiusLine()],2120,{timeline:{tracks:[
           {target:['sky-reticle','sky-cross0','sky-cross1','sky-center'],to:470,label:'Opposite the Sun'},
-          {target:'sky-radius',channel:'draw',from:330,to:1160,label:'Trace the radius'},
-          {target:'sky-radius-label',from:1160,to:1640,label:'Read the angle'},
-          {target:'sky-copy',from:980,to:1710,label:'Locate the arc'}
+          {target:'sky-radius',channel:'draw',from:280,to:1000,label:'Trace the radius'},
+          {target:'sky-radius-label',from:1230,to:1680,label:'Read the angle'},
+          {target:'sky-copy',from:1380,to:1940,label:'Locate the arc'}
         ]},expect:[{target:'sky-radius-label',equals:42,afterDraw:'sky-radius'}]})
   ]);
 
