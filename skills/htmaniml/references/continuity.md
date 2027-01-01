@@ -11,6 +11,8 @@ Write one line per adjacent pair before splitting the talk into chapters. Includ
 
 Use a bridge when the audience can keep following the same item. A logo, title, decorative line or stage color cannot carry the explanation. When a transition would invent a correspondence, dissolve between independent views. Give the audience time to recognize a new subject before starting the next calculation. Avoid a series of spinning cameras. Often one shared mark and two quiet moves are enough.
 
+Scrub just before and after every beat as well as in the middle. Check whether an outline jumps in front of a filled surface, or all the equations disappear together. Keep the layer order stable where marks overlap. When changing both halves of a worked example, replace one half while the other stays readable. A shared ID on a nearly invisible mark can pass a structural check and still look like a cut.
+
 ## Check the invariant in motion
 
 Name something that must stay true **between** clicks. Examples include a pen touching its path, a rod meeting both markers and the two copies of a seam describing the same point after closing. Sample 25%, 50% and 75%, then seek back. Check the locations, not just the presence of a drawing. For an SVG follower, compare the marker center and `path.getPointAtLength(path.getTotalLength())` after transforming each with its own `getScreenCTM()`. A screenshot checker cannot infer that relationship.

@@ -63,3 +63,28 @@ test('live pins, actual mesh deformation, stage camera, trace, reverse seek and 
     await page.close();
   });
 });
+
+test('unpainted fills and strokes fade independently, including on reverse seeks',async t=>{
+  const mark=(fill,stroke)=>circle('halo',800,420,160,{fill,stroke,strokeWidth:8});
+  const deck=normalize({title:'Paint',scenes:[{title:'Stroke to fill',steps:[
+    {nodes:[mark('none','#ff4237')]},
+    {duration:1200,ease:'linear',nodes:[mark('#37c1ab','none')]}
+  ]}]});
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const p=await browser.newPage();
+  await p.setContent(await bundle(deck));
+  const snapshots=await p.evaluate(async()=>{
+    await window.motionDeckReady;
+    motionDeck.go(0,1);
+    return [0,.25,.499,.501,.75,1,.25,0].map(t=>{
+      motionDeck.seek(t);
+      const style=getComputedStyle(document.querySelector('[data-id="halo"]'));
+      return [style.fill,style.stroke].map(s=>s==='none'?0:s.startsWith('rgba(')?Number(s.split(',').at(-1).slice(0,-1)):1);
+    });
+  });
+  for(const [i,t] of [0,.25,.499,.501,.75,1,.25,0].entries()){
+    const [fill,stroke]=snapshots[i];
+    assert.ok(Math.abs(fill-t)<.005&&Math.abs(stroke-(1-t))<.005,JSON.stringify(snapshots));
+  }
+});
