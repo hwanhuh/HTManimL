@@ -2,7 +2,7 @@
 // A Physics-based View of Generative Models” (10 August 2025), sections 3–5, 7.
 // The Gaussian shift, trajectories, action comparison and artwork below
 // are a worked example created for this talk. No trained model or measured data.
-// Build with htmaniml 1.2.1 or newer.
+// Build with HTManimL.
 import {readFileSync} from 'node:fs';
 const asset = name => new URL('./flow-matching/'+name,import.meta.url);
 const tr = (en,ko) => ({en,ko});

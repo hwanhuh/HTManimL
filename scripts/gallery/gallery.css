@@ -37,7 +37,6 @@ nav>button,nav>a,.keys{color:var(--text)}
 .theme:before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--surface)}
 .theme:hover:before{background:var(--rule)}
 .theme svg{position:relative;width:16px;height:16px}
-.keys svg{width:16px;height:16px}
 svg{display:block;width:20px;height:20px;stroke-width:1.65;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
 [data-theme=dark] .moon,html:not([data-theme=dark]) .sun,.spin:not([data-paused]) .play,.spin[data-paused] .pause{display:none}
 #intro{display:grid;grid-template-columns:minmax(0,49fr) minmax(0,51fr);align-items:center;min-height:clamp(495px,44vw,596px);padding:44px 0 46px}
@@ -54,11 +53,23 @@ em{color:var(--accent);font-style:normal}
 .primary svg{width:16px;height:16px;stroke-width:1.75}
 .check-symbol,[data-copied] .copy-symbol{display:none}
 [data-copied] .check-symbol{display:block;stroke-width:2.5}
-.copy-command:not([hidden]){display:inline-flex;align-items:center;gap:10px;margin-top:10px;min-height:36px;max-width:100%;color:var(--text);text-align:left}
-.copy-command code{font:500 13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
-.copy-command svg{width:16px;height:16px;flex:none;color:var(--faint)}
-.copy-command:hover,.copy-command:hover svg,.copy-command[data-copied] svg{color:var(--accent)}
-.copy-command span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.copy-command:not([hidden]),.example-prompt{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+  min-height:48px;border-radius:11px;border:1px solid var(--rule);
+  color:var(--ink);background:var(--surface);text-align:left;
+  transition:background .18s,border-color .18s;
+}
+.copy-command:not([hidden]){margin-top:15px;padding:10px 15px}
+.copy-command code,.request code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.copy-command code{font-size:clamp(13px,1.25vw,15px);line-height:1.5;font-weight:560;letter-spacing:-.025em;overflow-wrap:anywhere}
+.copy-command b{font-weight:750;color:var(--accent)}
+.copy-command svg,.example-prompt svg{width:17px;height:17px;flex:none;color:var(--text)}
+.copy-command:not([hidden]):hover,.example-prompt:hover,.example-prompt[data-copied]{
+  border-color:color-mix(in srgb,var(--accent) 54%,var(--rule));background:var(--tint)
+}
+.copy-command:hover svg,.example-prompt:hover svg,[data-copied] svg{color:var(--accent)}
+.copy-command [aria-live],.example-prompt [aria-live]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.install .actions{margin-top:14px}
 .demo{color:var(--ink);border:1px solid var(--rule);gap:8px}
 .demo svg{width:15px;height:15px;stroke-width:1.8}
 .demo:hover,.icon:not(.theme):hover{background:var(--surface);border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
@@ -67,7 +78,9 @@ em{color:var(--accent);font-style:normal}
 html[data-theme=dark] .primary:hover{background:#9ce6d0}
 .clipboard{position:fixed;inset:0 auto auto 0;width:1px;height:1px;opacity:0}
 .hint{margin:-10px 0 21px}
-.keys{gap:9px;padding-block:12px}
+.browse-tools{display:flex;align-items:center;gap:20px}
+.keys{gap:7px;min-height:42px;font-size:14px;font-weight:650;letter-spacing:-.015em}
+.keys svg{width:18px;height:18px}
 figure{position:relative;height:100%;min-width:0;display:grid}
 canvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:pan-y;cursor:grab}
 canvas:active{cursor:grabbing}
@@ -79,17 +92,20 @@ figcaption{position:absolute;bottom:-5px;right:4%;left:4%;justify-content:center
 .chapters button[aria-pressed=true]{background:var(--tint);color:var(--accent);font-weight:750}
 .explain{padding:31px 0 26px;border-top:1px solid var(--rule)}
 .explain h2{font-size:clamp(23px,2.45vw,30px);letter-spacing:-.049em;margin-bottom:17px;text-wrap:balance}
-.format-row{display:flex;align-items:center;justify-content:space-between;gap:10px 24px}
-.format-row+.format-row{margin-top:4px}
-.explain p{font-size:clamp(16px,1.38vw,18px);font-weight:590;letter-spacing:-.023em;line-height:1.45;color:var(--text);text-wrap:pretty}
+.format-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px clamp(24px,4.6vw,66px);align-items:center}
+.format-row+.format-row{margin-top:10px}
+.format-row p{font-size:clamp(15px,1.3vw,17px);min-width:0}
+.example-prompt{padding:11px 15px;min-height:52px;font-weight:570;letter-spacing:-.019em;line-height:1.5}
+.request{text-wrap:balance}
+.request code{display:inline-block;white-space:nowrap;color:var(--accent);font-size:.91em;font-weight:680;letter-spacing:-.025em;margin-right:.33em}
 .explain .links{display:flex;gap:0 clamp(20px,2.55vw,32px);align-items:center;font-size:14px;font-weight:700;letter-spacing:-.018em}
 .explain .links a{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;min-height:42px}
 .explain .links em{color:var(--accent);font-weight:620}
 .explain .links a:hover,.explain .links a:focus-visible{color:var(--accent)}
-@media(max-width:870px){
+@media(max-width:950px){
   .explain{padding:24px 0 19px}.explain h2{margin-bottom:20px}
   .format-row{display:block}.format-row+.format-row{margin-top:14px}
-  .explain .links{gap:0 22px;font-size:14px}
+  .explain .links{gap:0 22px;font-size:14px;margin:3px 2px 0}
 }
 @media(max-width:390px){.explain .links{gap:0 13px;font-size:13px}.explain .links a{gap:3px}}
 .bar{border-top:1px solid var(--rule);padding:32px 0 25px}
@@ -194,6 +210,7 @@ dd{font:600 15px ui-monospace,monospace;color:var(--ink);text-align:center}
 }
 @media(min-width:701px) and (max-width:790px){
   .byline{font-size:12px}
+  .copy-command:not([hidden]){padding:10px;gap:6px}.copy-command code{font-size:12px}
   .actions{gap:8px;font-size:12.5px}
   .primary,.demo{padding-inline:10px}
   figcaption{left:3%}
@@ -232,7 +249,13 @@ dd{font:600 15px ui-monospace,monospace;color:var(--ink);text-align:center}
 }
 @media(max-width:540px){
   .grid{grid-template-columns:1fr}.theme{width:40px;height:40px;margin-right:-4px}.bar{padding:19px 0 17px}
-  dialog{padding:22px}.keys svg{display:none}
+  dialog{padding:22px}
+  .browse-tools{gap:5px}.keys{width:42px;justify-content:center}.keys span{display:none}
+  .keys svg{width:20px;height:20px}
+  .example-prompt{padding:12px 14px;gap:10px}
+  .copy-command:not([hidden]){padding:10px 12px;gap:6px}
+  .copy-command code{font-size:clamp(12px,3.55vw,14px)}
+
 }
 @media(max-width:420px){
   .primary{padding-inline:13px}.demo{padding-inline:13px}

@@ -1,5 +1,6 @@
 // Take clean detail views of the actual decks. No extra assets in the player.
 import {chromium} from 'playwright';
+import {withGalleryIcon} from './gallery/icon.mjs';
 import {reviewSample} from './gallery/review-sample.mjs';
 import {createHash} from 'node:crypto';
 import {copyFile,mkdir,readFile,writeFile} from 'node:fs/promises';
@@ -45,7 +46,7 @@ const talk='dist/showcase/faster-inference-fewer-bytes.html';
 const source='showcase/faster-inference-fewer-bytes.html';
 if(existsSync(source)){
   await mkdir('dist/showcase',{recursive:true});
-  await copyFile(source,talk);
+  await writeFile(talk,withGalleryIcon(await readFile(source,'utf8')));
 }
 const feature=existsSync(source)?await readFile(folder+'/feature.html','utf8'):'';
 const repo=process.env.HTMANIML_PAGES==='1'?(process.env.GITHUB_REPOSITORY||''):'';
@@ -145,7 +146,7 @@ try{
     await p.screenshot({path:'dist/posters/conference.png'});
   }
 }finally{await browser.close()}
-const template=(await readFile(folder+'/index.html','utf8')).replace(/<!-- math (.*?) -->/g,(_,tex)=>formula(tex));
+const template=withGalleryIcon(await readFile(folder+'/index.html','utf8')).replace(/<!-- math (.*?) -->/g,(_,tex)=>formula(tex));
 const version=JSON.parse(await readFile('package.json','utf8')).version;
 const reviewFrames=await reviewSample();
 const gallery=template.replace('<!-- review-frames -->',()=>reviewFrames).replace('<!-- examples -->',()=>cards.join('\n'))
@@ -165,7 +166,7 @@ await writeFile('dist/index.html',repo?gallery
 await mkdir('dist/docs',{recursive:true});
 for(const slug of ['fusion','rainbow','jazz']){
   for(const ext of ['js','mp4'])await copyFile('docs/'+slug+'.'+ext,'dist/docs/'+slug+'.'+ext);
-  const article=await readFile('docs/'+slug+'.html','utf8');
+  const article=withGalleryIcon(await readFile('docs/'+slug+'.html','utf8'));
   await writeFile('dist/docs/'+slug+'.html',article.replaceAll('../examples/','../')
     .replaceAll('../scripts/gallery/','../').replaceAll('../skills/htmaniml/assets/','../'));
 }

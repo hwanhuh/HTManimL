@@ -36,7 +36,7 @@ HTManimL pairs a [Manim](https://github.com/3b1b/manim)-inspired animation engin
 
 Choose **Prompt** under an example in the [gallery](https://hwanhuh.github.io/HTManimL/#examples) to try it with your agent. Start with [a hummingbird drawn with Fourier series](https://hwanhuh.github.io/HTManimL/#prompt-fourier-drawing) or [the angle of a rainbow](https://hwanhuh.github.io/HTManimL/#prompt-rainbow). Choose **View code** for the exact implementation.
 
-## New in 1.2
+## From a single equation to 50,000 points
 
 [Turn a wave made of 50,000 points](https://hwanhuh.github.io/HTManimL/wave-field.html?replay=1#scene=1&step=2) and watch 2,000 arrows tilt with the surface. On the next click the panel slides across the screen. The player reuses the rendered image until the camera or the geometry changes.
 
@@ -44,13 +44,13 @@ For a smaller example, [follow two copies of *x* into a single term](https://hwa
 
 ## One source, three formats
 
-Each row follows one editable talk into an article and a video. Use **↓ HTML** in the [gallery](https://hwanhuh.github.io/HTManimL/#examples) to save a talk for offline use.
+Click a prompt in the [live gallery](https://hwanhuh.github.io/HTManimL/#examples) to copy it for your agent. Each row follows one editable talk into an article and a video. Use **↓ HTML** in the [gallery](https://hwanhuh.github.io/HTManimL/#examples) to save a talk for offline use.
 
 | Ask your agent | Slides | Interactive article | Video |
 | --- | --- | --- | --- |
-| [“Show me why a rainbow is a circle.”](examples/rainbow.mjs) | [Trace a ray](https://hwanhuh.github.io/HTManimL/rainbow.html) | [Rotate the line of sight](https://hwanhuh.github.io/HTManimL/docs/rainbow.html) | [MP4 ↗](https://hwanhuh.github.io/HTManimL/docs/rainbow.mp4) |
-| [“Show me why kernel fusion reduces memory traffic.”](examples/fusion-story.mjs) | [Follow the data](https://hwanhuh.github.io/HTManimL/fusion-story.html#scene=2&step=4) | [Fuse three kernels](https://hwanhuh.github.io/HTManimL/docs/fusion.html) | [MP4 ↗](https://hwanhuh.github.io/HTManimL/docs/fusion.mp4) |
-| [“Let me hear how jazz borrows a chord from C minor.”](examples/jazz-modes.mjs) | [Follow the top note](https://hwanhuh.github.io/HTManimL/jazz-modes.html#scene=6&step=3) | [Listen with and without the chords](https://hwanhuh.github.io/HTManimL/docs/jazz.html) | [MP4 ↗](https://hwanhuh.github.io/HTManimL/docs/jazz.mp4) |
+| [`$htmaniml` Show me why a rainbow is a circle.](examples/rainbow.mjs) | [Trace a ray](https://hwanhuh.github.io/HTManimL/rainbow.html) | [Rotate the line of sight](https://hwanhuh.github.io/HTManimL/docs/rainbow.html) | [MP4 ↗](https://hwanhuh.github.io/HTManimL/docs/rainbow.mp4) |
+| [`$htmaniml` Show how kernel fusion cuts memory traffic.](examples/fusion-story.mjs) | [Follow the data](https://hwanhuh.github.io/HTManimL/fusion-story.html#scene=2&step=4) | [Fuse three kernels](https://hwanhuh.github.io/HTManimL/docs/fusion.html) | [MP4 ↗](https://hwanhuh.github.io/HTManimL/docs/fusion.mp4) |
+| [`$htmaniml` Let me hear how jazz borrows a chord from C minor.](examples/jazz-modes.mjs) | [Follow the top note](https://hwanhuh.github.io/HTManimL/jazz-modes.html#scene=6&step=3) | [Listen with and without the chords](https://hwanhuh.github.io/HTManimL/docs/jazz.html) | [MP4 ↗](https://hwanhuh.github.io/HTManimL/docs/jazz.mp4) |
 
 ## Share the motion
 

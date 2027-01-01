@@ -58,6 +58,17 @@ test('the GitHub project URL loads assets, posters, install prompt and slide lin
   assert.ok((await p.evaluate(()=>window.copied)).endsWith('/a-comprehensive-analysis-of-gaussian-splatting-rasterization/'));
   await p.keyboard.press('Escape');
   const command=p.locator('.copy-command');
+  for(const width of [320,390,701,920,1280]){
+    await p.setViewportSize({width,height:850});
+    const readable=await command.evaluate(button=>{
+      const text=button.querySelector('code');
+      const box=button.getBoundingClientRect();
+      return box.width>=265 && box.height>=44 && box.right<=innerWidth &&
+        text.offsetHeight<=parseFloat(getComputedStyle(text).lineHeight)+1 &&
+        text.getBoundingClientRect().right<=button.querySelector('svg').getBoundingClientRect().left;
+    });
+    assert.ok(readable,'the install command must fit on one line at '+width);
+  }
   assert.equal(await command.locator('code').innerText(),'npx skills add '+repo);
   await command.click();
   assert.equal(await p.evaluate(()=>window.copied),'npx skills add '+repo);
@@ -142,6 +153,7 @@ test('the GitHub project URL loads assets, posters, install prompt and slide lin
 test('every share URL has a complete card before any scripts or inline assets',async()=>{
   const pages=(await readdir(root,{recursive:true})).filter(f=>f.endsWith('.html'));
   const examples=[...(await exampleSources()).keys()];
+  const mark=(await readFile('scripts/gallery/mark.png')).toString('base64');
   const png=async url=>{
     assert.ok(url.startsWith(base),url);
     const [path,hash]=url.slice(base.length).split('?v=');
@@ -156,6 +168,7 @@ test('every share URL has a complete card before any scripts or inline assets',a
     const tags=Object.fromEntries(Array.from(head.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]+)"/g),m=>[m[1],m[2]]));
     const url=base+(name==='index.html'?'':name);
     assert.ok(head.includes('<link rel="canonical" href="'+url+'">'),name);
+    assert.ok(head.includes('rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,'+mark+'"'),name);
     assert.equal(tags['og:url'],url);
     assert.equal(tags['og:site_name'],'HTManimL');
     assert.ok(['article','website'].includes(tags['og:type']));

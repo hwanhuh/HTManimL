@@ -103,7 +103,7 @@
     const source=local?new URL('.',link.href).href:link.href;
     copy.title='Install the htmaniml skill from '+source;
     function enableCopy(button,value){
-      const label=button.querySelector('span'),original=label.textContent;
+      const label=button.querySelector('[aria-live]'),original=label.textContent;
       let timer,revision=0;
       const reset=()=>{
         revision++;
@@ -136,6 +136,9 @@
     }
     enableCopy(copy,copy.title);
     if(!local)enableCopy(command,command.querySelector('code').textContent);
+    for(const button of document.querySelectorAll('.example-prompt')){
+      enableCopy(button,button.querySelector('.request').textContent.trim());
+    }
     const promptDialog=get('#prompt'),instruction=get('#prompt-text');
     const ref=get('.prompt-reference'),citation=ref.querySelector('a');
     const resetCopy=enableCopy(get('.copy-prompt'),()=>

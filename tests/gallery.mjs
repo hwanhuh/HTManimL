@@ -151,6 +151,29 @@ test('three featured talks link to their own slides, interactive article and vid
   }
 });
 
+test('featured prompts copy the visible skill request and shortcuts stay with the talks', async t => {
+  const p = await gallery(t, {}, file('index.html')+'#examples');
+  assert.equal(await p.locator('header .keys').count(), 0);
+  const prompts = p.locator('.format-row .example-prompt');
+  assert.equal(await prompts.count(), 3);
+  for (const width of [320, 390, 701, 1024, 1366]) {
+    await p.setViewportSize({width, height:844});
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    for (const button of await prompts.all()) {
+      const text = await button.locator('.request').textContent();
+      assert.match(text, /^\$htmaniml \S/);
+      await button.click();
+      assert.equal(await p.evaluate(() => window.copied), text);
+      assert.equal(await button.locator('.request').textContent(), text);
+      assert.equal(await button.locator('[aria-live]').textContent(), 'Copied!');
+    }
+  }
+  await p.locator('#examples .keys').click();
+  assert.ok(await p.locator('#keys').isVisible());
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('#keys').isVisible(), false);
+});
+
 test('the demo opens on the jellyfish, with a portrait tip confined to its first step',async t=>{
   const p=await gallery(t,{viewport:{width:390,height:844},colorScheme:'dark',isMobile:true,hasTouch:true});
   const repo=p.locator('header').getByRole('link',{name:/GitHub/});
