@@ -243,7 +243,10 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
        '삼각형 하나를 고릅니다. 이 면의 접평면에 서로 직교하는 두 축을 놓을 수 있습니다.'),1550);
   const focus=bridge(paired,choose,{duration:2050,beats:[
     {at:.32,nodes:pairing(0)},
-    {at:.63,keep:['tube','flatGuide'],take:['seam0','seam1','seamDot0','seamDot1','lengthLine','lengthValue','lengthBg','lengthTick0','lengthTick1'],nodes:[{...flat,opacity:.55},lattice(.7)]}
+    // Cover the registered 3D surface with the chart, then retire it
+    // underneath. Keep the orange guide and seam marks above both layers.
+    {at:.63,nodes:[flat,group('chart-in',lattice(.7),{delay:0}),
+      {...guide(),opacity:.45},boundaries(),ruler()]}
   ]});
   const dialCenter=[427,443],phaseCenter=[1173,443],radius=176;
   const dial=(p,id,c)=>[ring(id+'Arc',p,radius,quiet,3),
@@ -356,22 +359,22 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
   const graph=t=>{
     const curve=range(121).map(i=>A(9+i*2.45/120));
     return [
-      L('graphXAxis',[left-20,671],[885,671],old,2.4,{arrow:true}),
+      P('row2',[[left-20,671],[885,671]],old,2.4,{arrow:true}),
       L('graphYAxis',[left,690],[left,245],old,2.4,{arrow:true}),
       M('energyLetter',left,211,'E',31,muted,mid),
       M('periodLetter',898,675,'n',30,muted),
       P('parabola',curve,teal,4),
       [9,10,11].map(i=>[
         L('bar'+i,[A(i)[0],671],A(i),t&&i===10?coral:old,3,{dash:'6 6'}),
-        marker('sample'+i,A(i),t&&i===10?12:8,t&&i===10?coral:teal),
-        T('k'+i,A(i)[0],710,String(i),27,ink,{...mid,weight:750}),
+        marker(i===n?'atLast':'sample'+i,A(i),t&&i===10?12:8,t&&i===10?coral:teal),
+        T('tick'+i,A(i)[0],710,String(i),27,ink,{...mid,weight:750}),
         T('E'+i,A(i)[0]+(i===9?24:0),A(i)[1]-(i===9?34:89),energy(i).toFixed(4),25,
           t&&i===10?coral:muted,{align:i===9?'start':'middle',weight:660})
       ]),
       L('freeLine',[A(W)[0],566],A(W),coral,2,{dash:'7 7'}),
       T('freeValue',A(W)[0],535,'10.4',28,coral,{...mid,weight:750}),
       P('choiceArc',range(41).map(i=>A(mix(W,n,i/40))),coral,4,{draw:t?1:0}),
-      marker('atLast',A(t?n:W),11,coral,{follow:'choiceArc'}),
+      marker('choiceTip',A(t?n:W),11,coral,{follow:'choiceArc'}),
       note('solveKicker',970,277,t?tr('INTEGER PERIOD','정수 주기'):tr('EQUAL INTERVALS','같은 길이의 구간'),{fill:teal,tracking:1.5}),
       M('problem',970,376,t?tex`E(n)=\frac{(n-10.4)^2}{16}`:tex`E=\sum_{i=1}^{16}(d_i-0.65)^2`,
         40,ink,{maxWidth:532,morph:false}),
@@ -388,6 +391,30 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
     M('seamCheck',800,514,solved?tex`10\in\mathbb Z`:tex`10.4\notin\mathbb Z`,42,solved?teal:coral,{...mid,morph:false})
   ];
   const equalGrid=(h,alpha=.32)=>[lattice(alpha),grid(h),unit(h),trialRemainder(h)];
+  // Carry the same two values between physical positions and period space.
+  // The tenth tick remains at n=10. The dashed line follows the seam at 10.4.
+  const periodRuler=()=>[
+    rect('chart',left,cy-62,right-left,124,{fill:'$surface'}),
+    P('border',[[left,cy-62],[right,cy-62],[right,cy+62],[left,cy+62],[left,cy-62]],old,2.4),
+    P('row2',[[left,cy],[right,cy]],coral,5),
+    range(n+1).map(i=>[
+      P('col'+i,[[xU(i),cy+62],[xU(i),cy-62]],teal,3.2),
+      T('tick'+i,xU(i),cy+99,String(i),24,i===n?coral:muted,{...mid,weight:700})
+    ]),
+    rect('sliver',xU(n),cy-62,right-xU(n),124,{fill:coral,opacity:.22}),
+    marker('atLast',[xU(n),cy],8,teal),
+    L('freeLine',[right,cy-104],[right,cy],coral,2,{dash:'7 7'}),
+    T('freeValue',right,cy-132,'10.4',28,coral,{...mid,weight:750})
+  ];
+  const scaleMarks=['row2','tick9','tick10','freeLine','freeValue','atLast'];
+  const plotLabels=['solveKicker','problem','constraint','solveText'];
+  const rulerToGraph={tracks:[
+    {target:range(9).map(i=>'tick'+i),to:230},
+    {target:scaleMarks,from:90,to:810,label:'Change scale'},
+    {target:['graphYAxis','parabola','energyLetter','periodLetter'],from:340,to:940},
+    {target:['tick11','choiceTip'],from:810,to:1080},
+    {target:plotLabels,from:675,to:1110}
+  ]};
   // Same square lattice as in the chart, under a change of chart axes.
   // The teal grid turns with one marked vertex. The grey reference holds.
   const seamRotation=angle=>{
@@ -416,15 +443,22 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
       stop(graph(false),tr('Let each strip contribute a real increment. Their sum must be an integer around the sleeve.',
         '각 구간의 좌표 증가량은 실수여도 됩니다. 한 바퀴 돌았을 때의 합은 정수여야 합니다.'),1800,
         {title:tr('How many cells fit best?','몇 칸으로 나누면 오차가 가장 작을까요?'),
-         beats:[{at:.37,nodes:[...equalGrid(target).flat(Infinity).filter(v=>v&&['atLast','row2','sliver','seam1','seamDot1','seamDot0'].includes(v.id)),
-           L('graphXAxis',[left,cy],[right,cy],old,2.4)]}]}),
+         beats:[{at:.37,nodes:periodRuler()}],timeline:rulerToGraph,captionAt:.78}),
       stop(graph(true),tr('For a fixed total, equal increments minimize the squared error. Ten cells cost less than eleven.',
         '합이 정해지면 증가량을 똑같이 나눌 때 제곱 오차가 가장 작습니다. 열 칸이 열한 칸보다 유리합니다.'),1650,
         {title:tr('Ten cells minimize the error','열 칸에서 오차가 가장 작습니다'),
           timeline:{tracks:[{target:'choiceArc',channel:'draw',from:140,to:1150},{target:['problem','constraint','solveText'],from:380,to:'end'}]}}),
       stop(equalGrid(target),tr('Keep the seam fixed and distribute the remaining 2 mm over all ten cells.',
-        '이음매는 고정하고 남은 2 mm를 열 칸에 똑같이 나눕니다.'),1200,
-        {title:tr('Where do the extra 2 mm go?','남은 2 mm를 어떻게 나눌까요?')}),
+        '이음매는 고정하고 남은 2 mm를 열 칸에 똑같이 나눕니다.'),1750,
+        {title:tr('Where do the extra 2 mm go?','남은 2 mm를 어떻게 나눌까요?'),
+         beats:[{at:.58,nodes:periodRuler(),timeline:{tracks:[
+           {target:plotLabels,to:300},
+           {target:['choiceTip','tick11'],to:185},
+           {target:scaleMarks,from:85,to:845,label:'Restore physical spacing'},
+           {target:range(9).map(i=>'tick'+i),from:780,to:1000},
+           {target:['chart','border','sliver',...range(n+1).map(i=>'col'+i)],from:375,to:920},
+           {target:['graphYAxis','parabola','energyLetter','periodLetter'],to:590}
+         ]}}],captionAt:.80}),
       stop(equalGrid(spacing),tr('Each cell gains 0.2 mm in width. The tenth interval now ends exactly at the seam.',
         '모든 칸의 폭이 0.2 mm씩 늘어납니다. 이제 열 번째 칸이 이음매에서 정확히 끝납니다.'),2550,
         {captionAt:.83,title:tr('The grid reaches the seam','격자가 이음매에 맞아떨어집니다'),
@@ -896,17 +930,27 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
     );
     // The local compass is rebased so that b_g points along the screen's x axis.
     const dialO=[450,465],r=202;
+    // Put the compass around the two arrows before changing coordinates.
+    // The frame, observed branch and cargo turn together about one pivot.
+    const compass=(p,size,basis,selected)=>[
+      ring('ptCompass',p,size,quiet,3),
+      range(36).map(j=>L('ptGraduation'+j,pol(p,size+7,j*10),pol(p,size+(j%9?14:23),j*10),old,2,
+        {pivot:p,angle:-basis})),
+      vec('ptBaseG',p,size+58,basis,muted,2.8,{dash:'7 7'}),
+      axes('ptCompassCross',p,size,basis+chosen,5.5),
+      vec('ptCargo',p,size-9,basis+turn,coral,5.5),
+      dotOn('ptChoice',p,size,basis+selected,teal,12),
+      C('ptLocalOrigin',p,8,ink)
+    ];
+    const localFrame=[
+      compass(a1,.75*D,frameG,thG),
+      transport.nodes.flat(Infinity).filter(node=>['ptkicker','ptphi','ptlaw','ptRule','ptsub','ptmeaning'].includes(node?.id))
+    ];
     const compare=(lifted,phase=false)=>{
       const selected=lifted?chosen:thG;
       return [
-        ring('ptCompass',dialO,r,quiet,3),
-        range(36).map(j=>L('ptGraduation'+j,pol(dialO,r+7,j*10),pol(dialO,r+(j%9?14:23),j*10),old,2)),
-        vec('ptBaseG',dialO,r+58,0,muted,2.8,{dash:'7 7'}),
+        compass(dialO,r,0,selected),
         M('ptBasisKey',748,466,'b_g',32,muted,mid),
-        axes('ptCompassCross',dialO,r,chosen,5.5),
-        vec('ptCargo',dialO,r-9,turn,coral,5.5),
-        dotOn('ptChoice',dialO,r,selected,teal,12),
-        C('ptLocalOrigin',dialO,8,ink),
         P('ptResidualArc',circleArc(dialO,r*.70,turn,thG),coral,5,{draw:(selected-turn)/(thG-turn)}),
         M('ptCompassReading',450,752,lifted?tex`\delta=+7.5^\circ`:tex`92.5^\circ-(-5^\circ)=97.5^\circ`,35,coral,{...mid,morph:false}),
         phase?[
@@ -941,7 +985,14 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
       transport,
       stop(compare(false),tr('Use the left face as the reference. The recorded branch sits 97.5° from the transported arrow.',
           '왼쪽 면의 기준축을 수평으로 놓습니다. 기록된 가지와 옮긴 화살표의 각도 차이는 97.5°입니다.'),1850,
-        {title:tr('Four labels describe one cross','한 십자에 붙일 수 있는 네 가지 이름')}),
+        {title:tr('Four labels describe one cross','한 십자에 붙일 수 있는 네 가지 이름'),
+         beats:[{at:.30,nodes:localFrame,timeline:{tracks:[
+           {target:['ptCompass','ptCompassCross0','ptCompassCross1','ptChoice','ptLocalOrigin'],from:50,to:500}
+         ]}}],timeline:{tracks:[
+           {target:['ptkicker','ptphi','ptlaw','ptsub','ptmeaning'],to:720},
+           {target:['ptexpected','ptactual','ptquestion','ptrangeText'],from:475,to:1140},
+           {target:['ptResidualArc','ptCompassReading'],from:885,to:'end'}
+         ]},captionAt:.83}),
       stop(compare(true),tr('Choose the nearest arm. Branch lifting repeats this choice from face to face.',
           '가장 가까운 가지를 고릅니다. 면을 건널 때마다 이렇게 한 가지를 추적하는 과정을 브랜치 리프팅이라고 합니다.'),1870,
         {title:tr('The actual mismatch is only 7.5°','가장 가까운 가지와의 차이는 7.5°입니다'),

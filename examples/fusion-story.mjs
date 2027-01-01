@@ -253,7 +253,8 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
       {title:L('The first fused baseline','첫 번째 퓨전 결과'),eyebrow:'END-TO-END  /  SPARSE 3D DiT',
         subtitle:L('Measured inference time after fusing several operations across the model.',
           '모델 전반에서 여러 연산을 합친 뒤 전체 추론 시간을 측정했습니다.'),
-        steps:[{duration:0,cutReason:'The benchmark covers the entire 3D model, so its time axis is independent of the Q/K diagram.',
+        steps:[{duration:1320,transition:'dissolve',
+          transitionReason:'The benchmark covers the entire 3D model, so its time axis is independent of the Q/K diagram.',
           nodes:results(false)},
           {duration:2560,timeline:{tracks:[
             {target:'runtime-1',to:1380,label:'Time for fused CUDA'},

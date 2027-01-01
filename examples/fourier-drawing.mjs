@@ -197,7 +197,7 @@ const point=(box,t,components)=>clean(box.pt(at(t,components)));
 const route=(box,components,n)=>sequence(n+1,j=>point(box,j/n,components));
 const title=tr('Drawing with Fourier series','푸리에 급수로 그리는 그림');
 
-export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr})=>{
+export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,bridge})=>{
   const txt=(id,x,y,v,size,fill=ink,extra={})=>text(id,x,y,v,{
     size,fill,weight:550,tracking:-size*.022,lineHeight:size*1.38,...extra
   });
@@ -364,9 +364,17 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr})
         suffix:tr(' drawing units',' 단위')})
     ]
   ];
-  const sample={title:sampleTitle,duration:1720,nodes:averages(false,false),
-    beats:[{at:.56,nodes:[source(B,.49),rig(B,2,2,{study:true}),nib('arm1'),
-      polyline('pairStroke',route(B,pair,1024),lineStyle(gold,3.1,{opacity:.56}))]}]};
+  // Keep the two-vector equation while its little drawing settles onto
+  // the full outline. The sampling question arrives before the rig leaves.
+  const sample=bridge(sweep,{title:sampleTitle,nodes:averages(false,false)},{
+    duration:1720,beats:[{at:.56,keep:['sum'],take:['chapter','question','explain','original'],
+      nodes:[rig(B,2,2,{study:true}),nib('arm1'),
+        polyline('pairStroke',route(B,pair,1024),lineStyle(gold,3.1,{opacity:.56}))]}],
+    timeline:{tracks:[
+      {target:sequence(nMarks,j=>'sample'+j),to:430,label:'Mark the stroke'},
+      {target:'samples',from:290,to:625,label:'Index each sample'}]},
+    expect:[{target:'sum',at:.5},{target:'question',at:.78},{target:'sample0',at:.78}]
+  });
   const unwind={title:backspin,duration:3850,
     beats:[{at:.73,nodes:averages(true,false)}],nodes:averages(true,true),
     expect:[{target:'meanVector',at:.61,visible:false},{target:'radius',equals:201.0}]};
@@ -464,7 +472,18 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr})
       duration:previousM?2390:1850,nodes:compare(m,cap,previousM),
       expect:[{target:'rms',equals:m===24?20.5:m===32?10.7:1.5},
         {target:'tail',equals:m===24?15.4:m===32?28.6:5.4}]};
-    if(!previousM)return step;
+    // Move the sample cloud with the outline and keep the synthesis rule
+    // until the cutoff is in place. Replace the samples with the fitted
+    // stroke before bringing in the two error measurements.
+    if(!previousM)return bridge(undo,step,{
+      duration:step.duration,
+      beats:[{at:.52,keep:['reassemble','build'],
+        take:['chapter','question','explain','original','origin','cutoff','terms'],
+        nodes:cloud(C,0)}],
+      timeline:{tracks:[{target:['fit','target','miss','tailPen'],to:415,label:'Fit the samples'}]},
+      expect:[...step.expect,{target:'build',at:.5},{target:'sample0',at:.5},
+        {target:'terms',at:.52},{target:'fit',at:.72}]
+    });
     // The fit and the band gain share the middle beat's clock. Parseval
     // adds the missing band energy to the final error. At the tail tip,
     // interpolate the signed displacement before measuring its length.

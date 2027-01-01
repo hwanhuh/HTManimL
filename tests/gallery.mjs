@@ -226,6 +226,11 @@ test('the main checkout plays every standalone example offline without a build s
     await page.goto(here('examples/'+name));
     await page.evaluate(()=>window.motionDeckReady);
     assert.equal(await page.evaluate(()=>motionDeck.lang),'en',name);
+    // All transitions in the packaged examples are intended to be scrubbable.
+    const cuts=await page.evaluate(()=>JSON.parse(document.querySelector('#motion-data').textContent)
+      .scenes.flatMap((s,i)=>s.steps.flatMap((step,j)=>
+        i+j>0 && !step.duration ? [[i+1,j+1]] : [])));
+    assert.deepEqual(cuts,[],name+' has an instant transition');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('l');
     assert.deepEqual(await page.evaluate(()=>[motionDeck.lang,motionDeck.sceneIndex+motionDeck.stepIndex]),['ko',1],name);

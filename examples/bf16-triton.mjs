@@ -44,7 +44,7 @@ if(restored.some((w,i)=>w!==words[i])||K.some(v=>count[v]<count.slice().sort((a,
   sampleCodes.join()!=='0,1,7,2,0,7,1,4'||offsets.join()!=='0,2,5'||blockSizes.join()!=='2,3,1'||sampleBytes!==13)
   throw Error('K7 byte stream, lookup or block index mismatch');
 
-export default function({rect,line,polyline,text,math,tex,circle}){
+export default function({rect,line,polyline,text,math,tex,circle,bridge}){
   const ink='$ink',muted='$muted',paper='$bg',edge='$line',panel='$surface';
   const jade='$accent',amber='$accent2',blue='#3d74b5',soft='#e3f5f0',warm='#fff1e4',sky='#e7f0fd';
   const appearance={'$accent':['#057b64','#69e1be'],'$accent2':['#ae4f0b','#ffb072'],
@@ -67,20 +67,21 @@ export default function({rect,line,polyline,text,math,tex,circle}){
   const byte=(i,c)=>c===0?hex(words[i]>>8):hex(low[i]);
   const byteRow=(which,y,i)=>chip((which?'lo':'hi')+i,x(i),y,118,68,byte(i,which),
     which?blue:jade,which?sky:soft,33);
+  function bitStrip(cut,y=424,h=100,size=44){
+    const binary=bits(words[0],16);
+    return row(16,i=>{
+      const cx=bitPos(i)+(cut?(i<8?-34:34):0);
+      const c=cut?(i<8?jade:blue):i===0?amber:i<9?jade:blue;
+      const bg=c===amber?warm:c===jade?soft:sky;
+      return [box('bit'+i,cx,y,71,h,bg,i===8&&cut?blue:'none',{rx:9}),
+        mono('bit-v'+i,cx,y,binary[i],size,c)];
+    });
+  }
   function split(mode){
     const cut=mode>0;
-    const bx=i=>bitPos(i)+(cut?(i<8?-34:34):0);
-    const y=424;
-    const binary=bits(words[0],16);
     return [
       label('word-title',800,274,tr('One BF16 weight','BF16 가중치 하나'),ink,32),
-      row(16,i=>{
-        const c=cut?(i<8?jade:blue):i===0?amber:i<9?jade:blue;
-        const bg=c===amber?warm:c===jade?soft:sky;
-        return [box('bit'+i,bx(i),y,71,100,bg,
-          i===8&&cut?blue:'none',{rx:9}),
-          mono('bit-v'+i,bx(i),y,binary[i],44,c)];
-      }),
+      bitStrip(cut),
       !cut&&[label('sign',bitPos(0),532,tr('Sign','부호'),amber),
         label('expo',(bitPos(1)+bitPos(8))/2,532,tr('8 exponent bits','지수 8비트'),jade,29),
         label('frac',bitPos(12),532,tr('7 fraction bits','소수부 7비트'),blue,29),
@@ -197,6 +198,38 @@ export default function({rect,line,polyline,text,math,tex,circle}){
   }
   const sliding=(target,from,to,stagger,label)=>({target,from,to:to-(Array.isArray(target)?target.length-1:0)*stagger,stagger,label});
   const lag=(tracks)=>({tracks});
+  // Carry the original 16 bits above their two decoded bytes. The
+  // remaining columns fill in as the strip gives way to the indices.
+  const firstColumn=bridge({nodes:split(1)},{nodes:arrayView(0)},{
+    duration:2100,beats:[{at:.52,nodes:bitStrip(true,257,54,29),
+      take:['row-high','row-low','hi0','hi0-v','lo0','lo0-v'],
+      timeline:lag([{target:['high-name','low-name','word-title','seam'],to:275},
+        {target:['hi0','hi0-v','lo0','lo0-v'],label:'Stack the first two bytes'}])}],
+    timeline:lag([
+      ...row(7,j=>({target:['hi','lo'].flatMap(prefix=>[prefix+(j+1),prefix+(j+1)+'-v']),
+        from:35+j*65,to:430+j*65,label:'Read the next word'})),
+      sliding(row(8,i=>'index'+i),395,940,38,'Index the eight words')])
+  });
+  // Keep the eight reconstructed words below their two exception bytes
+  // until the fixed-size streams are legible. Then gather both exceptions
+  // into block 0 before revealing the variable lengths of the other blocks.
+  const sharedBytes=hits.flatMap(i=>['hi'+i,'hi'+i+'-v']);
+  const fixedStreams=prefix=>row(3,b=>[prefix+b,prefix+b+'-v']).flat();
+  const threeBlocks=bridge({nodes:streams(4)},{nodes:blocks(0)},{
+    duration:2300,beats:[{at:.5,
+      keep:['word-bytes','equality',...row(8,i=>'decoded'+i)],
+      take:[...row(3,b=>'block'+b),...fixedStreams('code-block'),...fixedStreams('low-block')],
+      nodes:hits.map(i=>[
+        line('word-link'+i,x(i),542,x(i),571,{stroke:amber,strokeWidth:2.5}),
+        chip('hi'+i,x(i),508,96,60,byte(i,0),amber,warm,30)]),
+      timeline:lag([
+        {target:sharedBytes,from:235,to:825,label:'Keep the two exceptions'},
+        {target:row(3,i=>'block'+i),from:335,to:790},
+        {target:fixedStreams('code-block'),from:675,to:1040},
+        {target:fixedStreams('low-block'),from:755,to:1150}])}],
+    timeline:lag([{target:hits.map(i=>'word-link'+i),to:155},
+      {target:sharedBytes,from:120,to:870,label:'Gather the first two exceptions'}])
+  });
   const sumCheck=[{target:'hi2-v',equals:'41'},{target:'hi5-v',equals:'40'}];
   const pCaption=tr('K7 assigns codes to the seven most frequent high bytes in the whole tensor.',
     'K7은 텐서 전체에서 가장 자주 나오는 상위 바이트 일곱 개에 코드를 붙입니다.');
@@ -217,8 +250,8 @@ export default function({rect,line,polyline,text,math,tex,circle}){
       {id:'lookup',eyebrow:pack,title:tr('A 3-bit code for each common high byte','자주 나오는 일곱 값을 3비트에 담기'),
         subtitle:tr('Read each column as one BF16 word. The byte values are hexadecimal.','한 열이 BF16 가중치 하나입니다. 바이트는 16진수로 표시합니다.'),
         steps:[
-          {duration:2100,nodes:arrayView(0),caption:tr('These eight weights start with 3C80. Which high bytes repeat?','첫 열은 방금 본 값입니다. 어떤 상위 바이트가 반복되나요?'),
-            beats:[phase(.52,[byteRow(0,345,0),byteRow(1,449,0)])],expect:sumCheck},
+          {...firstColumn,caption:tr('These eight weights start with 3C80. Which high bytes repeat?','첫 열은 방금 본 값입니다. 어떤 상위 바이트가 반복되나요?'),
+            expect:[...sumCheck,{target:'bit-v8',at:.42,equals:'1'},{target:'row-low',at:.52}]},
           {duration:1800,nodes:arrayView(1),caption:pCaption,captionAt:.74,
             timeline:lag([sliding(row(8,i=>'key-bin'+i),280,1670,98,'Assign a code')])},
           {duration:1250,nodes:arrayView(2),caption:tr('41 and 40 have no entry. Reserve 111 for these exceptions.','41과 40은 코드북에 없습니다. 111을 이런 예외에 배정합니다.'),
@@ -247,8 +280,10 @@ export default function({rect,line,polyline,text,math,tex,circle}){
         subtitle:tr('Each 111 code reads one orange byte. The layer has three blocks of 256 weights.',
           '111 코드마다 주황색 바이트 하나를 읽습니다. 가중치 256개씩 세 블록을 복원합니다.'),
         steps:[
-          {duration:2300,nodes:blocks(0),caption:tr('Codes and low bytes have fixed sizes. The orange stream has no fixed stride.',
-            '코드와 하위 바이트의 크기는 고정입니다. 주황색 예외 스트림만 블록마다 길이가 다릅니다.'),expect:sumCheck},
+          {...threeBlocks,caption:tr('Codes and low bytes have fixed sizes. The orange stream has no fixed stride.',
+            '코드와 하위 바이트의 크기는 고정입니다. 주황색 예외 스트림만 블록마다 길이가 다릅니다.'),
+            expect:[...sumCheck,{target:'decoded2',at:.5,equals:'4100'},{target:'decoded5',at:.5,equals:'4020'},
+              {target:'block0',at:.5},{target:'code-block0-v',at:.5}]},
           {duration:1950,nodes:blocks(1),captionAt:.84,
             timeline:lag([sliding('starts',1200,1780,0,'Count earlier escapes')]),
             caption:tr('Blocks 0 and 1 use five escapes. Block 2 needs byte number 5, counting from zero.','앞의 두 블록이 예외 다섯 개를 씁니다. 0부터 세면 블록 2는 인덱스 5에서 시작합니다.'),

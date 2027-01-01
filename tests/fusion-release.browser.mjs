@@ -7,9 +7,9 @@ import {bundle} from '../skills/htmaniml/scripts/lib/bundle.mjs';
 test('fusion has presenter stops, intact transfer counts and three ordered Q/K stages',async t=>{
   const deck=await readDeck('examples/fusion-story.mjs');
   assert.deepEqual(deck.scenes.map(s=>s.steps.length),[1,4,1,1,2,1,1,1,2]);
-  const cut=deck.scenes[8].steps[0];
-  assert.equal(cut.duration,0);
-  assert.match(cut.cutReason,/entire 3D model/);
+  const benchmark=deck.scenes[8].steps[0];
+  assert.equal(benchmark.transition,'dissolve');
+  assert.match(benchmark.transitionReason,/entire 3D model/);
   const browser=await chromium.launch();
   t.after(()=>browser.close());
   const page=await browser.newPage({reducedMotion:'reduce'});
@@ -64,5 +64,38 @@ test('fusion has presenter stops, intact transfer counts and three ordered Q/K s
     assert.ok(b.every(x=>x>.9));
     assert.equal(new Set(result.paths).size,3);
     assert.deepEqual(result.single,[0,1,0]);
+  }
+});
+
+test('benchmark and takeaway transitions blend full drawings without morphing unrelated numbers',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  for(const [name,indices] of [['flash-attention',[6,7]],['fusion-story',[8]]]){
+    const deck=await readDeck('examples/'+name+'.mjs');
+    const page=await browser.newPage();
+    await page.setContent(await bundle(deck));
+    await page.evaluate(()=>window.motionDeckReady);
+    for(const i of indices){
+      const step=deck.scenes[i].steps[0];
+      assert.ok(step.duration>=900);
+      assert.equal(step.transition,'dissolve');
+      const weights=await page.evaluate(i=>{
+        const d=motionDeck;
+        d.go(i,0);
+        return [.2,.5,.8,.5,.2].map(at=>{
+          d.seek(at);
+          return [...document.querySelectorAll('#stage .dissolve-layer')].map(layer=>
+            [Number(layer.dataset.weight),layer.querySelectorAll('[data-id]').length]);
+        });
+      },i);
+      for(const [a,b] of weights){
+        assert.ok(a[1]>0&&b[1]>0);
+        assert.ok(a[0]>0&&b[0]>0&&Math.abs(a[0]+b[0]-1)<1e-6);
+      }
+      assert.ok(weights[0][0][0]>.8&&weights[2][0][0]<.2);
+      assert.deepEqual(weights[1],weights[3]);
+      assert.deepEqual(weights[0],weights[4]);
+    }
+    await page.close();
   }
 });

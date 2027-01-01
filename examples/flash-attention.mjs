@@ -295,7 +295,7 @@ export default function flashAttention({rect, text, numberText, path, line, circ
     id:'online',eyebrow:'05    /    ONLINE SOFTMAX',title:copy('Keep three values from the first tile','첫 타일에서 세 가지 값만 남깁니다'),
     subtitle:copy('Take one query and four keys split across two tiles. We’ll follow a single component of each value vector.','쿼리 하나와 키 네 개를 두 타일로 나눴습니다. 계산을 따라가기 위해 값 벡터 v에서 한 성분만 봅니다.'),
     steps:[
-      step(introduce(online(0)),copy('Keep the largest score m, the weight sum $\\ell$ and the weighted sum u. Save the division for last.','행마다 최댓값 m, 가중치 합 $\\ell$, 가중합 벡터 u를 보관합니다. 마지막 나눗셈은 미룹니다.')),
+      step(online(0),copy('Keep the largest score m, the weight sum $\\ell$ and the weighted sum u. Save the division for last.','행마다 최댓값 m, 가중치 합 $\\ell$, 가중합 벡터 u를 보관합니다. 마지막 나눗셈은 미룹니다.')),
       step(online(1),copy('As the maximum shifts from 0 to $\\ln 2$, every old weight scales by $\\exp(0-\\ln 2)=\\tfrac12$.','기준이 0에서 $\\ln 2$로 바뀌면 기존 가중치는 모두 $\\exp(0-\\ln 2)=\\tfrac12$배가 됩니다.'),1600,
         {title:copy('A larger score changes the scale','더 큰 점수가 나오면 앞선 합의 기준을 맞춥니다'),
           subtitle:copy('Tile B contains $\\ln 2$. We can halve both running totals without reading A again.','B에서 $\\ln 2$를 발견했습니다. A의 원래 점수를 다시 읽을 필요 없이 두 누적값만 절반으로 줄입니다.')}),
@@ -359,7 +359,7 @@ export default function flashAttention({rect, text, numberText, path, line, circ
     copy('Move the orange factor out. The green sum is the one we saved. The same argument works for u.','주황색 항을 합 밖으로 빼면 이미 저장한 민트색 합을 그대로 쓸 수 있습니다. 가중합 u에도 같은 원리가 적용됩니다.')
   ];
   const titles=[copy('Why can we discard the previous tile?','이전 타일을 다시 읽지 않아도 되는 이유'),copy('Split the exponential to reveal a common factor','지수를 둘로 나누면 공통된 항이 보입니다'),copy('Pull the common factor outside the sum','공통된 항을 합 밖으로 꺼냅니다')];
-  onlineScene.steps.push(...titles.map((title,k)=>step(k?factorOut(k):introduce(factorOut(k)),captions[k],k===2?1900:1290,{
+  onlineScene.steps.push(...titles.map((title,k)=>step(factorOut(k),captions[k],k===2?1900:1290,{
     title,captionAt:.82,...(k===2?{timeline:{cues:{lift:150,land:1580},tracks:[
       {target:'@title',to:1050,label:'Identify the factor'},
       {target:'normalizer',from:'lift',to:'land',label:'Move the whole exponential'}
@@ -463,7 +463,7 @@ export default function flashAttention({rect, text, numberText, path, line, circ
     id:'evidence',eyebrow:'07    /    A100 BENCHMARK',title:copy('How fast is a full forward and backward pass?', '순전파와 역전파를 모두 재면 얼마나 빨라질까?'),
     subtitle:copy('GPT-2 medium attention, forward and backward on one A100. Sequence length 1,024, 16 heads, $d=64$, batch size 64.','논문의 GPT-2 medium 어텐션 순전파와 역전파 실측값입니다. A100 한 대, 길이 1,024, 헤드 16개, $d=64$, 배치 64입니다.'),
     steps:[
-      step(introduce(benchmark(false)),copy('The baseline moved 40.3 GB through HBM and took 41.7 ms.','기본 구현은 HBM에서 40.3 GB를 읽고 썼고, 실행에 41.7 ms가 걸렸습니다.')),
+      step(benchmark(false),copy('The baseline moved 40.3 GB through HBM and took 41.7 ms.','기본 구현은 HBM에서 40.3 GB를 읽고 썼고, 실행에 41.7 ms가 걸렸습니다.')),
       step(benchmark(true),copy('Recomputing scores in the backward pass costs extra arithmetic. HBM traffic and runtime both fall.','역전파에서 점수를 다시 계산해 연산량은 늘었지만, HBM 이동량과 실행 시간은 함께 줄었습니다.'),1350,
         {title:copy('Less traffic cuts runtime from 41.7 ms to 7.3 ms','메모리 이동량이 줄면서 41.7 ms가 7.3 ms로 단축됐습니다')})
     ]
@@ -492,22 +492,45 @@ export default function flashAttention({rect, text, numberText, path, line, circ
   // Its two scores illustrate the update, not values read from a real kernel.
   const close=workingSet(2)[0],side=5.6/(N/128);
   const rowEnds=[4,5].map(i=>project3d(close,[i*side,2.010,1.5*side]));
-  onlineScene.steps[0]=bridge(fusion.steps.at(-1),onlineScene.steps[0],{duration:1910,beats:[
+  onlineScene.steps[0]=bridge(fusion.steps.at(-1),onlineScene.steps[0],{duration:2190,beats:[
     {at:.32,keep:['working-set','cap-label','cap-size','cap-shape'],caption:'',
       nodes:[line('tile-line-0',...rowEnds[0],...rowEnds[1],{stroke:ink,strokeWidth:7})]},
-    {at:.72,caption:copy('Zoom in on one row. Split the four keys into two tiles.','한 행의 계산만 남기고, 키 네 개를 두 타일로 나눠 봅시다.'),
-      take:['row-0','tile-title-0','tile-line-0','tile-title-1','tile-line-1',
-        ...many(4,i=>['tbl-'+i+'-0','tval-'+i+'-0']).flat()]}
+    {at:.61,keep:['working-set'],caption:copy('Zoom in on one row. Split the four keys into two tiles.','한 행의 계산만 남기고, 키 네 개를 두 타일로 나눠 봅시다.'),
+      take:['row-0','row-1','tile-title-0','tile-line-0','tile-title-1','tile-line-1',
+        ...many(4,i=>['tbl-'+i+'-0','tval-'+i+'-0','tbl-'+i+'-1','tval-'+i+'-1']).flat()]}
   ]});
+  // Replace the table first. Keep the live totals on the right while the
+  // corresponding recurrence takes its place on the left, then evaluate it.
+  const stages=onlineScene.steps;
+  stages[4]=bridge(stages[3],stages[4],{duration:1820,beats:[{
+    at:.51,params:stages[3].params,derive:rowState,caption:'',
+    keep:['maxname','maximum','name-l','sum-l','name-u','sum-u',
+      'total-bg-l','total-A-l','total-B-l','total-bg-u','total-A-u','total-B-u',
+      'val-A-l','val-A-u','val-B-l','val-B-u','result-line','result-eq','result'],
+    take:['recur-heading','recur-divider',...many(4,i=>['var'+i,'rhs'+i]).flat()]
+  }]});
+  // Leave the factor and sum in place while their definitions settle below.
+  stages[5]=bridge(stages[4],stages[5],{duration:1720,beats:[{
+    at:.48,keep:['var1','rhs1','var2','rhs2','eval1','eval2'],
+    take:['old-label','old-sum','rescale-label','new-factor','id-rule']
+  }]});
   // The old sum survives in the state updated at each tile.
-  sweepScene.steps[0]=bridge(onlineScene.steps.at(-1),sweepScene.steps[0],{duration:1800,beats:[
-    {at:.36,caption:'',nodes:[eq('normalizer',810,441,tex`{\color{#ffc079}\term{scale}{\alpha}}\,{\color{#62efc1}\ell_A}`,77,ink,mid)]},
-    {at:.69,take:['q-state','on-chip'],caption:'',
-      nodes:[eq('normalizer',651,367,tex`\ell'={\color{#ffc079}\term{scale}{\alpha}}\,{\color{#62efc1}\ell_A}+\ell_B`,47,ink,mid)]}
+  sweepScene.steps[0]=bridge(onlineScene.steps.at(-1),sweepScene.steps[0],{duration:2180,beats:[
+    {at:.38,caption:'',keep:['old-label','old-sum','rescale-label','new-factor','id-rule'],
+      nodes:[
+        {...stages.at(-1).nodes.flat(Infinity).find(n=>n.id==='normalizer'),y:346,size:58},
+        eq('tile-update',800,532,tex`\ell'={\color{#ffc079}\term{scale}{\alpha}}\,{\color{#62efc1}\ell_A}+\ell_B`,60,ink,mid)
+      ]},
+    {at:.69,caption:'',take:['q-state','on-chip','divider-out','boundary','memory-label',
+      ...many(6,i=>['kv-'+i,'kv-label'+i]).flat()],
+      nodes:[eq('tile-update',651,367,tex`\ell'={\color{#ffc079}\term{scale}{\alpha}}\,{\color{#62efc1}\ell_A}+\ell_B`,58,ink,mid)]}
   ]});
   // The benchmark changes N, dimensions, batch and the scope of measured I/O.
   // Interpolating those bar lengths with the schematic would imply a false ratio.
-  Object.assign(benchScene.steps[0],{duration:0,cutReason:'Switch to a separate measured A100 workload.'});
+  Object.assign(benchScene.steps[0],{
+    duration:1320,transition:'dissolve',
+    transitionReason:'Switch to a separate measured A100 workload without interpolating unrelated quantities.'
+  });
   benchScene.steps[1].expect=[
     {target:'val2-0',equals:41.7}, {target:'val2-1',equals:7.3},
     {target:'speed',equals:5.7,tolerance:.01}
@@ -515,7 +538,9 @@ export default function flashAttention({rect, text, numberText, path, line, circ
   // Independent checks for the hand-worked row and its final quotient.
   onlineScene.steps[3].expect=[{target:'result-eq',contains:'{10}'},
     {target:'result-eq',contains:'{2.5}'},{target:'result',equals:4,after:'result-eq'}];
-  const takeaway=step(finale(),'',0,{cutReason:'Return to the original analytical example and its units.'});
+  const takeaway=step(finale(),'',1240,{
+    transition:'dissolve',transitionReason:'Return to the original analytical example and its units.'
+  });
 
   // The maximum, both old sums and both new contributions are distinct
   // events. A presenter can stop on any of them with the cue keys.

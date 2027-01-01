@@ -20,7 +20,7 @@ const appearance={
   '#e1e9e8':'surface',
   '#c4d3d7':'line'
 };
-export default function spatial({voxelTile, rect, text, line, path, voxels, math, tex}) {
+export default function spatial({voxelTile, rect, text, line, path, voxels, math, tex, group}) {
   const L = (ko, en) => ({ko, en});
   const range = n => Array.from({length:n}, (_,i) => i);
   const fmt = n => n.toLocaleString('en-US');
@@ -135,16 +135,19 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
   const tile=(s,p,x,y,w,h,opt={})=>voxelTile(s.id,p,x,y,w,h,{fill:paint(s,p),...opt});
   const layerX=i=>332+207*i;
   const side=25, layerWidth=R*side;
+  // The opening pose is still isometric. Keep the painter order used by
+  // voxels() until all six layers are flat, including the grey interior.
+  const depth=([x,y,z])=>x+y+z;
+  const backToFront=[...cube].sort((a,b)=>depth(a)-depth(b));
   const slices = s=>[
     mono(s.id+'-badge',82,rowY(s)-15,s.id,53,{weight:700,fill:s.dark}),
     t(s.id+'-name',83,rowY(s)+37,s.name,24,{fill:s.dark,weight:650,maxWidth:158}),
-    cube.map(p=>{
+    backToFront.map(p=>{
       const [x,y,z]=p, l=H-z;
       const X=layerX(l)-layerWidth/2+x*side, Y=rowY(s)-layerWidth/2+y*side;
-      if(s.active.has(key(p))) return tile(s,p,X+1,Y+1,side-2,side-2,{delay:.085+.082*(H-l),span:.42});
-      const inside=s.interior.has(key(p));
+      if(s.interior.has(key(p))) return tile(s,p,X+1,Y+1,side-2,side-2,{delay:.085+.082*(H-l),span:.42});
       return rect('inactive-'+s.id+key(p),X+1,Y+1,side-2,side-2,
-        {fill:inside?color.inside:'none',stroke:inside?'none':color.empty,strokeWidth:1.5});
+        {fill:'none',stroke:color.empty,strokeWidth:1.5});
     }),
     s.counts.map((count,i)=>mid('count-'+s.id+i,layerX(i),rowY(s)+105,String(count),28,
       {font:'mono',weight:700,fill:s.dark,delay:.7}))
@@ -219,13 +222,15 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
       return 'M'+(X+offset)+' '+Y+'v'+w+' M'+X+' '+(Y+offset)+'h'+w;
     }).join(' ');
     return [
-      rect('matrix-bg'+s.id,X,Y,w,w,{fill:'#e1e9e8',stroke:'#c4d3d7',strokeWidth:1}),
+      rect('matrix-bg'+s.id,X,Y,w,w,{fill:s===A?s.fill:'#e1e9e8',stroke:'#c4d3d7',strokeWidth:1}),
+      // The keys become voxels again. Keep all score rows together above
+      // them so a new depth order cannot pull rows over the area labels.
+      seq.map((p,i)=>tile(s,p,X+i*pitch,Y-22,pitch-.27,14,full?{}:{delay:.08,span:.34})),
       seq.map((p,i)=>{
-        const tracked=isPick(s,p), yi=Y+i*pitch, xi=X+i*pitch;
+        const tracked=isPick(s,p), yi=Y+i*pitch;
         const spread=s===B?Math.abs(i-rank)/s.N:0;
         const move=compare?{}:tracked?{delay:.06,span:.64}:{delay:.38*spread,span:.36};
         return [
-          tile(s,p,xi,Y-22,pitch-.27,14,full?{}:{delay:.08,span:.34}),
           rect(qID(s,i),X-22,yi,14,pitch-.27,
              {fill:paint(s,p),opacity:visible(i)?1:0,...move}),
           rect('scores'+s.id+i,X,yi,visible(i)?w:0,pitch+.012,
@@ -258,11 +263,13 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
   ];
 
   const matrixTitle=L('토큰 수가 늘면 행과 열이 함께 늘어난다','More tokens add both rows and columns');
+  // The small square moves onto B, so paint it above B from the outset.
+  const [smallSquare,...smallGrid]=matrix(A,leftA,true,true);
   const compare=[
     top(chapter5,matrixTitle,L('두 행렬은 같은 축척입니다. 정사각형의 넓이가 한 헤드의 점수 개수를 나타냅니다.',
       'Both matrices use the same scale. Each square’s area gives the score count for one head.'),'$N^2$'),
     rule('matrix-base',97,base+3,1500,base+3),
-    matrix(A,leftA,true,true),matrix(B,leftB,true,true),
+    matrix(B,leftB,true,true),smallSquare,group('small-grid',smallGrid),
     mid('comp-a',445,375,L('A    골조','A    Open frame'),32,{fill:A.dark,weight:650}),
     mid('comp-value-a',445,443,'$N = '+A.N+'$',42,{font:'mono',fill:A.dark,weight:700}),
     mid('ratio-number',777,550,'$\\approx '+factor+'\\times$',48,{weight:750,fill:color.ink}),
@@ -313,7 +320,7 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
     both.map((s,i)=>{
       const y=443+i*178;
       return [
-        cubeAt(s,164,y,12),
+        group('restore-'+s.id,cubeAt(s,164,y,12)),
         t('result-name'+s.id,275,y,L(s.id+'   '+s.name.ko,s.id+'   '+s.name.en),31,{fill:s.dark,weight:700,maxWidth:304}),
         [s.N,s.N**2,2*s.N**2*d].map((value,j)=>mono('result-'+s.id+j,[724,1066,1500][j],y,fmt(value),45,
           {align:'end',weight:700,fill:s.dark,maxWidth:[175,255,387][j]})),
@@ -366,7 +373,8 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
   ]};
   const area={cues:{fit:800,bands:1060,corner:1920,sum:2720},tracks:[
     {target:['ratio-arrow','ratio-number','comparison-a','comparison-b','comp-a','comp-value-a'],to:240,label:'Clear comparison'},
-    {target:'matrix-bgA',from:180,to:'fit',label:'Fit the old square'},
+    {target:'$small-grid',to:230,label:'Keep the area of A'},
+    {target:'matrix-bgA',from:230,to:'fit',label:'Fit the old square'},
     {target:['headline','subhead'],to:1040,label:'Compare areas'},
     {target:'area-label-A',from:700,to:980,label:'Old count'},
     {target:['area-right','area-below'],from:'fit',to:1260,stagger:220,label:'Strips'},
@@ -376,9 +384,10 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
   ]};
   const table={tracks:[
     {target:'headline',from:1120,to:2080,label:'Conclusion'},
-    {target:['result-A0','result-B0'],from:260,to:790,label:'Tokens'},
-    {target:['result-A1','result-B1'],from:650,to:1140,label:'Square'},
-    {target:['result-A2','result-B2'],from:1050,to:1560,label:'Multiply by 2d'},
+    {target:'$restore-B',to:1250,label:'Return keys to the cube'},
+    {target:['result-A0','result-B0'],from:640,to:1050,label:'Tokens'},
+    {target:['result-A1','result-B1'],from:900,to:1360,label:'Square'},
+    {target:['result-A2','result-B2'],from:1160,to:1650,label:'Multiply by 2d'},
     {target:'scope',from:1580,to:2140,label:'Scope'}
   ]};
   const section=(id,title,...steps)=>({id,title,bare:true,steps});

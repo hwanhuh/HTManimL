@@ -281,22 +281,26 @@ export default function gwn({text, numberText, math, tex, line, rect, circle, po
   const outsideP=[2,0], outsideAngles=angleSum(outsideP);
   const clockwise=outsideAngles[0], counter=outsideAngles.slice(1).reduce((a,b)=>a+b,0);
   near(clockwise,-PI/2); near(counter,PI/2);
+  // Use the very same directed edges when the observer moves outside.
+  const frameEdges=(edges,k)=>range(4).map(j=>{
+    const c=(j===0?k>=1:k>=2)?(j===0?red:blue):muted;
+    return [L('ext-edge'+j,edges[j],edges[j+1],c,5),
+      L('ext-arrow'+j,lerp(edges[j],edges[j+1],.42),lerp(edges[j],edges[j+1],.54),c,5,{arrow:true})];
+  });
   function exterior(k){
     const onPlane=([x,y])=>[321+196*x,483-196*y], p=onPlane(outsideP);
     const edges=square.map(onPlane), start=5*PI/4;
-    const a=arc(p,116,start,start+(k>=1?clockwise:0));
-    const b=arc(p,165,start+clockwise,start+clockwise+(k>=2?counter:0));
+    const a=arc(p,116,start,start+clockwise);
+    // This arc extends into the meridian in scene 4. Match the entire
+    // circle at both ends so every point stays on the expanding circle.
+    const b=arc(p,165,start+clockwise,start+clockwise+tau,96);
     return [
       mast(3,copy('Winding outside the path','경로 바깥의 감김수'),copy('Outside the square, opposite turns cancel','관측점이 사각형 밖에 있으면 두 회전이 상쇄됩니다')),
       P('outside-wedge',[p,edges[0],edges[1],p],'none',0,{fill:'#E7EFFF'}),
       range(4).map(j=>L('ext-ray'+j,p,edges[j],j<2?'#839CBB':rule,2,{dash:'6 7'})),
-      range(4).map(j=>{
-        const c=(j===0?k>=1:k>=2)?(j===0?red:blue):rule;
-        return [L('ext-edge'+j,edges[j],edges[j+1],c,5),
-          L('ext-arrow'+j,lerp(edges[j],edges[j+1],.42),lerp(edges[j],edges[j+1],.54),c,5,{arrow:true})];
-      }),
-      P('negative-arc',a,red,5,{arrow:k>0,opacity:k>0?1:0}),
-      P('positive-arc',b,blue,5,{arrow:k>1,opacity:k>1?1:0}),
+      frameEdges(edges,k),
+      P('negative-arc',a,red,5,{arrow:k>0,draw:k>0?1:0}),
+      P('positive-arc',b,blue,5,{arrow:k>1,draw:k>1?counter/tau:0}),
       probe(p,26,20),
       T('outside-info',827,277,copy('Trace the square in the same direction.','같은 방향으로 사각형을 따라갑니다.'),29,{fill:muted}),
       k>=1&&[L('ext-a-key',[831,369],[874,369],red,6),
@@ -309,12 +313,9 @@ export default function gwn({text, numberText, math, tex, line, rect, circle, po
       foot(copy('From p, the ray sweeps the same angles once in each direction.','관측점 p에서 보면 같은 각도 범위를 서로 반대 방향으로 한 번씩 지나갑니다.'))
     ];
   }
-  const outsideStart=exterior(0).flat(Infinity).filter(Boolean).map(n=>
-    n.id.startsWith('ext-')||n.id.startsWith('probe')||n.id.startsWith('outside-')
-      ? {...n,delay:.25,span:.33} : n);
   slides.push(scene('cauchy',copy('The Cauchy integral and cancellation','코시 적분과 바깥에서의 상쇄'),[
     ...[0,1,2].map(k=>step(integral(k),k?1260:0)),
-    step(exterior(3),2240,{beats:[{at:.16,nodes:outsideStart},{at:.46,nodes:exterior(1)},{at:.80,nodes:exterior(2)}]})
+    step(exterior(3))
   ]));
 
   // A thin spherical graticule leaves the centre and all rays visible.
@@ -682,8 +683,7 @@ export default function gwn({text, numberText, math, tex, line, rect, circle, po
       return (Math.min(...vals)+Math.max(...vals))/2;
     });
     const coords=points.map(pt=>add(sub(pt,centre),[411,606-124*q]));
-    return {at,ease,...(reverse?{}:{keep:['turn-rule','mast']}),nodes:[
-      reverse&&get(slides[2].steps[2],'derivation'),
+    return {at,ease,keep:['mast',reverse?'derivation':'turn-rule'],nodes:[
       P('arg-z',coords,blue,5),C('a-dot4',coords.at(-1),8,blue,{follow:'arg-z'}),
       C('a-dot0',coords[0],7,blue)]};
   };
@@ -695,17 +695,28 @@ export default function gwn({text, numberText, math, tex, line, rect, circle, po
       keep:['turn-rule'],nodes:[C('a-dot4',graph.points.at(-1),7,blue,{follow:'arg-z'})]}
   ]);
 
-  // The exterior case used to enter empty, even though both cases walk
-  // the same square. Fold the argument back onto the unit circle first.
-  const outside=end(3),oldBeats=outside.beats;
-  outside.duration=3560;
-  outside.beats=[
+  // Roll the graph back into a circle. Keep all four edges visible while
+  // p crosses the right edge. The integral is undefined at the crossing,
+  // so clear it first and wait to draw the two angles until p is outside.
+  const cauchy=slides[2].steps;
+  cauchy[3]=bridge(cauchy[2],cauchy[3],{duration:3980,beats:[
     ...[.30,.55,.79].map((q,i)=>unroll(q,.065+.065*i,['in','linear','linear'][i],true)),
-    {at:.26,ease:'out',nodes:[{...sweep,id:'arg-z'},get(start(2),'perimeter'),...probe(piv,-23,27),
-      get(slides[2].steps[2],'derivation')]},
-    {at:.39,nodes:oldBeats[0].nodes.map(({delay,span,...n})=>n)},
-    {at:.62,nodes:oldBeats[1].nodes},{at:.85,nodes:oldBeats[2].nodes}
-  ];
+    {at:.26,ease:'out',keep:['mast','derivation'],
+      nodes:[{...sweep,id:'arg-z'},frameEdges(rays,0),...probe(piv).slice(0,2)]},
+    {at:.45,nodes:layout(exterior(0)),timeline:{tracks:[
+      {target:['arg-z','derivation'],to:225,label:'Clear the previous winding'},
+      {target:'outside-info',from:75,to:375,label:'Keep the direction of travel'},
+      {target:['probe','probe-halo'],from:135,to:600,label:'Move p outside the square'},
+      {target:['outside-wedge','probe-p','ext-ray0','ext-ray1','ext-ray2','ext-ray3'],
+        from:600,to:750,label:'Sight lines from p'}
+    ]}},
+    {at:.65,nodes:layout(exterior(1))},{at:.86,nodes:layout(exterior(2))}
+  ],expect:[
+    ...range(4).map(j=>({target:'ext-edge'+j,anchor:'end',at:[.26,.325,.39,.45],
+      distanceTo:{target:'ext-edge'+((j+1)%4),anchor:'start'},equals:0})),
+    {target:'probe',at:.26,equals:piv},{target:'probe',at:.45,equals:[713,483]},
+    {target:'derivation',at:.36,visible:false}
+  ]});
 
   // 3 → 4. Extend the arc to a whole circle, then turn the same circle
   // into a meridian. Its screen radius follows from the focal length.
@@ -714,9 +725,19 @@ export default function gwn({text, numberText, math, tex, line, rect, circle, po
   const centre=project3d(front,'p'),r=norm(sub(project3d(front,[1,0,0]),centre));
   const meridian=P('positive-arc',arc(centre,r,3*PI/4,3*PI/4+tau,96),blue,4);
   arrive(4,2080,[
-    {at:.39,take:['mast','projection-eq'],nodes:[meridian,...probe(centre)]},
-    {at:.58,take:['mast','projection-eq'],nodes:[front,meridian,focus(front)]}
+    {at:.39,keep:['ext-total'],take:['mast','projection-kind','projection-eq'],
+      nodes:[meridian,...probe(centre)]},
+    {at:.58,take:['mast','projection-kind','projection-eq','projection-note'],nodes:[front,meridian,focus(front)]}
   ]);
+
+  // Halfway through the first beat the arc has grown from ¼ to ⅝ of
+  // a turn. Both ends must still lie on the circle centered at p.
+  start(4).expect=[
+    ...['start','end'].map(anchor=>({
+      target:'positive-arc',anchor,at:.195,distanceTo:'probe',equals:(165+r)/2
+    })),
+    {target:'ext-total',at:[.195,.39],contains:'=0'}
+  ];
 
   // 4 → 5. Isolate the ray to a point on the right face. The camera faces
   // the plane through p, x and the normal, then the section takes over.
