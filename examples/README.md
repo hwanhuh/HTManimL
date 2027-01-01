@@ -19,6 +19,9 @@ Use **← / →** to step, **R** to replay, **T** to scrub, **L** to switch betw
 | [Generalized Winding Number](gwn.html) | Follow one point through the missing face of a cube. See why an inside test alone cannot give the distance to a repaired surface. | [Source](gwn.mjs) |
 | [FlashAttention](flash-attention.html) | Follow two intermediate matrices to HBM, lift one tile, and move the correction factor outside the online softmax sum. | [Source](flash-attention.mjs) |
 | [Dolly zoom](dolly.html) | Compare the projected heights of a ring and a doorway while the camera moves back. | [Source](../skills/htmaniml/examples/dolly.mjs) |
+| [Adding fractions](fractions.html) | Watch two numerators move into the same fraction while the common denominator stays in place. | [Source](../skills/htmaniml/examples/fractions.mjs) |
+| [Tracking a moving subject](tracking.html) | Compare two camera moves when the ball stops halfway through the shot. | [Source](../skills/htmaniml/examples/tracking.mjs) |
+| [A moving tangent](tangency.html) | Grow a semicircle, then hold its radius fixed to see why the tangent makes a right angle with the radius. | [Source](../skills/htmaniml/examples/tangency.mjs) |
 | [Softmax shift](shift.html) | Watch the exponent digits change and cancel a shared factor while the probability stays fixed. | [Source](../skills/htmaniml/examples/shift.mjs) |
 | [Gradient descent](descent.html) | Orbit a 3D quadratic surface and compare two trajectories with the same starting point. | [Source](../skills/htmaniml/examples/descent.mjs) |
 | [Same resolution, different work](spatial.html) | Follow one orange voxel through a cross-section, sequence and score matrix. | [Source](spatial.mjs) |
