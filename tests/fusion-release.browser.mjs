@@ -8,8 +8,8 @@ test('fusion has presenter stops, intact transfer counts and three ordered Q/K s
   const deck=await readDeck('examples/fusion-story.mjs');
   assert.deepEqual(deck.scenes.map(s=>s.steps.length),[1,4,1,1,2,1,1,1,2]);
   const benchmark=deck.scenes[8].steps[0];
-  assert.equal(benchmark.transition,'dissolve');
-  assert.match(benchmark.transitionReason,/entire 3D model/);
+  assert.notEqual(benchmark.transition,'dissolve');
+  assert.equal(benchmark.beats.length,2);
   const browser=await chromium.launch();
   t.after(()=>browser.close());
   const page=await browser.newPage({reducedMotion:'reduce'});
@@ -73,7 +73,7 @@ test('fusion has presenter stops, intact transfer counts and three ordered Q/K s
 test('benchmark and takeaway transitions blend full drawings without morphing unrelated numbers',async t=>{
   const browser=await chromium.launch();
   t.after(()=>browser.close());
-  for(const [name,indices] of [['flash-attention',[6,7]],['fusion-story',[8]]]){
+  for(const [name,indices] of [['flash-attention',[6,7]]]){
     const deck=await readDeck('examples/'+name+'.mjs');
     const page=await browser.newPage();
     await page.setContent(await bundle(deck));
@@ -101,4 +101,63 @@ test('benchmark and takeaway transitions blend full drawings without morphing un
     }
     await page.close();
   }
+});
+
+test('the focus outline can change roles without turning its width into a measurement',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.setContent(await bundle(await readDeck('examples/fusion-story.mjs')));
+  const frames=await page.evaluate(async()=>{
+    await motionDeckReady;
+    motionDeck.go(8,0);
+    const read=id=>document.querySelector('[data-id="'+id+'"]');
+    const width=id=>Number(read(id)?.getAttribute('width')||0);
+    const visible=id=>Number(read(id)?.getAttribute('opacity')||0);
+    return [0,.24,.4,.68,.84,1,.68,.24].map(at=>{
+      motionDeck.seek(at);
+      return [width('registers'),visible('fused-track')*width('fused-track'),visible('runtime-0')*width('runtime-0'),visible('latency-0'),visible('registers')];
+    });
+  });
+  assert.equal(frames[0][0],1230);
+  assert.ok(frames[1][0]>835&&frames[1][0]<1230);
+  assert.ok(frames.every(f=>f[4]>.99));
+  assert.deepEqual(frames[3].slice(0,2),[835,835]);
+  assert.ok(frames.slice(0,4).every(f=>f[2]<=1&&f[3]===0));
+  assert.ok(frames[4][2]>1&&frames[4][2]<835);
+  assert.deepEqual(frames[5].slice(2,4),[835,1]);
+  assert.deepEqual(frames[6],frames[3]);
+  assert.deepEqual(frames[7],frames[1]);
+});
+
+test('K7 marks stay in their columns while the original bytes pack in encounter order',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.setContent(await bundle(await readDeck('examples/bf16-triton.mjs')));
+  const report=await page.evaluate(async()=>{
+    await motionDeckReady;
+    const read=id=>document.querySelector('[data-id="'+id+'"]');
+    const x=id=>+read(id).getAttribute('x')+read(id).getAttribute('width')/2;
+    const y=id=>+read(id).getAttribute('y');
+    motionDeck.go(2,0);
+    const columns=[.38,.68,.85,1,.85,.38].map(at=>{
+      motionDeck.seek(at);
+      return [2,5].map(i=>[x('match'+i),x('hi'+i),y('hi'+i),read('hi'+i+'-v').textContent]);
+    });
+    motionDeck.go(2,1);
+    return {columns,pitch:[x('hi1')-x('hi0'),x('lo1')-x('lo0')],codes:[2,5].map(i=>read('tag'+i+'-v').textContent)};
+  });
+  const [start,dropped,moving,packed,again,reverse]=report.columns;
+  for(const [k,literal] of ['41','40'].entries()){
+    assert.equal(start[k][0],start[k][1]);
+    assert.equal(dropped[k][0],dropped[k][1]);
+    assert.ok(dropped[k][2]>start[k][2]);
+    assert.ok(packed[k][1]<moving[k][1]&&moving[k][1]<dropped[k][1]);
+    assert.ok(report.columns.every(pair=>pair[k][3]===literal&&pair[k][0]===start[k][0]));
+  }
+  assert.ok(report.columns.every(pair=>pair[0][1]<pair[1][1]));
+  assert.deepEqual(again,moving);assert.deepEqual(reverse,start);
+  assert.equal(report.pitch[0]/report.pitch[1],3/8);
+  assert.deepEqual(report.codes,['111','111']);
 });

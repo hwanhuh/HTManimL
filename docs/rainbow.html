@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Why is a rainbow a circle? · HTManimL</title>
+<link rel="icon" href="../scripts/gallery/mark.svg">
+<style>
+@font-face{font-family:Manrope;src:url(../skills/htmaniml/assets/manrope-variable-latin.woff2) format('woff2');font-weight:200 800;font-display:block}
+:root{color-scheme:light;--paper:#fbfcfb;--ink:#1b2932;--text:#50616d;--faint:#637581;--rule:#dde4e4;--accent:#08785e;--surface:#f1f4f4;--action:#08775f;--inverse:white;--tint:#e8f4ef}
+:root[data-theme=dark]{color-scheme:dark;--paper:#0e1014;--ink:#f0f2f5;--text:#b7bdc8;--faint:#9ba4b2;--rule:#282d35;--accent:#72d6b9;--surface:#191d23;--action:#83dec4;--inverse:#0b2620;--tint:#19322f}
+*{box-sizing:border-box}
+html{--face:Manrope,system-ui,sans-serif;background:var(--paper);color:var(--ink);font:530 16px/1.55 var(--face);-webkit-font-smoothing:antialiased;scroll-padding-top:26px}
+body{margin:0 auto}
+h1,p{margin:0}
+em{font-style:normal;color:var(--accent)}
+a,button{cursor:pointer;font:inherit;color:inherit;text-decoration:none;border:0}
+a:hover{color:var(--accent)}
+header,.brand{display:flex;align-items:center}
+.brand{gap:8px;font-size:21px;letter-spacing:-.04em;font-weight:800}
+.brand img{width:30px;height:30px}
+
+body{max-width:1040px;padding:0 clamp(16px,5vw,58px)}
+header{display:flex;justify-content:space-between;height:76px}header a:last-child{font-size:14px;color:var(--text)}
+main{max-width:830px;margin:clamp(30px,5vw,55px) auto 76px}
+h1{font-size:clamp(32px,4.15vw,50px);line-height:1.1;letter-spacing:-.048em;font-weight:800}
+.kicker{font-size:14px;color:var(--accent);letter-spacing:0;font-weight:750;margin:0 0 14px}
+main p{font-size:clamp(16px,1.72vw,19px);line-height:1.68;letter-spacing:-.016em;color:var(--text);margin:21px 0}
+b{color:var(--ink)}.illustration{border:1px solid var(--rule);border-radius:15px;overflow:hidden;margin:27px 0}
+iframe{border:0;width:100%;aspect-ratio:16/9;display:block}
+iframe.embedded{pointer-events:none}
+iframe:not(.embedded){height:auto;aspect-ratio:16/10;min-height:240px}
+.controls{background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:10px 18px;padding:12px 16px;flex-wrap:wrap;font-size:14px;color:var(--text)}
+.controls button{font-size:14px;letter-spacing:-.015em;line-height:1.4;font-weight:740;border-radius:8px;color:var(--inverse);background:var(--action);padding:9px 15px}
+.controls button:disabled{opacity:.55}
+.more{font-size:15px;display:flex;gap:20px;color:var(--accent);font-weight:730}
+@media(max-width:480px){header{height:62px}.brand{font-size:18px}.brand img{width:24px;height:24px}.controls{padding:12px}}
+[hidden]{display:none!important}
+.transport{display:flex;align-items:center;gap:15px;flex:1}
+.transport button{min-width:82px}
+.transport input{width:100%;min-width:60px;accent-color:var(--accent);cursor:pointer}
+.transport output{min-width:118px;text-align:right;font-variant-numeric:tabular-nums}
+.chapters{display:flex;justify-content:space-between;width:100%;border-top:1px solid var(--rule);padding-top:10px;gap:6px}
+.chapters button{color:var(--text);background:none;padding:4px;font-size:13px}
+.chapters button[aria-current=true]{color:var(--accent)}
+@media(max-width:570px){.chapters button{font-size:12px}.transport{gap:9px}.transport output{display:none}.transport button{min-width:68px}.chapters{flex-wrap:wrap}}
+</style><script src="rainbow.js"></script></head><body>
+<header><a class="brand" href="../index.html?start=splats"><img src="../scripts/gallery/mark.svg" alt=""><span>HTM<em>anim</em>L</span></a><a href="../examples/rainbow.html">Full presentation ↗</a></header>
+<main>
+<p class="kicker">Optics &nbsp; / &nbsp; The primary rainbow</p>
+<h1>Why is a rainbow a circle?</h1>
+<p>Stand with the Sun behind you. Imagine a line from your eye through the shadow of your head. The red edge of a primary rainbow lies about <b>42°</b> from that line. How many directions can you look and still make exactly that angle?</p>
+<div class="illustration">
+<iframe title="From one sight line to a cone, a circle and a rainbow" data-slide="../examples/rainbow.html#scene=5&amp;step=1" allowfullscreen></iframe>
+<div class="controls">
+<span id="native">Advance the slide to rotate the sight line. Use the next two steps to look down the cone and reveal the horizon.</span>
+<div class="transport" hidden><button type="button" id="play">Play</button>
+<input id="scrub" type="range" min="0" max="3000" value="0" aria-label="Explore how the bow forms">
+<output for="scrub">One ray</output></div>
+<div class="chapters" hidden role="group" aria-label="Viewpoint">
+<button>One ray</button><button>Cone</button><button>Circle</button><button>Horizon</button>
+</div></div></div>
+<p>Hold that angle and sweep your gaze around the line. Every direction traces a side of the same <b>cone</b>, with your eye at its tip. Look down the axis and those directions form a circle. The drops can be at many different distances.</p>
+<p>On the ground, the landscape usually cuts off the bottom of the circle. From an airplane, with sunlit droplets below you, you can sometimes see the whole ring.</p>
+<p>Why 42° in the first place? <a href="../examples/rainbow.html#scene=3&amp;step=1"><em>Follow one ray through a drop ↗</em></a></p>
+<div class="more"><a href="../examples/rainbow.html">Open slides ↗</a><a href="rainbow.mp4">Watch MP4 ↗</a></div>
+</main></body></html>

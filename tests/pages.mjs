@@ -69,7 +69,24 @@ test('the GitHub project URL loads assets, posters, install prompt and slide lin
     }
   }
   await p.locator('.explain a').nth(1).click();
-  assert.equal(p.url(),base+'docs/fusion.html?theme=light');
+  assert.equal(p.url(),base+'docs/rainbow.html?theme=light');
+  const scrub=p.locator('#scrub');
+  await scrub.waitFor();
+  const rainbow=()=>p.frames()[1].evaluate(()=>[motionDeck.sceneIndex,motionDeck.stepIndex,motionDeck.progress,motionDeck.theme]);
+  assert.deepEqual(await rainbow(),[4,0,1,'light']);
+  await scrub.fill('1550');
+  const middle=await rainbow();
+  assert.deepEqual(middle,[4,2,.55,'light']);
+  await p.locator('.chapters button').last().click();
+  assert.deepEqual(await rainbow(),[4,3,1,'light']);
+  await p.locator('#play').click();
+  await p.frames()[1].waitForFunction(()=>motionDeck.running&&motionDeck.progress>0);
+  await p.locator('#play').click();
+  assert.equal(await p.frames()[1].evaluate(()=>motionDeck.running),false);
+  await scrub.fill('1550');
+  assert.deepEqual(await rainbow(),middle);
+  // Existing links to the earlier featured article remain functional.
+  await p.goto(base+'docs/fusion.html?theme=light');
   const toggle=p.locator('.controls button');
   await toggle.waitFor();
   const state=()=>p.frames()[1].evaluate(()=>[motionDeck.sceneIndex,motionDeck.stepIndex,motionDeck.theme]);

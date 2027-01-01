@@ -2,6 +2,12 @@
 
 Start with the claim a viewer can test. Decide which observation would contradict it. Compare that observation with an independently derived number or a known small case. A calculation in author code can pass while the wrong value reaches the screen.
 
+## Review the handoff
+
+Start at the last presenter stop before the change. Play through the first action after it at normal speed with the captions covered. Name the last highlighted mark, the path the eye took and what became readable at the destination. A linked ID can still disappear visually if the camera, contrast or paint order changes.
+
+Then seek to the release, midpoint and landing in both directions. For a split, find the frame where the copy and source coincide. For a routed item, check address, order and destination. For a change of units, find a frame where the old numbers are gone and the new frame is legible before its values arrive. Use `--only` and `--compare` to compare the same click before and after an edit. If you add or remove clicks, align the story beats manually.
+
 ## Quick run
 
 Use `node "$SKILL/scripts/deck.mjs" doctor` to test an actual browser capture. The [quick start](quickstart.md#check-the-rendered-frames) includes setup instructions and a three-check example.

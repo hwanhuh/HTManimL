@@ -44,18 +44,18 @@ For a smaller example, [follow two copies of *x* into a single term](https://hwa
 
 ## One source, three formats
 
-> “Show me why kernel fusion reduces memory traffic.”
+> “Show me why a rainbow is a circle.”
 
-Follow two intermediate values as three GPU kernels merge into one. The [editable source](examples/fusion-story.mjs) drives the [slides](https://hwanhuh.github.io/HTManimL/fusion-story.html#scene=2&step=4), the [interactive article](https://hwanhuh.github.io/HTManimL/docs/fusion.html) and the [MP4 clip](https://hwanhuh.github.io/HTManimL/docs/fusion.mp4). Open `index.html` after cloning to try all three offline.
+Rotate one sight line around the point opposite the Sun. Step inside the resulting cone and watch the horizon hide part of the circle. One [editable source](examples/rainbow.mjs) drives the [slides](https://hwanhuh.github.io/HTManimL/rainbow.html), the [interactive article](https://hwanhuh.github.io/HTManimL/docs/rainbow.html) and the [12-second clip](https://hwanhuh.github.io/HTManimL/docs/rainbow.mp4). Open `index.html` after cloning to try all three offline.
 
 ## Share the motion
 
-> `$htmaniml` Export the kernel fusion animation as a 60 fps MP4. Keep the interactive HTML too.
+> `$htmaniml` Export the last scene of the rainbow talk as a 60 fps MP4. Keep the interactive HTML too.
 
-With Playwright Chromium and FFmpeg installed, render a talk from the same HTML you present.
+With Playwright Chromium and FFmpeg installed, render the same sequence as the article.
 
 ```sh
-npm run render -- examples/fusion-story.html fusion.mp4 --theme dark --fps 60
+npm run render -- examples/rainbow.html rainbow.mp4 --from 5.1 --to 5.4 --hold 650 --theme dark --lang en --fps 60 --size 1080p --crf 16
 ```
 
 Want to show how you rotate a model or pause on an equation? Press **T → Record**, choose the presentation tab, then press **V** to save. [Set up video export, trim a clip or render in 4K](skills/htmaniml/references/video.md).

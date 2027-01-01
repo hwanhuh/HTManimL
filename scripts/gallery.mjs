@@ -158,10 +158,12 @@ await writeFile('dist/index.html',repo?gallery
 
 // Keep the article and clip available both in a checkout and under a Pages base path.
 await mkdir('dist/docs',{recursive:true});
-for(const name of ['fusion.js','fusion.mp4'])await copyFile('docs/'+name,'dist/docs/'+name);
-const article=await readFile('docs/fusion.html','utf8');
-await writeFile('dist/docs/fusion.html',article.replaceAll('../examples/','../')
-  .replaceAll('../scripts/gallery/','../').replaceAll('../skills/htmaniml/assets/','../'));
+for(const name of ['fusion.js','fusion.mp4','rainbow.js','rainbow.mp4'])await copyFile('docs/'+name,'dist/docs/'+name);
+for(const slug of ['fusion','rainbow']){
+  const article=await readFile('docs/'+slug+'.html','utf8');
+  await writeFile('dist/docs/'+slug+'.html',article.replaceAll('../examples/','../')
+    .replaceAll('../scripts/gallery/','../').replaceAll('../skills/htmaniml/assets/','../'));
+}
 
 // The source checkout should open directly, even before npm ci. Keep each
 // presentation standalone and reuse the Pages gallery's render and controls.

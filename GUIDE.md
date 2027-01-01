@@ -59,6 +59,8 @@ Open `examples/morph.html` for the [geometry demonstration](skills/htmaniml/exam
 
 ## Scene continuity
 
+When a highlight leads into the next explanation, plan its first move before finalizing the previous click. The [latency study](skills/htmaniml/references/recipes/latency.mjs) splits a single outline into two empty time tracks. The [packing study](skills/htmaniml/references/recipes/packing.mjs) separates the contents of an exception slot from its address. See [directing the handoff](skills/htmaniml/references/direction.md#give-the-highlight-a-job) for the distinction between a shared subject and a visual echo.
+
 Scene changes now have their own [direction guide](skills/htmaniml/references/continuity.md) and contact sheets. The [authoring API](skills/htmaniml/references/authoring.md) includes reusable selections, staged transitions, a 2D camera, progressive strokes and tracked markers. SVG overlays can follow points in a rotating 3D viewport. Compatible meshes can interpolate on the GPU or in the software fallback.
 
 For a short demo open `examples/gwn.html#scene=6&step=3` and advance once. Ten spherical triangles return to the open cube, its vertical section stays in view and the height plot appears next to it. Replay with R or scrub backward. Compare the two-dimensional rim in chapter 2 to the viewpoint at the end of chapter 1.
@@ -250,9 +252,10 @@ For a narrated MP4, [map a local recording and captions to each step](skills/htm
 npm run render -- talk.html talk-ko.mp4 --lang ko --narration cues.json --cache .htmaniml-frames
 ```
 
-The gallery’s [interactive article](docs/fusion.html) embeds the same slide that starts this clip. Rebuild the clip after editing the fusion example.
+The [rainbow article](docs/rainbow.html) embeds the last scene of the talk. In the [kernel fusion article](docs/fusion.html), one click joins three kernels. Render the matching clip after editing either sequence.
 
 ```sh
+npm run render -- examples/rainbow.html docs/rainbow.mp4 --from 5.1 --to 5.4 --hold 650 --theme dark --lang en --fps 60 --size 1080p --crf 16
 npm run render -- examples/fusion-story.html docs/fusion.mp4 --from 2.4 --to 3.1 --hold 1250 --theme dark --fps 60
 ```
 

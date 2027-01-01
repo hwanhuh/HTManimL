@@ -150,6 +150,8 @@ for(const file of await readdir('.')){
   if(!descriptions[name])throw Error('Missing share description for '+file);
   await publish(file,descriptions[name],'posters/'+name+'-dark.png');
 }
+await publish('docs/rainbow.html','Rotate one sight line around the antisolar axis. See why a rainbow is a circle and why we usually see only an arc.',
+  'posters/rainbow-dark.png',{type:'article'});
 await publish('docs/fusion.html','Trace four GPU memory transfers before and after kernel fusion in an interactive example.',
   'posters/fusion-story-dark.png',{type:'article'});
 for(const [name,[description]] of Object.entries(studies)){

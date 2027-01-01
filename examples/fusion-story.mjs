@@ -196,12 +196,18 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
     ];
   }
   const bench=[9.250,7.184],saved=(100*(1-bench[1]/bench[0])).toFixed(1);
+  // Only the outline travels. Its width has no time units. Give it a
+  // second, equally long track before drawing either measured quantity.
+  const rail=(id,y)=>box(id,823.5,y,835,68,'none',id==='registers'?weak:teal,{rx:5});
+  const engine=(i,y)=>label('engine-'+i,354,y,['PyTorch','Naive CUDA'][i],31,ink,{align:'end'});
+  const rails=[rail('registers',321),rail('fused-track',476)];
   const results=visible=>[
+    rails,
     row(2,i=>{
       const y=321+i*155,w=(!i||visible)?835*bench[i]/bench[0]:1;
-      return [label('engine-'+i,354,y,['PyTorch','Naive CUDA'][i],31,ink,{align:'end'}),
+      return [engine(i,y),
         rect('runtime-'+i,406,y-34,w,68,{fill:i?teal:weak,rx:5}),
-        (!i||visible)&&label('latency-'+i,406+w+29,y,bench[i].toFixed(3)+' s',33,i?teal:ink,
+        (!i||visible)&&label('latency-'+i,1270,y,bench[i].toFixed(3)+' s',33,i?teal:ink,
           {align:'start',font:'mono',weight:640,delay:.75,span:.25})];
     }),
     visible&&[line('rule',92,586,1508,586,{stroke:hair,strokeWidth:2}),
@@ -252,9 +258,22 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
       {title:L('The first fused baseline','첫 번째 퓨전 결과'),eyebrow:'END-TO-END  /  SPARSE 3D DiT',
         subtitle:L('Measured inference time after fusing several operations across the model.',
           '모델 전반에서 여러 연산을 합친 뒤 전체 추론 시간을 측정했습니다.'),
-        steps:[{duration:1320,transition:'dissolve',
-          transitionReason:'The benchmark covers the entire 3D model, so its time axis is independent of the Q/K diagram.',
-          nodes:results(false)},
+        steps:[{duration:3100,beats:[
+          phase(.4,[rail('registers',321),rail('fused-track',321)],{timeline:{tracks:[
+            {target:'registers',from:175,to:1200,label:'Keep the enclosing stroke'},
+            {target:'fused-track',from:1170,to:1240,label:'Copy the outline at rest'}
+          ]}}),
+          phase(.68,[rails,engine(0,321),engine(1,476),rect('runtime-0',406,287,1,68,{fill:weak,rx:5})],{timeline:{tracks:[
+            {target:'fused-track',to:730,label:'Separate two equal tracks'},
+            {target:['engine-0','engine-1'],from:245,to:700,stagger:125,label:'Name the two runs'}
+          ]}})
+        ],timeline:{tracks:[
+          {target:'runtime-0',to:740,label:'Fill the measured baseline'},
+          {target:'latency-0',from:690,to:980,label:'Read the time in seconds'}
+        ]},nodes:results(false),expect:[
+          {target:'registers',at:[.25,.5,.68]}, {target:'latency-0',equals:'9.250 s'},
+          {target:'engine-1',at:.68,equals:'Naive CUDA'}
+        ]},
           {duration:2560,timeline:{tracks:[
             {target:'runtime-1',to:1380,label:'Time for fused CUDA'},
             {target:'latency-1',from:1020,to:1520,label:'Read the measured time'},

@@ -113,14 +113,14 @@ test('one source links to the slides, offline figure and MP4 in both galleries',
   for(const entry of [file('index.html'),pathToFileURL(resolve('index.html')).href]){
     await p.goto(entry+'?theme=dark');
     const links=await p.locator('.explain a').evaluateAll(items=>items.map(a=>a.href));
-    assert.equal(links.length,3);
+    assert.deepEqual(links.map(url=>new URL(url).pathname.split('/').pop()),['rainbow.html','rainbow.html','rainbow.mp4']);
     for(const url of links)await access(new URL(url));
     await p.locator('.explain a').nth(1).click();
     const figure=p.frameLocator('iframe');
     await figure.locator('#stage').waitFor();
-    assert.equal(await p.locator('.controls button').isHidden(),true);
+    assert.equal(await p.locator('#play').isHidden(),true);
     await figure.locator('#next').click();
-    assert.deepEqual(await p.frames()[1].evaluate(()=>[motionDeck.sceneIndex,motionDeck.stepIndex,motionDeck.theme]),[2,0,'dark']);
+    assert.deepEqual(await p.frames()[1].evaluate(()=>[motionDeck.sceneIndex,motionDeck.stepIndex,motionDeck.theme]),[4,1,'dark']);
   }
 });
 
