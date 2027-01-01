@@ -198,9 +198,14 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
   const ranked=[tokenHead,both.map(s=>lineOfTokens(s,true)),
     endNote(L('색이 있는 칸만 옮깁니다. 주황색 칸은 네 번째 층의 마지막 칸입니다.',
       'Only the colored cells move. The orange cell closes the fourth slice.'))];
+  // The orange outline follows the query copy. At the split the original
+  // cell and its copy coincide exactly, first in the strip, then above a column.
+  const queryOutline=(x,y,w,h,opt={})=>rect('score-witness',x-3,y-3,w+6,h+6,
+    {fill:'none',stroke:color.orangeInk,strokeWidth:2,...opt});
   const tokens=[
     tokenHead,both.map(s=>lineOfTokens(s)),
     rect(qID(B,rank),x0+rank*stride,bandY(B)-29,stride-1.25,58,{fill:color.orange,delay:.63,span:.15}),
+    queryOutline(x0+rank*stride,bandY(B)-29,stride-1.25,58,{delay:.63,span:.15}),
     rule('matching',x0+A.N*stride,300,x0+A.N*stride,582,color.rule,2,{dash:'6 8'}),
     rule('delta',x0+A.N*stride+15,350,x0+B.N*stride-4,350,color.tealInk,2,{arrow:true}),
     mid('extra',1110,311,L('토큰 '+(B.N-A.N)+'개 추가',''+(B.N-A.N)+' more tokens'),28,
@@ -213,10 +218,11 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
   // preserve the full N×N count without requiring a DOM node per score.
   const pitch=3.05, base=742, leftB=985, leftA=445-A.N*pitch/2;
   const bottom=s=>base-s.N*pitch;
-  function matrix(s,left,full,compare=false){
+  function matrix(s,left,full,compare=false,placing=false){
     const X=left,Y=bottom(s),w=s.N*pitch;
     const seq=sorted(s);
     const visible=i=>full||i===rank;
+    const queryBox=i=>placing&&i===rank?[X+i*pitch,Y-22,pitch-.27,14]:[X-22,Y+i*pitch,14,pitch-.27];
     const gridPath=range(s.N-1).map(k=>{
       const offset=(k+1)*pitch;
       return 'M'+(X+offset)+' '+Y+'v'+w+' M'+X+' '+(Y+offset)+'h'+w;
@@ -225,29 +231,34 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
       rect('matrix-bg'+s.id,X,Y,w,w,{fill:s===A?s.fill:'#e1e9e8',stroke:'#c4d3d7',strokeWidth:1}),
       // The keys become voxels again. Keep all score rows together above
       // them so a new depth order cannot pull rows over the area labels.
-      seq.map((p,i)=>tile(s,p,X+i*pitch,Y-22,pitch-.27,14,full?{}:{delay:.08,span:.34})),
+      seq.map((p,i)=>tile(s,p,X+i*pitch,Y-22,pitch-.27,14)),
       seq.map((p,i)=>{
         const tracked=isPick(s,p), yi=Y+i*pitch;
         const spread=s===B?Math.abs(i-rank)/s.N:0;
-        const move=compare?{}:tracked?{delay:.06,span:.64}:{delay:.38*spread,span:.36};
+        const move=compare||tracked?{}:{delay:.38*spread,span:.36};
         return [
-          rect(qID(s,i),X-22,yi,14,pitch-.27,
+          rect(qID(s,i),...queryBox(i),
              {fill:paint(s,p),opacity:visible(i)?1:0,...move}),
-          rect('scores'+s.id+i,X,yi,visible(i)?w:0,pitch+.012,
-            {fill:tracked?color.orange:s.fill,opacity:visible(i)?1:0,...(compare?{}:tracked?{delay:.68,span:.3}:{delay:.10+.42*spread,span:.28})})
+          rect('scores'+s.id+i,X,yi,!placing&&visible(i)?w:0,pitch+.012,
+            {fill:tracked?color.orange:s.fill,opacity:visible(i)?1:0,...(compare||tracked?{}:{delay:.10+.42*spread,span:.28})})
         ];
       }),
       path('matrix-lines'+s.id,gridPath,{stroke:color.paper,strokeWidth:.48,fill:'none',opacity:.65}),
-      s===B&&rect('score-witness',X-26,Y+rank*pitch-1,20,pitch+2,{fill:color.orange,stroke:color.orangeInk,strokeWidth:1}),
+      s===B&&queryOutline(...queryBox(rank)),
       !compare&&mid('keys',X+w/2,Y-54,L('키 '+s.N+'개',''+s.N+' keys'),25,{fill:s.dark,weight:700}),
       !compare&&full&&mid('queries',X-55,Y+w/2,L('쿼리 '+s.N+'개',''+s.N+' queries'),25,{angle:-90,fill:s.dark,weight:700})
     ];
   }
   const oneTitle=L('한 토큰은 몇 개의 점수를 만들까?','How many scores does one token produce?');
   const allTitle=L('모든 토큰이 한 번씩 쿼리가 된다','Every token takes a turn as the query');
+  // Only the perimeter moves. Leave every score of B in place when
+  // comparing matrix sizes, since A and B have different feature vectors.
+  const sizeFrame=(x,y,s)=>rect('size-frame',x,y,s.N*pitch,s.N*pitch,
+    {fill:'none',stroke:s.dark,strokeWidth:3});
+  const attentionHead=full=>top(chapter4,full?allTitle:oneTitle,null,'$QK^\\top$');
   const attended=full=>[
-    top(chapter4,full?allTitle:oneTitle,null,'$QK^\\top$'),
-    matrix(B,leftB,full),
+    attentionHead(full),
+    matrix(B,leftB,full),full&&sizeFrame(leftB,bottom(B),B),
     stamp('focus-id',82,292,full?L('B  /  전체 쿼리','B  /  ALL QUERIES'):L('B  /  주황색 토큰','B  /  ORANGE TOKEN'),full?B.dark:color.orangeInk),
     t('focus-text',80,386,full?L('쿼리마다 한 행이 생깁니다.\n행과 열의 수가 모두 N입니다.',
       'Each query adds one row.\nThere are N rows and N columns.'):
@@ -265,11 +276,14 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
   const matrixTitle=L('토큰 수가 늘면 행과 열이 함께 늘어난다','More tokens add both rows and columns');
   // The small square moves onto B, so paint it above B from the outset.
   const [smallSquare,...smallGrid]=matrix(A,leftA,true,true);
-  const compare=[
+  const scaleReference=[
     top(chapter5,matrixTitle,L('두 행렬은 같은 축척입니다. 정사각형의 넓이가 한 헤드의 점수 개수를 나타냅니다.',
       'Both matrices use the same scale. Each square’s area gives the score count for one head.'),'$N^2$'),
     rule('matrix-base',97,base+3,1500,base+3),
-    matrix(B,leftB,true,true),smallSquare,group('small-grid',smallGrid),
+    matrix(B,leftB,true,true)
+  ];
+  const compare=[
+    scaleReference,smallSquare,group('small-grid',smallGrid),sizeFrame(leftA,bottom(A),A),
     mid('comp-a',445,375,L('A    골조','A    Open frame'),32,{fill:A.dark,weight:650}),
     mid('comp-value-a',445,443,'$N = '+A.N+'$',42,{font:'mono',fill:A.dark,weight:700}),
     mid('ratio-number',777,550,'$\\approx '+factor+'\\times$',48,{weight:750,fill:color.ink}),
@@ -351,11 +365,14 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
     {target:['matching','delta','extra'],from:'compare',to:2230,stagger:100,label:'Difference'},
     {target:'takeaway',from:'compare',to:'end',label:'Token ratio'}
   ]};
-  const row={cues:{split:200,query:1030,dot:1540,read:2020},tracks:[
-    {target:qID(B,rank),from:'split',to:'query',label:'Copy query'},
+  const placeKeys=[attentionHead(false),matrix(B,leftB,false,false,true)];
+  const row={cues:{split:90,query:760,dot:1410,read:1870},tracks:[
+    {target:[qID(B,rank),'score-witness'],from:'split',to:'query',label:'Copy the orange key into its query row'},
+    {target:['focus-id','focus-text'],to:'query',label:'One query'},
+    {target:'row-guide',from:'query-180',to:'query+50',label:'Tracked token'},
     {target:'scoresB'+rank,from:'query',to:'dot',label:'All keys',ease:'linear'},
-    {target:['row-guide','score-witness'],from:'query-280',to:'query+50',label:'Tracked token'},
-    {target:['score-eqn','row-count'],from:'dot',to:'read',stagger:150,label:'Scores'},
+    {target:'score-eqn',from:'dot',to:'dot+300',label:'Dimensions'},
+    {target:'row-count',from:'dot+300',to:'read+120',label:'Scores'},
     {target:'takeaway',from:'read',label:'One row'}
   ]};
   const expand={cues:{rows:230,filled:1450,answer:1900},tracks:[
@@ -368,12 +385,26 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
     })),
     {target:'row-count',to:'rows',label:'Release row result'},
     {target:'score-eqn',from:'rows',to:1150,label:'Dimensions'},
+    {target:'size-frame',from:'filled',to:'answer',label:'Outline the score matrix'},
     {target:'score-count',from:'filled',to:'answer',label:'Score count'},
     {target:'takeaway',from:'answer-150',label:'Quadratic cost'}
   ]};
+  const compareAreas={
+    ...step(matrixTitle,compare,2450,{tracks:[
+      {target:['matrix-bgA','$small-grid','comp-a','comp-value-a'],to:435,label:'Fill the smaller matrix'},
+      {target:['comparison-a','comparison-b'],from:390,to:720,label:'Count the scores'},
+      {target:['ratio-arrow','ratio-number'],from:735,to:1110,stagger:90,label:'Compare the two counts'}
+    ]},[
+      {target:'size-frame',at:.5,equals:[445,base-A.N*pitch/2]},
+      {target:'ratio-number',at:.75,visible:false},{target:'ratio-number',after:'comparison-a'}
+    ]),
+    beats:[{at:.16,nodes:[scaleReference,sizeFrame(leftB,bottom(B),B)]},
+      {at:.5,nodes:[scaleReference,sizeFrame(leftA,bottom(A),A)]}]
+  };
   const area={cues:{fit:800,bands:1060,corner:1920,sum:2720},tracks:[
     {target:['ratio-arrow','ratio-number','comparison-a','comparison-b','comp-a','comp-value-a'],to:240,label:'Clear comparison'},
     {target:'$small-grid',to:230,label:'Keep the area of A'},
+    {target:'size-frame',to:230,label:'Release the outline'},
     {target:'matrix-bgA',from:230,to:'fit',label:'Fit the old square'},
     {target:['headline','subhead'],to:1040,label:'Compare areas'},
     {target:'area-label-A',from:700,to:980,label:'Old count'},
@@ -402,11 +433,18 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
           {target:'extra',equals:96},{target:'takeaway',after:'A-total'}]),
         beats:[{at:1-2490/3600,nodes:ranked}]
       }),
-      section('query-key',L('쿼리와 키의 모든 조합','All query–key pairs'),step(oneTitle,attended(false),2460,row,
-          [{target:'row-count',equals:'= 152'},{target:'row-count',after:'score-eqn'}]),
+      section('query-key',L('쿼리와 키의 모든 조합','All query–key pairs'),{
+        ...step(oneTitle,attended(false),3300,row,[
+          {target:'score-witness',at:[.14,1/3,.45,.56,1],distanceTo:qID(B,rank),equals:0},
+          {target:qID(B,rank),at:1/3,equals:[leftB+rank*pitch+(pitch-.27)/2,bottom(B)-15]},
+          {target:'scoresB'+rank,anchor:'right',at:[.25,.5,.75].map(t=>(1100+760+650*t)/3300),
+            equals:t=>[leftB+B.N*pitch*(3300*t-1860)/650,bottom(B)+(rank+.5)*pitch]},
+          {target:'score-eqn',at:.75,visible:false},{target:'row-count',equals:'= 152',after:'score-eqn'}]),
+        beats:[{at:1/3,nodes:placeKeys}]
+      },
         step(allTitle,attended(true),2270,expand,
           [{target:'score-eqn',contains:'{queries}{152}'},{target:'score-count',at:.5,visible:false},{target:'score-count',contains:'23{,}104'}])),
-      section('comparison',L('형상별 연산량 비교','Comparing the work'),step(matrixTitle,compare,1440),
+      section('comparison',L('형상별 연산량 비교','Comparing the work'),compareAreas,
         step(partitionTitle,partition,3660,area,[{target:'bands-eqn',contains:'=10{,}752'},
           {target:'corner-eqn',contains:'=9{,}216',after:'bands-eqn'},
           {target:'score-delta',contains:'=19{,}968',after:'corner-eqn'},{target:'takeaway',after:'score-delta'}]),

@@ -105,8 +105,16 @@ export default function flashAttention({rect, text, numberText, path, line, circ
   const matrScene={
     id:'shape',eyebrow:'02    /    ATTENTION',title:copy('One intermediate matrix is '+full/out+'× the size of the output','중간 행렬 하나가 출력보다 '+full/out+'배 큽니다'),
     subtitle:copy('One head processes '+num(N)+' tokens. Each query Q, key K and value V has $d='+d+'$ components.','한 헤드에서 토큰 '+num(N)+'개를 처리합니다. Q는 쿼리, K는 키, V는 값이며 각 벡터의 차원 d는 '+d+'입니다.'),
-    steps:[step(shapes(),copy('Each FP16 entry takes two bytes. S and P have '+num(N*N)+' entries each.','FP16은 원소당 2바이트입니다. 점수 S와 확률 P에는 각각 '+num(N*N)+'개 원소가 들어갑니다.'),1650,{
-      beats:[{at:.51,caption:'',subtitle:'',nodes:[flat(S,0,575,398,325),flat(P,1,1125,580,325)]}]
+    steps:[step(shapes(),copy('Each FP16 entry takes two bytes. S and P have '+num(N*N)+' entries each.','FP16은 원소당 2바이트입니다. 점수 S와 확률 P에는 각각 '+num(N*N)+'개 원소가 들어갑니다.'),2520,{
+      captionAt:.85,
+      beats:[{at:.4,title:copy('How much space do S and P need?','중간 행렬의 크기는 얼마일까요?'),
+        subtitle:'',nodes:[flat(S,0,575,398,325),flat(P,1,1125,580,325)]}],
+      timeline:{tracks:[
+        {target:many(3,i=>'shape-dim'+i),from:280,to:670,label:'Read the matrix dimensions'},
+        {target:many(3,i=>'shape-bytes'+i),from:625,to:945,label:'Count two bytes per entry'},
+        {target:'@title',from:845,to:1480,label:'Compare with the output'}
+      ]},expect:[{target:'shape-bytes0',equals:'32 MiB'},{target:'shape-bytes2',equals:'1 MiB'},
+        {target:'@title',after:'shape-bytes2'}]
     })]
   };
 
@@ -114,6 +122,8 @@ export default function flashAttention({rect, text, numberText, path, line, circ
   // A stop in the lower lane is one HBM write. Returning upward is a read.
   const xs=[314,539,764,989,1214], upper=397, lower=652;
   const operations=[copy('Scores','점수 계산'),copy('Softmax','소프트맥스'),copy('Weighted sum','값의 가중합')];
+  const rim=points=>path('tile-rim','M '+points.map(p=>p.join(' ')).join(' L ')+' Z',
+    {fill:'none',stroke:gold,strokeWidth:3});
   function route(progress,fused=false){
     const y=i=>fused||i%2===0?upper:lower;
     const cell=(id,k,i,size=108,opacity=1)=>flat(id,k,xs[i],y(i),size,{opacity});
@@ -152,32 +162,55 @@ export default function flashAttention({rect, text, numberText, path, line, circ
       !fused&&progress<=2&&cell(S,0,progress),
       !fused&&progress>=3&&cell(P,1,progress),
       fused&&[cell('shadow-s-',0,1,86,1),cell('shadow-p-',1,3,86,1),
+        rim([[-49,-49],[49,-49],[49,49],[-49,49]].map(([u,v])=>[xs[1]+u,upper+v])),
         C('fused-label',765,527,copy('One GPU kernel','하나의 GPU 커널'),24,mint,bold),
         C('no-copy',760,644,copy('Neither full matrix goes to HBM.','전체 S와 P를 HBM에 저장하지 않습니다.'),33,ink,bold),
         C('still-copy',760,704,copy('We still read Q, K, V and write O.','입력 Q, K, V를 읽고 출력 O를 쓰는 작업은 남습니다.'),24,muted)]
     ];
   }
+  // Book a matrix only when it reaches the next memory boundary.
+  const leg=(prefix,ms)=>({tracks:[
+    {target:many(64,i=>prefix+i),to:ms*.84,label:'Move one matrix'},
+    {target:'io',from:ms*.70,to:ms,label:'Count the arriving transfer'}
+  ]});
   const baseline={
     id:'roundtrips',eyebrow:'03    /    GLOBAL MEMORY',title:copy('Separate kernels send S and P to memory and back','커널을 나누면 S와 P가 한 번씩 왕복합니다'),
     subtitle:copy('Three kernels exchange data through high-bandwidth memory (HBM), which is slower than on-chip memory.','이 구현에서는 세 커널이 GPU 메모리(HBM)를 거쳐 중간값을 주고받습니다. HBM은 칩 내부 메모리보다 대역폭이 낮습니다.'),
     steps:[
       step(route(0),copy('Each square represents a full matrix. The hardware processes it in smaller pieces.','정사각형은 합산할 데이터 전체를 나타냅니다. 실제로는 작은 조각씩 처리합니다.'),1120),
       step(route(2),copy('The first kernel writes S to HBM. The next reads it back. That costs '+count(2)+'.','점수 행렬 S를 HBM에 쓰고, 다음 커널에서 다시 읽습니다. 합계는 '+count(2)+'입니다.'),1950,
-        {beats:[{at:.48,caption:'',nodes:route(1)}]}),
+        {captionAt:.83,beats:[{at:.48,nodes:route(1),timeline:leg(S,936)}],timeline:leg(S,1014),
+          expect:[{target:'io',at:.48,equals:'32 MiB'},{target:'io',equals:'64 MiB'}]}),
       step(route(4),copy('Writing and reading P brings us to '+count(4)+'. We count only the logical transfers of S and P.','P도 쓰고 읽으면 총 '+count(4)+'입니다. S와 P의 논리적 전송량만 합산한 값입니다.'),2250,
-        {beats:[{at:.2,caption:'',nodes:[route(2).flat(Infinity).filter(n=>n&&!n.id.startsWith(S)),flat(P,1,xs[2],upper,108)]},
-          {at:.60,caption:'',nodes:route(3)}]})
+        {captionAt:.85,beats:[{at:.2,nodes:[route(2).flat(Infinity).filter(n=>n&&!n.id.startsWith(S)),flat(P,1,xs[2],upper,108)]},
+          {at:.60,nodes:route(3),timeline:leg(P,900)}],timeline:leg(P,900),
+          expect:[{target:'io',at:.6,equals:'96 MiB'},{target:'io',equals:'128 MiB'}]})
     ]
   };
   const fusion={
     id:'fusion',eyebrow:'04    /    FLASHATTENTION',title:copy('Use each tile where you compute it','타일을 만든 자리에서 바로 사용합니다'),
     subtitle:copy('We fuse the three operations into one kernel. Each small matrix block, or tile, fits in shared memory and registers.','타일은 행렬의 작은 조각입니다. 공유 메모리와 레지스터에 들어가는 크기로 나누고 세 계산을 한 커널에 합칩니다.'),
-    steps:[step(route(4,true),copy('Softmax needs the whole row. How can we get the same answer with one tile at a time?','그런데 소프트맥스는 한 행 전체가 필요합니다. 타일만 보고 어떻게 정확한 값을 구할까요?'),1600)]
+    steps:[step(route(4,true),copy('Softmax needs the whole row. How can we get the same answer with one tile at a time?','그런데 소프트맥스는 한 행 전체가 필요합니다. 타일만 보고 어떻게 정확한 값을 구할까요?'),2420,{
+      captionAt:.86,timeline:{cues:{inside:1220,zero:1740},tracks:[
+        {target:'kernel',from:170,to:1050,label:'Combine the operations'},
+        {target:[...many(64,i=>'shadow-s-'+i),...many(64,i=>'shadow-p-'+i),...many(4,i=>'path'+i)],
+          from:105,to:'inside',label:'Keep both tiles on chip'},
+        {target:'fused-label',from:795,to:'inside'},
+        {target:['io','no-copy'],from:'inside',to:'zero',label:'Count the remaining matrix traffic'},
+        {target:'still-copy',from:'zero-160',to:2010,label:'Keep input and output traffic separate'},
+        {target:'tile-rim',from:'zero',to:2190,label:'Pick one score tile'}
+      ]},expect:[{target:'io',at:.5,equals:'128 MiB'},{target:'io',equals:'0 MiB'},
+        {target:'no-copy',at:.5,visible:false},{target:'@caption',after:'tile-rim'}]
+    })]
   };
 
   // A capacity illustration, not a measurement or a specific kernel's allocation.
+  const span=5.6,tiles=N/128,side=span/tiles;
+  // Pick the middle row on the actual top face. The 2D line in the next
+  // scene starts at the projected endpoints of this same 3D segment.
+  const row3d=[4,5].map(i=>[i*side,2.010,(1.5+.5/128)*side]);
   function workingSet(stage){
-    const near=stage===2, span=5.6, tiles=N/128, side=span/tiles;
+    const near=stage===2;
     const tile=[4.5*side,stage===0?.062:2.0,1.5*side];
     const cameras=[
       {yaw:29,pitch:43,distance:11.8,fov:35,target:[0,-.25,0]},
@@ -189,7 +222,8 @@ export default function flashAttention({rect, text, numberText, path, line, circ
         label:'32 by 32 tiles in one attention score matrix',objects:[
           !near&&box3d('scores',[0,0,0],[span,.097,span],{color:'#47b59d',grid:tiles}),
           !near&&rod3d('lift',[tile[0],.048,tile[2]],tile,.012,{color:gold}),
-          box3d('one-tile',tile,[side,.019,side],{color:gold,grid:128})
+          box3d('one-tile',tile,[side,.019,side],{color:gold,grid:128}),
+          near&&rod3d('picked-row',...row3d,.0014,{color:ink})
         ]}),
       // Retain the full-grid reading while pulling out a tile. Geometry
       // moves continuously, but no intermediate array shape is being measured.
@@ -212,10 +246,27 @@ export default function flashAttention({rect, text, numberText, path, line, circ
       {title:copy('Split the score matrix into 1,024 tiles','전체 점수 행렬을 1,024개 타일로 나눠 봅시다'),subtitle:copy('For this example we use 128 × 128 tiles. Actual tile sizes vary by implementation.','이 예시에서는 한 변이 128인 정사각형 타일을 가정합니다. 실제 타일 크기는 구현마다 다릅니다.')}),
     step(workingSet(2),copy('32 KiB covers one FP16 score tile. The full working set also includes Q, K, V and the running totals.','32 KiB는 FP16 점수 타일 하나를 저장할 때의 크기입니다. 전체 작업 메모리에는 Q, K, V와 누적 상태도 포함됩니다.'),2180,
       {title:copy('Only one tile of scores needs to stay on chip','한 번에 필요한 점수는 한 타일뿐입니다'),subtitle:copy('As we consume a tile, we keep a little state for each row. What changes when the next tile arrives?','점수 타일을 소비하면서 행마다 작은 누적 상태를 유지합니다. 다음 타일을 읽으면 어떤 값을 갱신해야 할까요?'),
-        expect:[{target:'cap-size',contains:'MiB'},{target:'tile-size',contains:'KiB'},
+        captionAt:.84,timeline:{tracks:[
+          {target:'working-set',channel:'camera',to:1090,label:'Close in on the lifted tile'},
+          {target:'working-set',channel:'objects',objects:['picked-row'],from:1050,to:1350,label:'Select one row'},
+          {target:['tile-label','tile-shape','tile-size'],from:500,to:975,stagger:125}
+        ]},expect:[{target:'cap-size',contains:'MiB'},{target:'tile-size',contains:'KiB',after:'tile-shape'},
           {target:'cap-shape',contains:'4096'},{target:'tile-shape',contains:'128'}],
-        beats:[{at:.37,caption:'',nodes:workingSet(1)}]})
+        beats:[{at:.37,nodes:workingSet(1)}]})
   );
+  // The schematic tile is an icon. Only the outline travels to the
+  // illustrative 128 × 128 footprint. The old transfer count clears first.
+  const fullGrid=workingSet(0)[0];
+  const footprint=[[4,1],[5,1],[5,2],[4,2]].map(([x,z])=>project3d(fullGrid,[x*side,.0715,z*side]));
+  fusion.steps[1]=bridge(fusion.steps[0],fusion.steps[1],{duration:2070,captionAt:.84,
+    expect:[{target:'working-set',object:'one-tile',at:.67,distanceTo:'tile-rim',equals:0,tolerance:1.5}],beats:[
+    {at:.67,take:['working-set','cap-label','cap-shape','cap-size','cap-rule'],nodes:[rim(footprint)],
+      timeline:{tracks:[
+        {target:'tile-rim',from:110,to:1340,label:'Locate this tile on the grid'},
+        {target:'working-set',from:355,to:1070,label:'Establish the full matrix'},
+        {target:['cap-label','cap-shape','cap-size','cap-rule'],from:710,to:1340}
+      ]}}
+  ]});
 
   // One query, four scalar components of V, split across two K/V tiles.
   const scores=[0,0,Math.log(2),0],values=[2,4,6,2];
@@ -292,7 +343,7 @@ export default function flashAttention({rect, text, numberText, path, line, circ
     ];
   }
   const onlineScene={
-    id:'online',eyebrow:'05    /    ONLINE SOFTMAX',title:copy('Keep three values from the first tile','첫 타일에서 세 가지 값만 남깁니다'),
+    id:'online',eyebrow:'05    /    ONLINE SOFTMAX',title:copy('Keep three values from Tile A','첫 타일에서 세 가지 값만 남깁니다'),
     subtitle:copy('Take one query and four keys split across two tiles. We’ll follow a single component of each value vector.','쿼리 하나와 키 네 개를 두 타일로 나눴습니다. 계산을 따라가기 위해 값 벡터 v에서 한 성분만 봅니다.'),
     steps:[
       step(online(0),copy('Keep the largest score m, the weight sum $\\ell$ and the weighted sum u. Save the division for last.','행마다 최댓값 m, 가중치 합 $\\ell$, 가중합 벡터 u를 보관합니다. 마지막 나눗셈은 미룹니다.')),
@@ -358,7 +409,7 @@ export default function flashAttention({rect, text, numberText, path, line, circ
     copy('The second factor has no i. It is the same for every entry in A.','두 번째 지수에는 i가 없습니다. A의 모든 항에 똑같이 곱해지는 값입니다.'),
     copy('Move the orange factor out. The green sum is the one we saved. The same argument works for u.','주황색 항을 합 밖으로 빼면 이미 저장한 민트색 합을 그대로 쓸 수 있습니다. 가중합 u에도 같은 원리가 적용됩니다.')
   ];
-  const titles=[copy('Why can we discard the previous tile?','이전 타일을 다시 읽지 않아도 되는 이유'),copy('Split the exponential to reveal a common factor','지수를 둘로 나누면 공통된 항이 보입니다'),copy('Pull the common factor outside the sum','공통된 항을 합 밖으로 꺼냅니다')];
+  const titles=[copy('Why can we discard the previous tile?','이전 타일을 다시 읽지 않아도 되는 이유'),copy('Split the exponential','지수를 둘로 나누면 공통된 항이 보입니다'),copy('Pull the common factor outside the sum','공통된 항을 합 밖으로 꺼냅니다')];
   onlineScene.steps.push(...titles.map((title,k)=>step(factorOut(k),captions[k],k===2?1900:1290,{
     title,captionAt:.82,...(k===2?{timeline:{cues:{lift:150,land:1580},tracks:[
       {target:'@title',to:1050,label:'Identify the factor'},
@@ -464,8 +515,13 @@ export default function flashAttention({rect, text, numberText, path, line, circ
     subtitle:copy('GPT-2 medium attention, forward and backward on one A100. Sequence length 1,024, 16 heads, $d=64$, batch size 64.','논문의 GPT-2 medium 어텐션 순전파와 역전파 실측값입니다. A100 한 대, 길이 1,024, 헤드 16개, $d=64$, 배치 64입니다.'),
     steps:[
       step(benchmark(false),copy('The baseline moved 40.3 GB through HBM and took 41.7 ms.','기본 구현은 HBM에서 40.3 GB를 읽고 썼고, 실행에 41.7 ms가 걸렸습니다.')),
-      step(benchmark(true),copy('Recomputing scores in the backward pass costs extra arithmetic. HBM traffic and runtime both fall.','역전파에서 점수를 다시 계산해 연산량은 늘었지만, HBM 이동량과 실행 시간은 함께 줄었습니다.'),1350,
-        {title:copy('Less traffic cuts runtime from 41.7 ms to 7.3 ms','메모리 이동량이 줄면서 41.7 ms가 7.3 ms로 단축됐습니다')})
+      step(benchmark(true),copy('Recomputing scores in the backward pass costs extra arithmetic. HBM traffic and runtime both fall.','역전파에서 점수를 다시 계산해 연산량은 늘었지만, HBM 이동량과 실행 시간은 함께 줄었습니다.'),2540,
+        {captionAt:.87,timeline:{cues:{land:1230,read:1550},tracks:[
+          {target:many(3,i=>'measure'+i+'-1'),from:100,to:'land',label:'Compare on the same three scales'},
+          {target:many(3,i=>'val'+i+'-1'),from:'land-80',to:'read',label:'Read the three measurements'},
+          {target:['speed-label','speed','speed-suffix'],from:'read',to:2030,label:'Divide the measured times'},
+          {target:'@title',from:'read-100',to:2300}
+        ]},title:copy('Less traffic cuts runtime from 41.7 ms to 7.3 ms','메모리 이동량이 줄면서 41.7 ms가 7.3 ms로 단축됐습니다')})
     ]
   };
   function finale(){
@@ -490,9 +546,10 @@ export default function flashAttention({rect, text, numberText, path, line, circ
   }
   // The row we lift from the tile becomes the first row of the toy example.
   // Its two scores illustrate the update, not values read from a real kernel.
-  const close=workingSet(2)[0],side=5.6/(N/128);
-  const rowEnds=[4,5].map(i=>project3d(close,[i*side,2.010,1.5*side]));
-  onlineScene.steps[0]=bridge(fusion.steps.at(-1),onlineScene.steps[0],{duration:2190,beats:[
+  const close=workingSet(2)[0];
+  const rowEnds=row3d.map(p=>project3d(close,p));
+  onlineScene.steps[0]=bridge(fusion.steps.at(-1),onlineScene.steps[0],{duration:2190,
+    expect:rowEnds.map((equals,i)=>({target:'tile-line-0',anchor:i?'end':'start',at:.32,equals})),beats:[
     {at:.32,keep:['working-set','cap-label','cap-size','cap-shape'],caption:'',
       nodes:[line('tile-line-0',...rowEnds[0],...rowEnds[1],{stroke:ink,strokeWidth:7})]},
     {at:.61,keep:['working-set'],caption:copy('Zoom in on one row. Split the four keys into two tiles.','한 행의 계산만 남기고, 키 네 개를 두 타일로 나눠 봅시다.'),
@@ -533,7 +590,9 @@ export default function flashAttention({rect, text, numberText, path, line, circ
   });
   benchScene.steps[1].expect=[
     {target:'val2-0',equals:41.7}, {target:'val2-1',equals:7.3},
-    {target:'speed',equals:5.7,tolerance:.01}
+    {target:'measure2-1',at:1230/2540,anchor:'right',equals:[370+718*7.3/45,659]},
+    {target:'speed',at:.55,visible:false},{target:'speed',equals:5.7,tolerance:.01,after:'val2-1'},
+    {target:'@caption',after:'speed'}
   ];
   // Independent checks for the hand-worked row and its final quotient.
   onlineScene.steps[3].expect=[{target:'result-eq',contains:'{10}'},

@@ -8,7 +8,7 @@ const appearance={
   '#485970':'line',
   '#65758f':['#77868f','#768c99']
 };
-export default ({math,tex,text,numberText,line,circle})=>{
+export default ({math,tex,text,numberText,line,circle,expr})=>{
   const L=(ko,en)=>({ko,en}), gold='#ffc36f',mint='#67e5cb',gray='#a6b5c9';
   const title=L('두 점수에 5를 더하면 확률은?', 'Add five to both scores. What changes?');
   // Keep numerator and denominator scores distinct even when they print
@@ -24,7 +24,7 @@ export default ({math,tex,text,numberText,line,circle})=>{
   ];
   const probability=(a,b)=>Math.exp(a)/(Math.exp(a)+Math.exp(b));
   if(Math.abs(probability(2,1)-probability(7,6))>1e-12)throw Error('Check scores');
-  const headlines=[title,L('두 점수가 함께 움직입니다.', 'Both scores move together.'),
+  const headlines=[title,L('같은 양만큼 옮깁니다.', 'One offset moves the pair.'),
     L('새 지수를 원래 점수와 5로 나눠 씁니다.', 'Write each exponent as the old score plus five.'),
     L('분자와 분모에 같은 인수가 생깁니다.', 'The same factor appears above and below.'),
     L('확률을 결정하는 건 두 점수의 차이입니다.', 'Only the gap between the two scores matters.')];
@@ -35,37 +35,59 @@ export default ({math,tex,text,numberText,line,circle})=>{
     L('지수의 덧셈을 곱셈으로 풀면 위아래에서 같은 값을 약분할 수 있습니다.', 'Turn addition in each exponent into multiplication, then cancel the shared factor.'),
     L('7과 6에서 5를 빼면 처음의 2와 1입니다. 두 점수의 차이도, 확률도 그대로입니다.', 'Subtract five from 7 and 6 to recover 2 and 1. The gap and the probability stay the same.')
   ];
-  function drawing(k){
-    const x=i=>224+144*i;
-    const start=k>0&&k<4?6:1;
+  // Keep the formula true between integer scores. During the translation
+  // show the same offset c in all three exponents and read it on the axis.
+  const x=i=>224+144*i;
+  const score=i=>expr.add(1+i,'shift');
+  const position=i=>expr.add(224,expr.mul(144,score(i)));
+  function drawing(k,moving=false){
     return [
       math('lhs',511,395,tex`p_1=`,{size:74,align:'end'}),
-      math('ratio',789,395,wide[k],{align:'middle',size:82,maxWidth:500,morph:true,
+      math('ratio',789,395,moving?wide[2].replaceAll('+5','+c'):wide[k],{align:'middle',size:82,maxWidth:500,morph:true,
         ...(k===2?{termFrom:{top:'first',denA:'left',denB:'right'}}:{}),
         ...(k===3?{termFrom:{common:['denA','denB']}}:{})}),
+      moving&&numberText('offset',789,218,0,{prefix:'c = ',precision:2,size:33,fill:gold,align:'middle',bind:{number:'shift'}}),
       math('rhs',1080,395,tex`\approx ${probability(2,1).toFixed(3)}`,{size:72,fill:mint}),
       line('axis',x(0),687,x(8),687,{stroke:'#485970',strokeWidth:2}),
       ...Array.from({length:9},(_,j)=>[
         line('tick'+j,x(j),679,x(j),698,{stroke:'#65758f',strokeWidth:2}),
         text('n'+j,x(j),735,j,{align:'middle',size:24,fill:gray,font:'mono'})]),
-      line('gap',x(start),687,x(start+1),687,{stroke:mint,strokeWidth:5}),
-      ...[0,1].map(i=>circle('point'+i,x(start+i),687,13,{fill:i?mint:'#f3f4fc',stroke:'#0d1421',strokeWidth:3})),
-      ...[0,1].map(i=>numberText('reading'+i,x(start+i),618,start+i,
-        {precision:1,align:'middle',size:27,font:'mono',fill:i?mint:'#f3f4fc'})),
-      math('delta',x(start+.5),564,tex`\Delta=1`,{align:'middle',size:36,fill:mint})
+      line('gap',0,687,0,687,{stroke:mint,strokeWidth:5,bind:{x1:position(0),x2:position(1)}}),
+      ...[0,1].map(i=>circle('point'+i,0,687,13,{bind:{x:position(i)},fill:i?mint:'#f3f4fc',stroke:'#0d1421',strokeWidth:3})),
+      ...[0,1].map(i=>numberText('reading'+i,0,618,0,
+        {bind:{x:position(i),number:score(i)},precision:2,align:'middle',size:27,font:'mono',fill:i?mint:'#f3f4fc'})),
+      math('delta',0,564,tex`\Delta=1`,{align:'middle',size:36,fill:mint,bind:{x:position(.5)}})
     ];
   }
+  const translate={
+    duration:3000,captionAt:.85,beats:[
+      {at:.24,nodes:drawing(1,true),params:{shift:0}},
+      {at:.72,nodes:drawing(1,true),params:{shift:5},timeline:{tracks:[
+        {target:'@param.shift',ease:'linear',label:'Move the scores together'}
+      ]}}
+    ],timeline:{tracks:[{target:'ratio',to:680,label:'Substitute the new scores'}]}
+  };
+  const checks=[{target:'rhs',contains:'0.731'},{target:'delta',contains:'=1'}];
+  const movingChecks=[.36,.48,.60].flatMap((at,i)=>{
+    const offset=(i+1)*1.25;
+    return [
+      {target:'offset',at,equals:offset,tolerance:.005},
+      {target:'ratio',at,contains:'+c'},
+      {target:'point0',at,equals:[368+144*offset,687]},
+      {target:'point1',at,equals:[512+144*offset,687]},
+      {target:'gap',anchor:'end',at,distanceTo:'point1',equals:0}
+    ];
+  });
   return {title,appearance,lang:'en',languages:['en','ko'],theme:{bg:'#0d1421',accent:mint,accent2:gold},
     scenes:[{id:'shift',title,eyebrow:'SOFTMAX    /    SHIFT INVARIANCE',steps:wide.map((_,i)=>({
-      title:headlines[i],caption:captions[i],nodes:drawing(i),
-      expect:[{target:'rhs',contains:'0.731'},{target:'delta',contains:'=1'}],
-      duration:i===1?2430:1840,...(i?{captionAt:.76,timeline:{
-        cues:i===1?{move:190,exponents:1010,read:1800}:{rewrite:310,read:1300},
+      title:headlines[i],caption:captions[i],nodes:drawing(i),params:{shift:i>0&&i<4?5:0},
+      expect:i===1?[...checks,...movingChecks]:checks,
+      ...(i===1?translate:i?{duration:i===4?2420:1840,captionAt:.82,timeline:{
+        cues:{rewrite:120,read:1190},
         tracks:[
-          {target:'@title',to:930,label:'Question'},
-          {target:'ratio',from:i===1?'exponents':'rewrite',to:'read',label:['','Exponents','Split','Factor','Cancel'][i]},
-          ...([1,4].includes(i)?[{target:['gap','point0','point1','reading0','reading1','delta'],from:i===1?'move':'rewrite',to:i===1?'exponents':'read',
-            label:'Translate together',ease:[.37,0,.24,1]}]:[])
+          {target:'@title',from:i===4?'read':0,to:i===4?2140:930,label:'Explain the change'},
+          {target:'ratio',from:'rewrite',to:'read',label:['','','Split','Factor','Cancel'][i]},
+          ...(i===4?[{target:'@param.shift',from:'read',to:2080,label:'Return to the original scores'}]:[])
         ]}}:{})
     }))}]};
 };

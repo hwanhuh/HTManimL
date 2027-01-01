@@ -2,7 +2,7 @@
 // A Physics-based View of Generative Models” (10 August 2025), sections 3–5, 7.
 // The Gaussian shift, trajectories, action comparison and artwork below
 // are a worked example created for this talk. No trained model or measured data.
-// Build with htmaniml 1.0.0 or newer.
+// Build with htmaniml 1.2.1 or newer.
 import {readFileSync} from 'node:fs';
 const asset = name => new URL('./flow-matching/'+name,import.meta.url);
 const tr = (en,ko) => ({en,ko});
@@ -271,6 +271,11 @@ export default function({text,numberText,math,tex,line,polyline,circle,group,exp
     eq('sigma',332,sigma,36),
     eq('cov',420,tex`\operatorname{Cov}(V,X_t)=2t-1`,33),
     rule(505),eq('mean',600,meanslope,35,blue,{morph:false})];
+  // The forecast starts at the tip of the very first velocity arrow.
+  // Its ring follows that tip out to t=1, then stays for the ODE comparison.
+  const initial=(draw=1)=>[
+    P('initialLine',[at(0,2),at(1,1)],hot,3.5,{dash:'10 10',opacity:.55,draw}),
+    ring('badEnd',at(1,1),11,hot,{follow:'initialLine',opacity:draw===1?1:0})];
   const fieldScene=scene('velocity',3,tr('THE VELOCITY FIELD','속도장'),tr('What happens away from the crossing?','교점 밖에서는 어떻게 될까요?'),[
     stop([base(),field('half',.95),average(),point(),head(tr('Halfway through training paths','각 학습 경로의 중간 시각')),
       eq('mean',348,vEq,38,blue),eq('halfEq',451,tex`u_{1/2}(x)=1`,41,blue),rule(533),
@@ -288,7 +293,7 @@ export default function({text,numberText,math,tex,line,polyline,circle,group,exp
       {title:tr('The mean slope changes with time and position','시간과 위치에 따라 평균 기울기가 달라집니다'),
        timeline:{tracks:[...[4,6,3,7,2,8,1,9,0,10].map((k,i)=>({target:'$column'+k,from:100+93*i,to:865+93*i})),
          {target:'mean',from:990,to:2000}]}}),
-    stop([base(),field('all',.55),clock(0),vector('slope',0,2,-1,.20,hot,6),
+    stop([base(),field('all',.55),clock(0),initial(.2),vector('slope',0,2,-1,.20,hot,6),
       focus('bead0',at(0,2),12),head(tr('Start from the orange sample','주황색 샘플에서 출발')),
       eq('mean',366,meanslope,35,blue),rule(460),
       eq('u0',548,tex`u_0(2)=1-2=-1`,41,hot),
@@ -299,8 +304,6 @@ export default function({text,numberText,math,tex,line,polyline,circle,group,exp
 
   // For each sweep the tracer and its tangent share exactly the last
   // point of the growing polyline, including between authored poses.
-  const initial=()=>[P('initialLine',[at(0,2),at(1,1)],hot,3.5,{dash:'10 10',opacity:.55}),
-    ring('badEnd',at(1,1),11,hot)];
   const odeEq=tex`\dot Y_t=u_t(Y_t)`;
   const answerEq=tex`Y_t=t+2s_t`;
   // A single clock drives the whole sweep. The 41 vertices describe space,
@@ -340,7 +343,17 @@ export default function({text,numberText,math,tex,line,polyline,circle,group,exp
       focus('bead0',at(0,2),12),head(tr('One step of length 1','시간 간격이 1인 한 걸음')),
       eq('u0',347,tex`u_0(2)=-1`,42,hot),eq('euler',440,tex`2+1\cdot(-1)=1`,41,hot),
       rule(526),body(tr('Extending this first arrow\nleads to the old training partner.','처음 화살표를 그대로 연장하면\n처음 학습 쌍의 끝점에 닿습니다.'),627)],
-      tr('This is a numerical prediction. Can the velocity stay fixed for the entire trip?','한 걸음으로 계산한 예측값입니다. 이동하는 동안 속도는 계속 같을까요?'),1540),
+      tr('This is a numerical prediction. Can the velocity stay fixed for the entire trip?','한 걸음으로 계산한 예측값입니다. 이동하는 동안 속도는 계속 같을까요?'),2050,{
+        captionAt:.84,timeline:{cues:{land:1180},tracks:[
+          {target:'badEnd',to:330,label:'Pick up the first arrow'},
+          {target:'initialLine',channel:'draw',from:110,to:'land',label:'Extend a single Euler step'},
+          {target:'euler',from:'land',to:1530,label:'Read the prediction'},
+          {target:'explain',from:1370,to:1750}
+        ]},expect:[
+          {target:'initialLine',anchor:'end',distanceTo:'badEnd',at:[.19,.35,.51,.72],equals:0},
+          {target:'badEnd',at:.58,equals:[900,420]},{target:'euler',contains:'=1',afterDraw:'initialLine'},
+          {target:'@caption',after:'euler'}
+        ]}),
     stop([base(.7),field('all',.37),initial(),clock(0),measure,
       vector('slope',0,2,-1,.135,hot,6),focus('bead0',at(0,2),12),
       head(tr('Measure from the blue mean line','파란 평균선에서 거리 재기'),231),
@@ -415,19 +428,31 @@ export default function({text,numberText,math,tex,line,polyline,circle,group,exp
       rule(561),eq('checkLaw',640,lawEq,37,blue)
     ];
   }
-  const sweepAt=t=>({params:{t},derive,ease:'linear',expect:[
+  const sweepAt=t=>({params:{t},derive,ease:'linear',captionAt:.84,timeline:{tracks:[
+    {target:'@param.t',label:'Advance the whole distribution'},
+    {target:t===.5?'halfLaw':'endLaw',from:2050,to:2410,label:'Read the arriving distribution'},
+    {target:'@title',from:1460,to:2350,label:'Compare widths'},
+    ...(t===1?[{target:'halfLaw',to:320}]:[])
+  ]},expect:[
     {target:'bead0',at:[.1,.31,.5,.73,.9,1],equals:q=>{
       const u=t-.5*(1-q);
       return [178+722*u,513-93*(u+2*Math.hypot(u,1-u))];
     },tolerance:.05},
     {target:'sampleRoute',anchor:'end',distanceTo:'bead0',equals:0,at:[.17,.54,.91],tolerance:.05}
   ]});
+  // Reverse the actual solution, including its time reading, until the
+  // starting distribution can release all the other quantiles with it.
+  const rewind=sampleNodes.flat(Infinity).filter(n=>n&&/^(guide|tick|axis|source|goal|centerTime|time|origin|bead0|sampleRoute|solution)/.test(n.id));
   const cohort=scene('marginals',5,tr('PROBABILITY FLOW','확률 흐름'),tr('What happens to the other samples?','다른 샘플들은 어떻게 될까요?'),[
     stop(sweep(),tr('Start again with a whole bell of samples. Each dot marks a representative quantile.','종 모양 분포 전체에서 다시 출발합니다. 각 점은 분포의 한 분위수를 나타냅니다.'),2200,
-      {params:{t:0},derive,beats:[{at:.33,nodes:[base(),P('sampleRoute',trace(2),hot,5),ring('origin',at(0,2),10),
-        focus('bead0',at(1,3),12,hot,{follow:'sampleRoute'}),eq('solution',577,answerEq,41,hot)]},
-        {at:.68,nodes:[base(),P('sampleRoute',trace(2),hot,5,{draw:0}),
-          ring('origin',at(0,2),10),focus('bead0',at(0,2),12,hot,{follow:'sampleRoute'})]}]}),
+      {params:{t:0},derive,carryParams:['t'],captionAt:.8,beats:[{at:.68,nodes:rewind,
+        timeline:{tracks:[{target:'@param.t',from:220,to:1430,ease:'linear',label:'Run the same solution backward'}]}}],
+        expect:[
+          {target:'timeR',at:825/2200,equals:.5},
+          {target:'bead0',at:825/2200,equals:[539,513-93*(.5+Math.SQRT2)],tolerance:.05},
+          {target:'sampleRoute',anchor:'end',distanceTo:'bead0',at:[.19,.37,.55],equals:0,tolerance:.05},
+          {target:'bead0',at:.68,equals:[178,327]}
+        ]}),
     stop([sweep(),eq('halfLaw',724,tex`Y_{1/2}\sim\mathcal N(\tfrac12,\tfrac12)`,30,blue)],
       tr('The particles keep their order as the distribution contracts. Its midpoint variance is exactly one half.','분포가 좁아지는 동안 입자의 순서는 유지됩니다. 중간 시각의 분산은 정확히 절반입니다.'),2440,
       {title:tr('The same narrowing appears in the flow','흐름의 분포도 똑같이 좁아집니다'),...sweepAt(.5)}),
@@ -462,27 +487,42 @@ export default function({text,numberText,math,tex,line,polyline,circle,group,exp
   const energy=tex`\mathcal A=\frac12\int_0^1\mathbb E[\dot Q_t^{\,2}]\,dt`;
   const quantities=[1.5,action,.5];
   const names=[tr('Independent pairs','독립인 쌍'),tr('Mean velocity field','평균 속도장'),tr('Optimal transport','최적 수송')];
+  const bar=(i,draw)=>P('bar'+i,[[side,566+77*i],[side+469*quantities[i]/1.5,566+77*i]],[muted,blue,sea][i],9,{draw});
   function bars(n){
     return range(n).map(i=>{
       const y=540+77*i,c=[muted,blue,sea][i],v=quantities[i];
       return [T('barName'+i,side,y,names[i],23,c,{weight:650}),
         T('barVal'+i,1517,y,v.toFixed(3),23,c,{...end,weight:740}),
         L('barBack'+i,[side,y+26],[1517,y+26],light,8),
-        P('bar'+i,[[side,y+26],[side+469*v/1.5,y+26]],c,9)];
+        bar(i,1)];
     });
   }
+  // An empty trace establishes the origin of each bar. Never interpolate
+  // an action from the shape of its path or announce it before it lands.
+  cohort.steps.at(-1).nodes.push(bar(0,0));
+  const price=(i,start)=>({
+    captionAt:.87,
+    timeline:{tracks:[
+      {target:'calculation',from:180,to:start,label:'Evaluate the action'},
+      {target:['barName'+i,'barBack'+i],from:start-350,to:start},
+      {target:'bar'+i,channel:'draw',from:start,to:start+630,label:'Compare on the shared scale'},
+      {target:'barVal'+i,from:start+635,to:start+935,label:'Read the action'},
+      {target:'@title',from:i?start+345:0,to:i?start+1060:1040}
+    ]},expect:[{target:'barVal'+i,equals:[1.5,.715][i],afterDraw:'bar'+i},
+      {target:'@caption',after:'barVal'+i}]
+  });
   const costScene=scene('action',6,tr('KINETIC ACTION','운동 에너지와 작용'),tr('How costly is a straight training path?','직선 학습 경로의 비용은 얼마나 될까요?'),[
     stop([base(),bundle('pairs'),head(tr('Cost for a random path','무작위 경로의 비용'),226),
       eq('energy',320,energy,37),eq('calculation',427,tex`\tfrac12\mathbb E[V^2]=\tfrac12(1^2+2)`,33,hot),
-      rule(484),bars(1),
+      rule(484),bars(1),bar(1,0),
       body(tr('A constant speed can still be high.\nThe independent pairs often cross.','일정한 속력도 클 수 있습니다.\n독립으로 뽑은 쌍은 자주 엇갈립니다.'),677)],
-      tr('Integrate half the mean squared speed over time. The slope of a training pair has mean 1 and variance 2.','한 단위 시간 동안 평균 제곱 속력의 절반을 적분합니다. 학습 쌍의 기울기는 평균 1, 분산 2입니다.'),2000),
+      tr('Integrate half the mean squared speed over time. The slope of a training pair has mean 1 and variance 2.','한 단위 시간 동안 평균 제곱 속력의 절반을 적분합니다. 학습 쌍의 기울기는 평균 1, 분산 2입니다.'),2250,price(0,1020)),
     stop([base(),bundle('flow'),head(tr('Cost along the ODE','ODE를 따른 비용'),226),
       eq('energy',320,energy,37),
       eq('calculation',426,tex`\frac12\!\int_0^1\!(1+\dot s_t^2)\,dt=\frac32-\frac\pi4`,32,blue,{morph:false}),
       rule(484),bars(2),eq('speed',733,tex`\dot Y_t=1+\dot s_t Z`,33,blue)],
-      tr('Averaging velocities removes the conditional variance. The resulting curved trajectories cost less on average.','속도를 평균내면 조건부 분산만큼 제곱 속력이 줄어듭니다. 그래서 이 곡선 궤적들의 평균 비용이 더 낮습니다.'),1910,
-      {title:tr('The curved flow costs less','곡선 흐름의 비용이 더 낮습니다')}),
+      tr('Averaging velocities removes the conditional variance. The resulting curved trajectories cost less on average.','속도를 평균내면 조건부 분산만큼 제곱 속력이 줄어듭니다. 그래서 이 곡선 궤적들의 평균 비용이 더 낮습니다.'),2300,
+      {...price(1,1090),title:tr('The curved flow costs less','곡선 흐름의 비용이 더 낮습니다')}),
     stop([base(),bundle('flow'),head(tr('Any path between these laws','두 분포를 연결하는 임의의 경로'),226),
       eq('energy',320,energy,37),
       eq('bound',431,tex`\mathcal A\geq \tfrac12\big(\mathbb E[Q_1-Q_0]\big)^2`,32,sea),
@@ -494,18 +534,24 @@ export default function({text,numberText,math,tex,line,polyline,circle,group,exp
     stop([base(),bundle('flow'),head(tr('A new coupling','새로운 결합 분포')),
       eq('newpair',343,tex`(Y_0,Y_1)=(\term{start}{Z},\term{end}{Z+1})`,37),
       eq('paired',444,tex`2\ \longrightarrow\ 3`,45,hot),
-      rule(512),body(tr('Keep both endpoints. Draw a new\nstraight path between them.','두 끝점을 고정하고 그 사이를\n새로운 직선으로 잇습니다.'),627)],
+      rule(484),bars(2),bar(2,0),eq('floor',733,tex`\mathcal A\geq\tfrac12\cdot1^2=0.5`,33,sea)],
       tr('Reflow uses the solved endpoint pairs as new training data. Here each endpoint is one unit above its start.','리플로우는 ODE로 구한 양 끝점을 새 학습 쌍으로 씁니다. 이 예제에서는 도착점이 시작점보다 한 칸 높습니다.'),1440),
     stop([base(),bundle('ot',true),head(tr('Displacement interpolation','변위 보간'),226),
       eq('newpair',316,tex`B_t=(1-t)\term{start}{Z}+t(\term{end}{Z+1})`,36),
       eq('straight',416,tex`B_t=Z+t,\quad \dot B_t=1`,37,sea),
       rule(484),bars(3)],
-      tr('Every sample now moves at velocity 1. This achieves the lower bound and solves the quadratic transport problem.','모든 샘플의 속도가 1입니다. 하한을 달성하므로 제곱 거리 비용의 최적 수송이 됩니다.'),2300,
-      {title:tr('A constant velocity reaches the lower bound','일정한 속도로 하한에 도달합니다'),
+      tr('Every sample now moves at velocity 1. This achieves the lower bound and solves the quadratic transport problem.','모든 샘플의 속도가 1입니다. 하한을 달성하므로 제곱 거리 비용의 최적 수송이 됩니다.'),2700,
+      {captionAt:.88,title:tr('A constant velocity reaches the lower bound','일정한 속도로 하한에 도달합니다'),
        timeline:{cues:{arrive:1520},tracks:[
          {target:'newpair',from:0,to:1070,label:'Reuse both endpoints'},
          {target:'straight',from:780,to:'arrive',label:'Simplify the new path'},
-         {target:['barName2','barVal2','bar2','barBack2'],from:'arrive',to:2300,label:'Compare actions'}]}}),
+         {target:'floor',from:740,to:'arrive'},
+         {target:['barName2','barBack2'],from:1250,to:1650},
+         {target:'bar2',channel:'draw',from:'arrive',to:2110,label:'Compare actions'},
+         {target:'barVal2',from:2110,to:2400,label:'Match the lower bound'},
+         {target:'@title',from:1450,to:2470}]},
+       expect:[{target:'barVal2',equals:.5,afterDraw:'bar2'},{target:'@caption',after:'barVal2'},
+         {target:'origin',at:[.25,.5,.75],equals:[178,327]},{target:'bead0',at:[.25,.5,.75],equals:[900,234]}]}),
     stop([base(),bundle('ot',true),bell(.5,1,plot,1,'optimalBell',sea),
       bell(.5,s(.5),plot,-1,'formerBell',blue),
       head(tr('The midpoint tells them apart','중간 분포가 보여 주는 차이')),

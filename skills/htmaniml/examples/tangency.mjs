@@ -20,7 +20,7 @@ export default ({expr,parametric,path,line,polyline,circle,text,math,numberText}
       line('spoke',0,0,0,0,{stroke:'$ink',strokeWidth:1,bind:{to:point}}),
       circle('center',0,0,2.2,{fill:'$ink'}),
       text('origin',0,12,'O',{align:'middle',size:10,weight:650}),
-      polyline('square',[],{stroke:'$accent2',strokeWidth:.9,bind:{points:[
+      polyline('square',[],{stroke:'$accent2',strokeWidth:proof?1.65:.95,bind:{points:[
         add(point,inward),add(point,inward,along),add(point,along)]}}),
       nodes,text('label',0,0,'P',{align:'middle',size:11,weight:750,fill:'$accent',
         bind:{position:add(point,mul(14,normal('theta')))}}),
@@ -30,7 +30,7 @@ export default ({expr,parametric,path,line,polyline,circle,text,math,numberText}
       ]:[read('radius',L('Radius','반지름'),345,'radius'),read('angle',L('Sweep','회전각'),450,'degrees','°')],
       line('rule',1110,523,1470,523,{fixed:true,stroke:'$line',strokeWidth:2}),
       text('key',1110,596,L('Tangent at P','점 P에서의 접선'),{fixed:true,size:32,fill:'$accent2',weight:650}),
-      text('relation',1110,646,L('Perpendicular to OP','반지름 OP와 수직'),{fixed:true,size:28})
+      text('relation',1110,646,proof?L('Perpendicular to OP','반지름 OP와 수직'):L('Watch the small square','작은 사각형을 보세요'),{fixed:true,size:28})
     ]});
   const at=[.08,.31,.499,.5,.501,.72,.92];
   // Compute expected *screen* positions independently of the point helper.
@@ -68,7 +68,10 @@ export default ({expr,parametric,path,line,polyline,circle,text,math,numberText}
         {target:'@param.degrees',from:420,to:2070,ease:'linear'},
         {target:['radius','radius-label','angle','angle-label'],to:310},
         {target:'circle-law',from:350,to:700},
-        {target:'product',from:1310,to:1710}
+        // The geometric witness cues the zero in the equation.
+        {target:'square',from:900,to:1300},
+        {target:'product',from:1250,to:1690},
+        {target:'relation',from:1680,to:1990}
       ]},
       expect:[{target:'rim-marker',at,equals:t=>{
         const a=(25+105*Math.max(0,Math.min(1,(t*2600-420)/1650)))*Math.PI/180;

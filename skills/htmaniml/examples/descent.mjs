@@ -56,10 +56,11 @@ export default ({text,line,math,tex,circle,numberText,group,view3d,surface3d,sph
     [tex`-1<1-8\eta<0`,tex`\frac18<\eta<\frac14`],
     [tex`f_8(0.22)\approx ${f(trace[N]).toFixed(3)}`,tex`f_8(0.125)\approx ${f(controlled[N]).toFixed(3)}`]
   ];
-  function chart(i,points){
+  const prior='#acc7de';
+  function chart(i,points,compare){
     // Both runs use the same zero line and vertical scale. Connect successive
     // iterates one segment at a time. The head follows the moving 3D point.
-    const previous=points===controlled;
+    const second=points===controlled, firstStep=compare?N:i;
     const xy=(path,j)=>[727+74*j,839-30*path[j][1]];
     const path=(samples,n,id,c)=>Array.from({length:N},(_,j)=>{
       const a=xy(samples,Math.min(j,n)),b=xy(samples,Math.min(j+1,n));
@@ -70,25 +71,30 @@ export default ({text,line,math,tex,circle,numberText,group,view3d,surface3d,sph
       line('zero',702,839,1345,839,{stroke:muted,dash:'5 7',strokeWidth:1.6}),
       A('origin',683,838,tex`0`,21,{fill:muted,align:'end'}),
       group('samples',[
-        path(trace,previous?N:i,'first',previous?'#acc7de':gold),
-        previous&&path(controlled,i,'second',gold),
-        circle('z-head',...xy(points,i),7.5,{fill:gold,stroke:'$bg',strokeWidth:2.8}),
-        numberText('z-value',434,832,points[i][1],{prefix:'$z =$ ',fill:gold,precision:3,size:27,font:'mono'})
+        path(trace,firstStep,'first',compare?prior:gold),
+        circle('z-head',...xy(trace,firstStep),7.5,{fill:compare?prior:gold,stroke:'$bg',strokeWidth:2.8}),
+        compare&&path(controlled,i,'second',gold),
+        compare&&circle('control-head',...xy(controlled,i),7.5,{fill:gold,stroke:'$bg',strokeWidth:2.8}),
+        numberText(second?'control-z':'z-value',434,832,points[i][1],{
+          prefix:'$z =$ ',fill:compare&&!second?prior:gold,precision:3,size:27,font:'mono'})
       ]),
       T('steps',1510,839,L('반복 횟수','Iteration'),22,{align:'end',fill:muted})
     ];
   }
-  function graph(i,points,cam){
+  function graph(i,cam,compare){
+    const points=compare?controlled:trace;
     const objects=[curve,
       sphere3d('min',[0,-.728,0],.075,{color:'#ffffff'}),
-      sphere3d('current',pos(points[i],.19),.125,{color:gold})];
+      sphere3d('current',pos(trace[compare?N:i],.19),.125,{color:compare?prior:gold})];
     // Keep the high-rate path in place and draw the controlled run over it.
     // The old line keeps its IDs, including while the camera returns overhead.
-    const compare=points===controlled;
+    // Start a second marker at k=0. Never fly the completed iterate back
+    // up the valley or draw a fictitious segment between the two runs.
+    if(compare)objects.push(sphere3d('control-current',pos(controlled[i],.19),.125,{color:gold}));
     if(compare)for(let j=1;j<=N;j++){
       const a=pos(trace[j-1],.135),b=pos(trace[j],.135);
-      objects.push(rod3d('segment'+j,a,b,.019,{color:'#acc7de'}),
-        sphere3d('sample'+j,a,.048,{color:'#acc7de'}));
+      objects.push(rod3d('segment'+j,a,b,.019,{color:prior}),
+        sphere3d('sample'+j,a,.048,{color:prior}));
     }
     for(let j=1;j<=N;j++){
       const a=pos(points[j-1],.135),b=pos(points[j],.135);
@@ -109,7 +115,7 @@ export default ({text,line,math,tex,circle,numberText,group,view3d,surface3d,sph
         ?[copy[s][0],L('같은 출발점에서 다시 시작합니다.\n이번에는 z가 어디에 도착할까요?', 'Restart at the same point.\nWhere will the first step put z?')]
         :copy[s];
     return [
-      graph(i,points,cam),
+      graph(i,cam,s>=3),
       T('chapter',80,66,'OPTIMIZATION     /     GRADIENT DESCENT',21,{font:'mono',fill:sea,tracking:1.4}),
       T('mode',1510,66,s===3||s===5?L('$\\eta=0.125$    /    이전 경로  0.22','$\\eta=0.125$    /    PREVIOUS  0.22'):'$\\eta=0.22$',20,{font:'mono',align:'end',fill:muted}),
       line('top',80,108,1520,108,{stroke:'$line',strokeWidth:1.5}),
@@ -117,16 +123,17 @@ export default ({text,line,math,tex,circle,numberText,group,view3d,surface3d,sph
       T('explain',82,413,explain,27,{fill:muted,lineHeight:43,maxWidth:530}),
       A('equation',83,532,eq[s][0],s===5?44:40,{morph:false,fill:s===5?'#acc7de':ink,maxWidth:508}),
       A('update',83,654,s===3&&i===0?update('0.875','(1-8\\eta)'):eq[s][1],
-        s===4?53:40,{morph:s===1||s===4||s===5?false:true,fill:s===4||s===5?gold:ink,maxWidth:518}),
+        s===4?53:40,{morph:s===1||s===4||s===5?false:true,fill:s===4?prior:s===5?gold:ink,maxWidth:518}),
       line('bottom',80,777,1520,777,{stroke:'$line',strokeWidth:1.5}),
-      A('readout',80,831,tex`k=${i}\qquad f=${f(points[i]).toFixed(3)}`,29,{fill:gold,morph:false}),
-      ...chart(i,points)
+      A('readout',80,831,tex`k=${i}\qquad f=${f(points[i]).toFixed(3)}`,29,{fill:s===4?prior:gold,morph:false}),
+      ...chart(i,points,s>=3)
     ];
   }
   function view(s,i,cam){
     const change=s===3||s===5;
     const verify=s===1?[{target:'update',contains:'-0.76'}]:
-      s===3?[{target:'z-value',equals:1.25}]:
+      s===3?[{target:'control-z',equals:1.25},{target:'control-head',equals:[727,801.5]},
+        {target:'z-head',at:[.2,.48,.78,1],equals:[1319,839-30*1.25*(-.76)**8]}]:
       s===4?[{target:'update',contains:tex`\frac18<\eta<\frac14`}]:
       s===5?[{target:'equation',contains:'0.141'},{target:'update',contains:'0.399'}]:[{target:'readout',contains:'0.141'}];
     return {nodes:drawing(s,i,change?controlled:trace,cam),duration:2140,expect:verify,
@@ -135,9 +142,11 @@ export default ({text,line,math,tex,circle,numberText,group,view3d,surface3d,sph
         {target:'claim',to:840,label:'Question'},
         {target:['equation','update'],from:640,to:1380,stagger:190,label:'Derivation'},
         {target:'explain',from:'settle',to:'end',label:'Interpretation'},
-        ...((change||s===4)?[{target:'graph',channel:'objects',objects:'current',from:510,to:'read',label:s===3?'Same start':'Endpoint'},
-          {target:'$samples',from:510,to:'read',label:'Coordinate trace'},
-          {target:'readout',from:740,to:'read',label:'Reset counter'}]:[])
+        ...(s===3?[{target:'graph',channel:'objects',objects:'control-current',from:870,to:'read',label:'Same start'},
+          {target:'control-head',from:870,to:'read',label:'Start at k = 0'}]:[]),
+        ...(s>=3?[{target:change?'z-value':'control-z',from:560,to:880,label:'Release reading'},
+          {target:change?'control-z':'z-value',from:940,to:'read',label:'Selected coordinate'},
+          {target:'readout',from:740,to:'read',label:'Selected loss'}]:[])
       ]}};
   }
   function walk(s,points,from){
@@ -156,7 +165,7 @@ export default ({text,line,math,tex,circle,numberText,group,view3d,surface3d,sph
     return {...move(N),duration:total,beats:
       Array.from({length:N-from-1},(_,j)=>({at:(first+j*pace)/total,...move(from+j+1)})),
       expect:[{target:'readout',contains:s===2?'0.141':'0.399'},
-        {target:'z-value',equals:s===2?.139:0,tolerance:.0005}]};
+        {target:s===2?'z-value':'control-z',equals:s===2?.139:0,tolerance:.0005}]};
   }
   const scene=(id,s,steps)=>({id,title:s?copy[s][0]:title,bare:true,steps});
   return {title,appearance,inlineMath:true,lang:'en',languages:['en','ko'],theme:{bg:'#09131a',ink,accent:sea,line:'#334652'},scenes:[

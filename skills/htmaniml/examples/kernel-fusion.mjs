@@ -25,6 +25,10 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
   const middle={align:'middle'},end={align:'end'};
   const chip=(id,x,y,w,h,fill,opts={})=>rect(id,x,y,w,h,{rx:3,fill,...opts});
   const D=128, lanes=32, bytes=4*D;
+  const lane=9, sample=lane+3*lanes;
+  // Keep the very same cell outlined as the 32 × 4 drawing changes scale.
+  const witness=(x,y,w,h,dx,dy)=>rect('focus',x+lane*w/lanes-2,y+3*h/4-2,
+    w/lanes-dx+4,h/4-dy+4,{fill:'none',stroke:ink,strokeWidth:3});
   // A single logical row is shown as four bands of 32 values. Folding the
   // bands into an axonometric plane for the opening preserves all cell IDs.
   function tile(id,x,y,ux,uy,vx,vy,color,opts) {
@@ -79,7 +83,7 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
   // Reading x for a reduction does not make the original input redundant.
   const factor=L('Why read the same row twice?', '같은 행을 왜 두 번 읽을까?');
   function math(step) {
-    const sample=105, i=step?String(sample):'i';
+    const i=step?String(sample):'i';
     const cx=88+(sample%lanes+.5)*792/lanes-2;
     return [
       M('row-label',88,290,'x   /   128 × FP32',22,cyan),
@@ -98,7 +102,7 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
         bend:'y',bendAt:.33,gap:10,stroke:green,strokeWidth:2.5,arrow:true,draw:step,fill:'none'}),
       circle('readback',0,0,6,{follow:'return',fill:green,opacity:step?1:0}),
       step?[
-        rect('focus',cx-12.5,523,25,60,{fill:'none',stroke:ink,strokeWidth:3}),
+        witness(88,349,792,237,4,5),
         equation('selected',cx,676,tex`x_{105}`,{size:42,fill:green,...middle}),
         T('return-label',400,678,L('The original input','처음 읽은 입력값'),26,muted)
       ]:[]
@@ -131,7 +135,7 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
   const traffic=phase=>transfers[phase].length*bytes;
   if(traffic(2)!==2560||traffic(3)!==1536||traffic(4)!==1024)
     throw Error('Unexpected RMS normalization traffic');
-  function trace(phase) {
+  function trace(phase,prepareReuse=false) {
     const fused=phase>=3, reuse=phase===4;
     const slots = fused?transfers[phase]:transfers[2];
     const count = transfers[phase].length;
@@ -151,29 +155,38 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
       ];
     };
     return [
-      fused ? [
+      // The outline around z expands to enclose the computation that
+      // replaces its two trips. Its area has no numerical meaning.
+      phase===2 ? chip('enclosure',positions[1]-115,587,positions[2]-positions[1]+230,121,'none',
+        {stroke:green,strokeWidth:2}) : fused ? [
         chip('enclosure',86,292,1151,133,quiet,{stroke:green,strokeWidth:2}),
         M('launch0',86,256,L('ONE KERNEL','커널 하나'),19,green)
       ]:[],
       kernel(0,tex`z_i = x_i^2`),kernel(1,tex`r = 1 / \sqrt{\mu}`),kernel(2,tex`y_i = r \cdot \term{original}{x_i}`),
       fused ? [rule('chain-a',425,357,483,357,cyan,{arrow:true}),rule('chain-b',781,357,839,357,cyan,{arrow:true})] : [],
-      reuse ? [
+      reuse||prepareReuse ? [
         circle('bypass-port',189,521,4,{fill:green}),
-        link('reuse','bypass-port','math2',{sourceSide:'right',targetSide:'bottom',targetTerm:'original',bend:'x',bendAt:1,gap:9,fill:'none',stroke:green,strokeWidth:3,arrow:true}),
-        T('preserve',606,488,L('Keep x in registers','x를 레지스터에 유지'),24,green,middle)
+        link('reuse','bypass-port','math2',{sourceSide:'right',targetSide:'bottom',targetTerm:'original',bend:'x',bendAt:1,gap:9,fill:'none',stroke:green,strokeWidth:3,arrow:true,draw:reuse?1:0}),
+        reuse&&T('preserve',606,488,L('Keep x in registers','x를 레지스터에 유지'),24,green,middle)
       ] : [],
       rule('mem-edge',85,570,1238,570),
       M('global',86,748,L('GLOBAL MEMORY   /   ROW TRAFFIC','전역 메모리   /   한 행의 데이터 이동량'),19,muted),
       slots.map((op,index)=>{
         const [id,label,color]=ops[op];
         const active=index<count,x=positions[op],read=id.startsWith('read');
-        const opacity=!active?.12:!fused&&[0,0,1,2,2][op]!==current?.57:1;
+        const opacity=!active?.12:phase<2&&[0,0,1,2,2][op]!==current?.57:1;
         return [
           memoryBlock(id,x-width/2,599,width,54,color,opacity),
+          op===0&&witness(x-width/2,599,width,54,2,0),
           M('label-'+id,x,684,label,20,color,{...middle,opacity:Math.max(.34,opacity)}),
           polyline('arrow-'+id,[[x,read?560:438],[x,read?438:560]],{fill:'none',stroke:color,arrow:true,strokeWidth:3,opacity,draw:active?1:0})
         ];
       }),
+      phase===3&&[
+        polyline('twice',[[positions[0],705],[positions[0],719],[positions[3],719],[positions[3],705]],
+          {stroke:green,strokeWidth:3,fill:'none'}),
+        T('same-input',(positions[0]+positions[3])/2,688,L('Same input','같은 입력'),25,green,middle)
+      ],
       rule('metric-edge',1283,257,1283,740),
       M('count-key',1324,319,L('ROW MOVES','행 전송 횟수'),18,muted),
       numberText('count',1320,406,count,{group:'ledger',size:94,fill:green,weight:600}),
@@ -201,11 +214,12 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
     ];
   }
   function register(use,land=false) {
-    const x=88,y=348,w=790,h=270,lane=9;
+    const x=88,y=348,w=790,h=270;
     const picked=i=>tex`x_{${lane+lanes*i}}`;
     return [
       M('row-label',x,261,use?L('REDUCE 32 PARTIAL SUMS','부분합 32개를 하나로'):L('ONE WARP   /   32 LANES','1 WARP   /   32 LANES'),20,cyan),
       values(x,y,w,h,use?'used':true),
+      !use&&witness(x,y,w,h,4,5),
       use?reduceTree(x,y+15,w):[],
       [0,4,9,12,16,20,24,28,31].map(i=>M('lane-'+i,x+(i+.5)*w/32-2,y-36,String(i),20,i===lane?green:muted,middle)),
       M('lane-title',1012,261,L('LANE 09   /   REGISTERS','LANE 09   /   레지스터'),19,green),
@@ -270,7 +284,7 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
     ];
   }
   const step=(nodes,caption,duration=1050)=>({nodes,caption,duration,captionAt:.73});
-  const arrive=register(false,true).flat(Infinity).filter(n=>n&&/^(row-label|source-|lane-|pointer-|packet-)/.test(n.id));
+  const arrive=register(false,true).flat(Infinity).filter(n=>n&&/^(focus|row-label|source-|lane-|pointer-|packet-)/.test(n.id));
   const load=seq(4,i=>[
     {target:'pointer-'+i,channel:'draw',label:'x'+(9+i*32),from:70*i,to:490+70*i},
     {target:'packet-'+i,from:360+70*i,to:530+70*i},
@@ -278,14 +292,16 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
     {target:['use-'+i,'square-'+i],from:620+70*i,to:920+70*i}
   ]).flat();
   const ledger=(from,to)=>({target:'$ledger',label:'Rows × 512 B',from,to});
-  const totalsCheck=k=>[{target:'count',equals:transfers[k].length},{target:'bytes',equals:traffic(k)}];
+  const ledgerCheck=(at,n)=>[{target:'count',at,equals:n},{target:'bytes',at,equals:512*n}];
+  const totalsCheck=k=>ledgerCheck(1,transfers[k].length);
   const accumulate=(phase,caption,duration)=>({...step(trace(phase),caption,duration),captionAt:.81,
     expect:totalsCheck(phase),
     timeline:{tracks:[
       {target:'math'+phase,from:0,to:400,label:'Activate the next operation'},
       {target:phase===1?'arrow-read-z':'arrow-read-again',from:70,to:530,label:'Read input'},
       ...(phase===2?[{target:'arrow-write-y',from:650,to:1130,label:'Write output'}]:[]),
-      ledger(220,duration-230)]}});
+      ...(phase===2?[{target:'enclosure',from:1080,to:1460,label:'Which transfers belong to z?'}]:[]),
+      ledger(phase===2?400:440,duration-160)]}});
 
   return {
     title:heroTitle, inlineMath:true, appearance,lang:'en',languages:['en','ko'],theme,
@@ -303,39 +319,51 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
               {target:['b','b-title'],from:350,to:1290,label:'Follow the input term'},
               {target:'return',channel:'draw',from:390,to:1420,label:'Use the same input again'},
               {target:['readback','return-label'],from:530,to:960,label:'Read the selected cell'}]},
-            expect:[{target:'b',contains:tex`\term{input}{x_{105}}`},{target:'selected',contains:'105'}]}
+            expect:[{target:'b',contains:tex`\term{input}{x_{105}}`},{target:'selected',contains:'105'},
+              {target:'return',anchor:'end',distanceTo:'readback',equals:0,at:[.5,.65,.78]}]}
         ]},
       {id:'separate',eyebrow:'03    /    GLOBAL MEMORY',title:L('Global memory traffic with three kernels','전역 메모리 전송량  /  커널 세 개'),
         subtitle:L('Count only reads and writes of full rows. We leave out the scalar r.','행 전체의 읽기와 쓰기만 셉니다. 스칼라 r은 제외합니다.'),
         steps:[
-          {...step(trace(0),L('Read x. Write its squares to a temporary row z.','x를 읽고 각 원소의 제곱을 임시 행 z에 씁니다.'),1550),
+          {...step(trace(0),L('Read x. Write its squares to a temporary row z.','x를 읽고 각 원소의 제곱을 임시 행 z에 씁니다.'),2070),captionAt:.85,
             expect:totalsCheck(0),timeline:{tracks:[
               {target:['@title','@eyebrow','@subtitle'],from:0,to:900},
-              {target:'$row',from:60,to:890},
-              {target:'arrow-read',from:370,to:800},{target:'arrow-write-z',from:830,to:1240},ledger(700,1150),
-              {target:seq(16,i=>'write-z-stripe-'+i),from:880,to:1260}
+              {target:['$row','focus'],from:60,to:850,label:'Fold the row into one read'},
+              {target:['op0','math0','launch0','label-read','mem-edge'],from:410,to:880},
+              {target:'arrow-read',from:840,to:1170},{target:'arrow-write-z',from:1170,to:1510},
+              {target:['label-write-z',...seq(16,i=>'write-z-stripe-'+i)],from:1350,to:1650},
+              ledger(1510,1810)
             ]}},
           accumulate(1,L('Read z to find the reciprocal root mean square of x.','z를 다시 읽어 x의 RMS 역수를 구합니다.'),1060),
-          accumulate(2,L('Read x again, multiply by r and write the result y.','x를 다시 읽고 r을 곱한 뒤 결과 y를 씁니다.'),1510)
+          accumulate(2,L('Read x again and write y. Which two transfers only carry the squares z?','x를 다시 읽고 y를 씁니다. 제곱한 값 z만 옮기는 두 전송은 무엇일까요?'),1510)
         ]},
       {id:'fused',eyebrow:'04    /    FUSION',title:L('Global memory traffic after fusion','전역 메모리 전송량  /  커널을 합치면'),
         subtitle:L('Keep the squares inside the kernel. The temporary row no longer crosses global memory.','제곱한 값을 커널 안에서 처리하면 임시 행을 전역 메모리에 썼다 읽을 필요가 없습니다.'),
         steps:[{...step(trace(3),L('This implementation reloads x after the reduction. Each extra row read costs 512 B.','이 구현은 배율을 구한 뒤 x를 다시 읽습니다. 한 번 더 읽는 데 512 B가 듭니다.'),2300),
-          expect:[...totalsCheck(3),{target:'arrow-read-again',visible:true}],
-          timeline:{cues:{fold:180,local:1290,account:1660},tracks:[
+          captionAt:.85,expect:[...ledgerCheck(.45,5),...ledgerCheck(.65,4),...totalsCheck(3),
+            {target:'arrow-read-again',visible:true},{target:'@caption',after:'same-input'}],
+          timeline:{cues:{fold:180,local:1240,account:1750},tracks:[
             {target:['op0','op1','op2','math0','math1','math2','mean'],from:'fold',to:'local'},
-            {target:['enclosure','chain-a','chain-b'],from:'local-380',to:'local+140'},
+            {target:'enclosure',from:0,to:'local',label:'Bring the temporary row inside'},
+            {target:['chain-a','chain-b'],from:'local-330',to:'local+90'},
+            {target:['twice','same-input'],from:'account-180',to:1990,label:'Find both reads of x'},
             {target:'@title',from:'fold',to:'local'},
-            {target:'@subtitle',from:0,to:'account'},
-            ledger('local-200','account')
+            {target:'@subtitle',from:410,to:'account'},
+            ledger('local','account')
           ]}}]},
       {id:'registers',eyebrow:'05    /    REGISTER REUSE',title:L('Register reuse','레지스터 재사용'),
         subtitle:L('One warp per row. Lane $j$ holds $x_j$, $x_{j+32}$, $x_{j+64}$ and $x_{j+96}$.','한 행을 warp 하나가 맡습니다. Lane $j$는 $x_j$, $x_{j+32}$, $x_{j+64}$, $x_{j+96}$를 보관합니다.'),
         steps:[
           {title:registerTitle,...step(register(0),L('Lane 9 keeps its four values in registers while the warp computes $r$.','warp가 $r$을 계산하는 동안 lane 9는 원래 값 네 개를 레지스터에 보관합니다.'),2800),captionAt:.82,
-            beats:[{at:.5,nodes:arrive}],timeline:{cues:{load:0,square:620},tracks:[...load,
+            beats:[{at:.5,nodes:arrive,timeline:{tracks:[
+              {target:['$row','focus'],from:130,to:1220,label:'Unfold the first read, keeping element 105'},
+              {target:['twice','same-input'],to:340},
+              {target:['row-label','lane-title'],from:830,to:1350}
+            ]}}],timeline:{cues:{load:0,square:620},tracks:[...load,
               {target:['sum-9','which-op'],from:810,to:1310,label:'One lane sum'}]},
-            expect:[{target:'value-0',contains:'x_{9}'},{target:'value-3',contains:'x_{105}'},{target:'sum-9',contains:'x_{73}^2'}]},
+            expect:[{target:'value-0',contains:'x_{9}'},{target:'value-3',contains:'x_{105}'},{target:'sum-9',contains:'x_{73}^2'},
+              {target:'focus',at:.5,equals:[320.53125,581.75]},
+              {target:'pointer-3',anchor:'end',distanceTo:'packet-3',equals:0,at:[.60,.65,.69]}]},
           {title:registerTitle,...step(register(1),L('Each lane can now finish without rereading the row from global memory.','모든 lane이 전역 메모리에서 입력을 다시 읽지 않고 계산을 마칠 수 있습니다.'),2890),captionAt:.86,
             timeline:{cues:{sum:1210,scale:1640,read:2320},tracks:[
               {target:['$row','row-label'],from:0,to:580,label:'Keep the originals in registers'},
@@ -349,8 +377,24 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
             ]},expect:[{target:'value-3',at:.6,contains:'105'},{target:'r-value',at:.6,contains:'scale'},
               {target:'scaled-3',at:.6,visible:false},{target:'scaled-3',contains:'y_{105}',after:'r-value'},
               {target:'@caption',after:'scaled-3'}]},
-          {...step(trace(4),L('One input read and one output write. No temporary row or second input read.','입력 한 번, 출력 한 번. 임시 행도, 입력을 다시 읽는 과정도 사라졌습니다.'),1250),
-            expect:totalsCheck(4),title:L('One read. One write.','읽기 한 번, 쓰기 한 번.'),subtitle:L('The original inputs live in registers across the reduction.','배율을 구하는 동안 입력은 레지스터에 남아 있습니다.')}
+          {...step(trace(4),L('One input read and one output write. No temporary row or second input read.','입력 한 번, 출력 한 번. 임시 행도, 입력을 다시 읽는 과정도 사라졌습니다.'),2650),
+            captionAt:.88,title:L('One read. One write.','읽기 한 번, 쓰기 한 번.'),subtitle:L('The original inputs live in registers across the reduction.','배율을 구하는 동안 입력은 레지스터에 남아 있습니다.'),
+            // Restore the previous three-transfer baseline, then route the
+            // held input to the multiplier before retiring the second read.
+            beats:[{at:.42,nodes:trace(3,true),title:registerTitle,timeline:{tracks:[
+              {target:['$row','enclosure','op0','op1','op2','math0','math1','mean'],from:130,to:925},
+              {target:seq(4,i=>['register-'+i,'value-'+i]).flat(),from:0,to:670,label:'Gather the four inputs'},
+              {target:'math2',from:640,to:1030},{target:'focus',from:790,to:1070},
+              {target:['twice','same-input'],from:635,to:1060}
+            ]}}],
+            timeline:{tracks:[
+              {target:'reuse',channel:'draw',from:60,to:805,label:'Route the original x to the multiplier'},
+              {target:['twice','same-input'],to:385},
+              {target:['arrow-read-again','label-read-again',...seq(16,i=>'read-again-stripe-'+i)],from:490,to:920},
+              {target:'preserve',from:820,to:1120},ledger(935,1235),
+              {target:'@title',from:770,to:1490}
+            ]},expect:[...ledgerCheck(.42,3),...ledgerCheck(.74,3),...totalsCheck(4),
+              {target:'preserve',afterDraw:'reuse'},{target:'@caption',after:'preserve'}]}
         ]},
       {id:'ledger',eyebrow:'06    /    THE LEDGER', title:finalTitle,
         subtitle:L('Logical global-memory traffic for one row of 128 FP32 values.','FP32 값 128개로 이루어진 한 행의 논리적 전역 메모리 이동량입니다.'),
@@ -358,11 +402,13 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
           '커널을 합친 두 구현은 한 행만큼 차이 납니다. 다시 읽는 데 512바이트가 듭니다.'),2250),captionAt:.84,
           timeline:{cues:{rows:820,compare:1200,saved:1620},tracks:[
             {target:['@title','@eyebrow','@subtitle'],from:0,to:'rows'},
+            {target:['$row',...seq(16,i=>'write-y-stripe-'+i)],to:'rows',label:'Place the two surviving transfers'},
             {target:['sum-caption','sum-label0','sum-label1','sum-label2'],from:580,to:'rows+200'},
-            {target:['count-0','count-1','count-2'],from:550,to:1080},
+            {target:['count-0','count-1','count-2'],from:'rows',to:1140},
             {target:['difference','comparison'],from:'compare-220',to:'compare+300'},
             {target:['avoided','saving-caption','cut'],from:'saved-100',to:'saved+250'}
           ]},expect:[{target:'count-1',equals:'1,536 B'},{target:'count-2',equals:'1,024 B'},
+            {target:'count-2',visible:false,at:.36},{target:'difference',after:'count-2'},
             {target:'avoided',contains:'512 B',after:'difference'},{target:'@caption',after:'avoided'}]},
           {...step(totals(true),L('These are logical bytes. Cache hits, register spills and occupancy all affect actual runtime.',
             '논리적 전송량을 센 결과입니다. 실제 시간에는 캐시 적중, 레지스터 스필, 점유율도 영향을 줍니다.'),2100),captionAt:.8,

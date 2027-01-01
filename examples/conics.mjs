@@ -353,7 +353,10 @@ export default ({line,polyline,circle,text,math,tex,rect,group,bridge})=>{
       mark('hf-val',plus(interp(G.H,G.F),[-48,44]),'8t',33,orange),
       stage>=1&&mark('ah-val',plus(interp(G.A,G.H),[39,23]),'6t',33,blue),
       showAngle&&inclination(),
-      parallel&&[parallelSign('parallel-line',G.M,G.K),parallelSign('parallel-ah',G.A,G.H)]
+      // Stack a copy on the known right angle. It can slide back along
+      // BF because its other arm stays parallel to AH all the way to K.
+      parallel&&[parallelSign('parallel-line',G.M,G.K),parallelSign('parallel-ah',G.A,G.H),
+        angleSquare('right-K',G.H,G.A,G.B,20,blue)]
     ];
   };
   function parallelSign(id,P,Q){
@@ -421,7 +424,7 @@ export default ({line,polyline,circle,text,math,tex,rect,group,bridge})=>{
       !final&&[ticks('equal-bm',G.B,G.M,teal,2),ticks('equal-ma',G.M,G.A,teal,2)],
       version===1&&[ticks('equal-bk',G.B,G.K,orange),ticks('equal-kh',G.K,G.H,orange)],
       version===2&&poly('distance-path',[G.F,G.K],orange,8.6,{draw:1}),
-      angleSquare('right-K',G.K,G.M,G.F,19,blue),
+      angleSquare('right-K',G.K,G.M,G.B,20,blue),
       cornerPoints(G,{showM:!final,showH:!final,showK:true}),
       version===1&&[mark('bk-val',plus(interp(G.B,G.K),[-46,33]),'4t',32,orange),
         mark('kh-val',plus(interp(G.K,G.H),[-35,42]),'4t',32,orange),
@@ -440,15 +443,27 @@ export default ({line,polyline,circle,text,math,tex,rect,group,bridge})=>{
     note('perp-note',658,copy('The perpendicular meets $\\ell$ at $K$.','$K$가 수선의 발이므로'),31),
     formula('distance',765,'FK=15',57,orange)
   ];
+  const traceFK=draw=>[
+    poly('distance-path',[G.F,G.K],orange,8.6,{draw}),
+    circle('distance-tip',...G.F,13,{fill:'none',stroke:orange,strokeWidth:3,follow:'distance-path'})
+  ];
   const meet=stop(5,findKTitle,[
-    endFigure(),poly('distance-path',[G.F,G.K],orange,8.6,{draw:1}),
+    endFigure(),traceFK(1),
     dim('dist-mark',G.K,G.F,69,'15',orange,40),meetCopy
-  ],1580,{
-    beats:[{at:.41,nodes:stop(5,findKTitle,[endFigure(),poly('distance-path',[G.F,G.K],orange,8.6,{draw:0}),meetCopy.slice(0,3)]).nodes}],
-    timeline:{cues:{arrive:555},tracks:[
+  ],2350,{
+    beats:[{at:.48,nodes:stop(5,findKTitle,[endFigure(),traceFK(0),meetCopy.slice(0,3)]).nodes,
+      timeline:{tracks:[
+        {target:'right-K',from:60,to:750,label:'Slide the right angle from H to K'},
+        {target:['pt-K','label-K','perp','distance-tip'],from:750,to:'end'}
+      ]}}],
+    timeline:{cues:{arrive:725},tracks:[
       {target:'distance-path',channel:'draw',from:0,to:'arrive'},
       {target:['dist-mark-bar','dist-mark-cap0','dist-mark-cap1','dist-mark-qty','distance','perp-note'],from:'arrive',to:'end'}
-    ]}
+    ]},expect:[
+      {target:'distance-path',anchor:'end',at:[.5,.64,.73,1],distanceTo:'distance-tip',equals:0},
+      {target:'distance-tip',distanceTo:'pt-K',equals:0},
+      {target:'distance',afterDraw:'distance-path',equals:'FK=15'}
+    ]
   });
   const halfTitle=copy('$K$ is the midpoint of $BH$','점 $K$는 선분 $BH$의 중점이다');
   const shrink=(v)=>{
@@ -496,12 +511,12 @@ export default ({line,polyline,circle,text,math,tex,rect,group,bridge})=>{
   ],2470,{timeline:{cues:{sum:1080,triple:1530,answer:2020},tracks:[
     {target:['reminder','distance-sum','distance-sub','use-data','value-rule'],from:0,to:250},
     {target:'distance',from:265,to:825},
-    {target:'heading',from:60,to:675},
+    {target:'heading',from:'triple',to:'answer'},
     {target:['perimeter-label','perimeter-rule','perimeter','side-ab','side-af','side-bf'],from:815,to:'sum'},
     {target:'add-lengths',from:'sum',to:'triple'},
     {target:'triple',from:'triple',to:'answer'},
     {target:'answer',from:'answer',to:'end'}
-  ]}});
+  ]},expect:[{target:'answer',at:.79,visible:false},{target:'answer',equals:'=45',after:'triple'}]});
   chaptersOut.push(scene(5,'perimeter',[meet,mid,distance,result]));
   const font=new URL('./conics-ko.ttf',import.meta.url);
   return {

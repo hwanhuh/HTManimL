@@ -61,9 +61,12 @@ export default function({view3d,mesh3d,THREE,fromThree,math,tex,circle,text,numb
     copy('A ray down the axis misses the torus. Blend\nthe fields and watch the center cross zero.','축 방향의 광선은 고리에 닿지 않습니다.\n거리장을 섞으며 중심값이 0을 지날 때를 보세요.'),
     copy('Reverse the blend. When the center turns\nnegative, it is back inside the solid.','보간을 되돌립니다. 중심값이 다시 음수가 되면\n중심은 물체 안에 있고 구멍은 닫힙니다.')
   ];
+  // The sphere center becomes the first reading on the signed-distance
+  // scale. Its coordinates already stand for d_S(0) = −1 when the axis opens.
+  const center=[173,665],rho=75;
   function diagram(k){
     // A ray through a square cross section and a circle cross section.
-    const from=[173,643],rho=75;
+    const from=center;
     const pts=range(97).map(i=>{
       const t=2*Math.PI*i/96,c=Math.cos(t),s=Math.sin(t);
       const r=k?rho:rho/Math.max(Math.abs(c),Math.abs(s));
@@ -71,11 +74,11 @@ export default function({view3d,mesh3d,THREE,fromThree,math,tex,circle,text,numb
     });
     const a=Math.PI/6,dx=Math.cos(a),dy=-Math.sin(a),r=k?rho:rho/dx;
     return [
-      k===1&&polyline('original',[[98,568],[248,568],[248,718],[98,718],[98,568]],
+      k===1&&polyline('original',[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([a,b])=>[from[0]+a*rho,from[1]+b*rho]),
         {stroke:muted,strokeWidth:2,dash:'6 5',opacity:.72}),
       polyline('outline',pts,{stroke:mint,strokeWidth:3}),
       L('ray',...from,from[0]+dx*125,from[1]+dy*125,gold,2.8,{arrow:true}),
-      marker('origin',...from,5,ink),
+      circle('center-dot',...from,k?10:6,{fill:ink,stroke:paper,strokeWidth:3}),
       k===1&&ring('first-hit',from[0]+rho,from[1]+dy*rho/dx,5,muted,2),
       marker('hit',from[0]+dx*r,from[1]+dy*r,6.8,gold),
       T('caption',341,591,k?copy('Matched surface points','표면 위의 두 대응점'):copy('Triangles','삼각형 수'),24,muted),
@@ -86,12 +89,12 @@ export default function({view3d,mesh3d,THREE,fromThree,math,tex,circle,text,numb
   function fields(k){
     // Fixed center probe. Only the two signed values mix. The surface is
     // the zero set of the complete field, sampled on a 44³ grid by the engine.
-    const show=k>=2?1:0, from=103, to=665, zero=from+(to-from)/(1+radius);
-    const y=690, val=k===2?radius:-1;
+    const show=k>=2?1:0, [from,y]=center, to=665, zero=from+(to-from)/(1+radius);
+    const val=k===2?radius:-1;
     return [
       group('field-axis',[
         M('field-law',88,555,tex`(1-t)\,d_S(x)+t\,d_T(x)=0`,35,ink),
-        T('probe',90,623,copy('Ideal center · unit outer radius','이상적 중심값 · 바깥 반지름 1'),22,muted),
+        T('probe',90,616,copy('Ideal center · unit outer radius','이상적 중심값 · 바깥 반지름 1'),22,muted),
         L('inside',from,y,zero,y,mint,4),L('outside',zero,y,to,y,gold,4),
         L('threshold',zero,y-17,zero,y+16,ink,2),
         T('negative',from,y+43,copy('Inside','내부'),22,mint),
@@ -99,9 +102,9 @@ export default function({view3d,mesh3d,THREE,fromThree,math,tex,circle,text,numb
         T('positive',to,y+43,copy('Outside','외부'),22,gold,{align:'end'})
       ].map(n=>({...n,opacity:show}))),
       group('probe-motion',[
-        numberText('center-value',to,623,val,{font:'mono',precision:3,size:31,
+        numberText('center-value',to,616,val,{font:'mono',precision:3,size:31,
           weight:650,align:'end',fill:ink,opacity:show}),
-        circle('center-dot',k===2?to:from,y,11,{fill:ink,stroke:paper,strokeWidth:3,opacity:show})
+        k>=2&&circle('center-dot',k===2?to:from,y,11,{fill:ink,stroke:paper,strokeWidth:3})
       ])
     ];
   }
@@ -126,7 +129,9 @@ export default function({view3d,mesh3d,THREE,fromThree,math,tex,circle,text,numb
   const motion=(k,duration,from,to,keys=[])=>({
     duration,nodes:content(k),
     expect:k===1?[{target:'equation',contains:'x_B'},{target:'hit'}]:
-      k===2?[{target:'center-value',at:.5,equals:-.289,tolerance:.002},
+      k===2?[{target:'center-dot',at:[.04,.13],equals:center},
+        {target:'center-value',at:.135,equals:-1},
+        {target:'center-value',at:.5,equals:-.289,tolerance:.002},
         {target:'center-value',at:.79,equals:.276,tolerance:.002},
         {target:'center-value',equals:.378,tolerance:.001}]:
       [{target:'center-value',at:.35,equals:.096,tolerance:.001},
@@ -144,12 +149,13 @@ export default function({view3d,mesh3d,THREE,fromThree,math,tex,circle,text,numb
         ...(k===1?[
             {target:['caption','equation'],label:'Correspondence',from:'focus-180',to:'focus+680',stagger:65},
             {target:['outline','hit'],label:'Ray intersection',from:'focus',to:'shape',ease},
-            {target:['original','first-hit'],label:'Keep source',from:160,to:'focus+300'}]
+            {target:['original','first-hit'],label:'Keep source',from:160,to:'focus+300'},
+            {target:'center-dot',label:'Locate the center',from:'shape-120',to:'shape+420'}]
           :[{target:'$probe-motion',from:'focus',to:'shape',keys,ease:k===2?'linear':ease,label:'Center value'},
             ...(k===2?[
-              {target:['ray','hit','outline','original','first-hit','origin','caption','equation'],label:'Release ray',to:300},
-              {target:'$field-axis',from:290,to:640,label:'Locate zero'},
-              {target:'$probe-motion',channel:'opacity',from:300,to:500,label:'Sample center'}
+              {target:['ray','hit','outline','original','first-hit','caption','equation'],label:'Release ray',to:240},
+              {target:'$field-axis',from:210,to:'focus',label:'Locate zero'},
+              {target:'center-value',channel:'opacity',from:240,to:'focus',label:'Sample center'}
             ]:[])])
       ]
     }

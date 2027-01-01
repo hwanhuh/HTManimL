@@ -65,11 +65,14 @@ export default ({rect, text, line, path, polyline, circle, group, math, tex})=>{
     const j=stacks.findIndex(s=>s.includes(i));
     return [pegs[j],floor-82*stacks[j].indexOf(i)];
   });
+  // Redirect the proposed move from C to the free peg B before takeoff.
+  // Once a disk lands, cue the source of the next legal move.
+  const departure=(j,x)=>circle('takeoff'+j,x,355,7,{fill:colors[plan[j][0]]});
   const steps=[{
     nodes:pose(positions(),0,[
-      polyline('goal-line',[[356,359],[356,293],[1244,293],[1244,359]],
+      polyline('trail0',[[356,355],[356,high],[1244,high],[1244,355]],
         {stroke:'$muted',strokeWidth:3,arrow:true,dash:'8 9',fill:'none'}),
-      circle('start',356,359,6,{fill:'$muted'})
+      departure(0,pegs[0])
     ]),
     caption:L('If disk 1 goes straight to C, can disk 2 go there next?',
               '1번이 바로 C로 가면, 2번을 C에 놓을 자리가 있을까요?'),
@@ -85,28 +88,33 @@ export default ({rect, text, line, path, polyline, circle, group, math, tex})=>{
     const before=positions(), from=stacks.findIndex(s=>s.at(-1)===i);
     if(from<0||from===to||stacks[to].at(-1)<i)throw Error('Illegal Hanoi move');
     stacks[to].push(stacks[from].pop());
-    const after=positions(), a=pegs[from], b=pegs[to], duration=i?2360:2030;
+    const after=positions(), a=pegs[from], b=pegs[to], duration=j===0?2890:i?2360:2030;
     const flight=(x)=>before.map((p,k)=>k===i?[x,high]:p);
     const trail=progress=>[
       polyline('trail'+j,[[a,355],[a,high],[b,high],[b,355]],
-        {fill:'none',stroke:colors[i],strokeWidth:4,dash:'8 9',draw:progress,arrow:true}),
-      circle('takeoff'+j,a,355,6,{fill:colors[i]})
+        {fill:'none',stroke:colors[i],strokeWidth:4,dash:'8 9',draw:j===0?1:progress,arrow:true}),
+      departure(j,a)
     ];
     const part=62/(124+b-a), target='$'+names[i]+'-body';
     const move=(label,from,to,ease)=>({target,label,from,to,ease});
     const draw={target:'trail'+j,channel:'draw',label:'Trace the move'};
+    const next=j+1<plan.length?departure(j+1,after[plan[j+1][0]][0]):null;
     steps.push({duration,captionAt:.9,caption:captions[j],
       beats:[
+        ...(j===0?[{at:.135,nodes:pose(before,j,trail(1))}]:[]),
         {at:.28,nodes:pose(flight(a),j,trail(part)),timeline:{tracks:[
           move('Lift',45,'end',[.3,0,.3,1]),{...draw,from:180,to:'end'}]}},
         {at:.72,nodes:pose(flight(b),j,trail(1-part)),timeline:{tracks:[
           move('Cross',65,'end-65','smooth'),{...draw,from:65,to:'end-65'}]}}
       ],
-      nodes:pose(after,j+1,trail(1)),timeline:{cues:{land:duration*.16},tracks:[
+      nodes:pose(after,j+1,[...trail(1),next]),timeline:{cues:{land:duration*.16},tracks:[
         move('Lower',0,'land',[.36,0,.68,1]),{...draw,from:0,to:'land'},
+        ...(next?[{target:next.id,from:'land',to:'end',label:'Find the next disk'}]:[]),
         {target:'tally',from:'land',to:'end',label:'Count the landing'}
       ]},
       expect:[
+        ...(j===0?[{target:'trail0',at:.135,anchor:'end',equals:[pegs[1],355]}]:[]),
+        ...(next?[{target:next.id,equals:[next.x,355]}]:[]),
         {target:names[i]+'-number',at:.5,equals:i+1},
         {target:'tally',contains:j===2?'=3':tex`\term{move${j}}{1}`}
       ]

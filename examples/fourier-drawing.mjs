@@ -397,20 +397,22 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
       '양방향으로 $M$바퀴까지 도는 화살표를 더합니다.'),26,muted,{maxWidth:640,inlineMath:true})]};
   // Magnify the same 49 points of the tail in every approximation. The
   // distance comes from a pair of corresponding samples, not a nearest point.
-  function magnifier(m,p0,p1){
-    const project=p=>clean([503+(p[0]-p0[0])*5,666+(p[1]-p0[1])*5]);
+  function magnifier(m,p0,p1,opening=false){
+    // Start both 49-point curves exactly on their originals. Move the two
+    // tips with the same change of scale as the strands between them.
+    const project=p=>opening?clean(p):clean([503+(p[0]-p0[0])*5,666+(p[1]-p0[1])*5]);
     const target=project(p0), fit=project(p1), indices=sequence(49,j=>(N+j-24)%N);
     return [
       open('lens',...p0,36,muted,1.7,{opacity:.7}),
       polyline('targetLeader',[[p0[0]+32,p0[1]+17],[374,p0[1]+17],[466,687]],
-        lineStyle(muted,1.65,{opacity:.7})),
+        lineStyle(muted,1.65,{opacity:.7,draw:opening?0:1})),
       polyline('detailSource',indices.map(i=>project(C.pt(points[i]))),lineStyle(muted,3.3)),
       polyline('detailFit',indices.map(i=>project(C.pt(at(i/N,keep(m))))),lineStyle(cyan,5)),
       line('detailGap',...target,...fit,lineStyle(gold,4)),
       dot('detailTarget',...target,8,'$bg',{stroke:ink,strokeWidth:3}),
       dot('detailHalo',...fit,19,gold,{opacity:.16}),
       dot('detailPen',...fit,9,gold,{stroke:'$bg',strokeWidth:2.5}),
-      txt('targetLabel',503,758,tr('Tail tip   ×5','꼬리 끝   ×5'),25,ink,{weight:730})
+      !opening&&txt('targetLabel',503,758,tr('Tail tip   ×5','꼬리 끝   ×5'),25,ink,{weight:730})
     ];
   }
   function compare(m,cap,previousM,bandEnd){
@@ -469,21 +471,33 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
   const fit=(m,cap)=>{
     const previousM=m===24?null:m===32?24:32;
     const step={title:m===24?reconstruct:m===32?trade:precision,
-      duration:previousM?2390:1850,nodes:compare(m,cap,previousM),
+      duration:previousM?2390:2810,nodes:compare(m,cap,previousM),
       expect:[{target:'rms',equals:m===24?20.5:m===32?10.7:1.5},
         {target:'tail',equals:m===24?15.4:m===32?28.6:5.4}]};
     // Move the sample cloud with the outline and keep the synthesis rule
     // until the cutoff is in place. Replace the samples with the fitted
     // stroke before bringing in the two error measurements.
-    if(!previousM)return bridge(undo,step,{
-      duration:step.duration,
-      beats:[{at:.52,keep:['reassemble','build'],
-        take:['chapter','question','explain','original','origin','cutoff','terms'],
-        nodes:cloud(C,0)}],
-      timeline:{tracks:[{target:['fit','target','miss','tailPen'],to:415,label:'Fit the samples'}]},
-      expect:[...step.expect,{target:'build',at:.5},{target:'sample0',at:.5},
-        {target:'terms',at:.52},{target:'fit',at:.72}]
-    });
+    if(!previousM){
+      const anchors=['chapter','question','explain','original','origin','cutoff','terms'];
+      const p=C.pt(points[0]), q=C.pt(at(0,keep(m))), samples=cloud(C,0);
+      return bridge(undo,step,{
+        duration:step.duration,
+        beats:[{at:.34,keep:['reassemble','build'],take:anchors,nodes:samples},
+          {at:.55,keep:['reassemble','build'],take:[...anchors,'fit','target','miss','tailPen'],
+            nodes:[samples[0],magnifier(m,p,q,true)]}],
+        timeline:{cues:{focus:790},tracks:[
+          {target:['detailSource','detailFit','detailGap','detailTarget','detailHalo','detailPen','targetLeader'],
+            to:'focus',label:'Enlarge the same samples'},
+          {target:['reassemble','build'],to:260,label:'Clear the sum'},
+          {target:['rmsName','rmsRail','tailName','tailRail','units'],from:300,to:'focus',label:'Label the distances'},
+          {target:['targetLabel','rms','rmsFill','tail','tailFill'],from:'focus',label:'Measure both errors'}]},
+        expect:[...step.expect,{target:'build',at:.5},{target:'sample0',at:.5},
+          {target:'terms',at:.52},{target:'fit',at:.72},
+          {target:'detailTarget',at:.55,distanceTo:'sample0',equals:0},
+          {target:'detailPen',at:.55,distanceTo:'tailPen',equals:0},
+          {target:'tail',at:.74,visible:false},{target:'targetLabel',after:'detailPen'}]
+      });
+    }
     // The fit and the band gain share the middle beat's clock. Parseval
     // adds the missing band energy to the final error. At the tail tip,
     // interpolate the signed displacement before measuring its length.
@@ -520,10 +534,26 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
     return {target:['ink'+j,'haze'+j],channel:'draw',from,to,label:'Trace '+(j+1),
       ease:'linear',keys:clock(inked.slice(i,end+1),to-from,.75).map(([ms,v])=>[ms+from,v])};
   })};
-  const ready={title:finalTitle,duration:1570,nodes:finale(0),
+  // At the final cutoff the approximation at t=0 is the end of arm 255.
+  // Attach the pen there while everything is still in the comparison frame.
+  const lastFit=fit(K,256);
+  const ready=bridge(lastFit,{title:finalTitle,nodes:[finale(0),
+    polyline('fit',route(H,order,2048),lineStyle(cyan,4.1,{opacity:0}))]},{
+    duration:2000,beats:[{at:.25,keep:['original','fit','tailPen','question','chapter'],
+      nodes:[rig(C,order.length,0,{quiet:true}),nib('arm'+(order.length-1))]}],
+    expect:[{target:'nib2',at:.25,distanceTo:'tailPen',equals:0},
+      {target:'nib2',at:[.5,.75,1],equals:t=>{
+        // Compare the tip of the articulated rig to the direct complex sum
+        // during the smooth reframe, even before the last arm is visible.
+        const u=(t-.25)/.75,s=10*u**3-15*u**4+6*u**5;
+        const p=at(0,order),end=H.pt(p);
+        return C.pt(p).map((v,j)=>v+s*(end[j]-v));
+      }},
+      {target:'nib2',at:[.75,1],distanceTo:{target:'arm255',anchor:'end'},equals:0}],
     timeline:{tracks:[{target:['question','chapter'],to:420,label:'Clear the comparison'},
-      {target:'original',label:'Frame the full stroke'},
-      {target:'original',channel:'opacity',from:1080,label:'Dim the guide'}]}};
+      {target:'tailPen',to:120,label:'Keep the attached pen'},
+      {target:['fit','original'],label:'Frame the full stroke'},
+      {target:'original',channel:'opacity',from:1080,label:'Dim the guide'}]}});
   const draw={title:finalTitle,duration,ease:'linear',timeline,nodes:finale(1),
     expect:[{target:'lap',at:.25,equals:25},{target:'lap',at:.75,equals:75},
       {target:'ink47',at:.75,visible:false},{target:'ink47',visible:true}]};
@@ -531,7 +561,7 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
     {id:'hummingbird',title:coverTitle,bare:true,steps:[cover]},
     {id:'turns',title:turnTag,bare:true,steps:[spin,add,sweep]},
     {id:'coefficients',title:fromData,bare:true,steps:[sample,unwind,undo]},
-    {id:'accuracy',title:synthesis,bare:true,steps:[fit(24,64),fit(32,64),fit(K,256)]},
+    {id:'accuracy',title:synthesis,bare:true,steps:[fit(24,64),fit(32,64),lastFit]},
     {id:'flight',title:finalTitle,bare:true,steps:[ready,draw]}
   ]};
 };

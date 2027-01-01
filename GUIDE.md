@@ -34,9 +34,12 @@ Try these moments in the gallery.
 - **Gradient descent** leaves the first trajectory on the surface. Compare a second learning rate from the same starting point.
 - **Conic sections** uses a single geometric construction to turn a distance of 15 into a perimeter of 45.
 
-## Two short examples for authors
+## Short examples for authors
 
-Run `npm run build` to generate these two studies in `dist/recipes/`.
+Run `npm run build` to generate these studies in `dist/recipes/`. When planning a scene change, start one click earlier. What did you ask the viewer to look at? Give that mark a job in the next drawing.
+
+- **Change the unit.** In [latency](https://hwanhuh.github.io/HTManimL/recipes/latency.html?replay=1#scene=2&step=1), the border of a kernel becomes two equal, empty tracks. Only then does elapsed time determine the lengths of the bars. [Inspect the split](skills/htmaniml/references/recipes/latency.mjs).
+- **Keep the data.** In [packing](https://hwanhuh.github.io/HTManimL/recipes/packing.html?replay=1#scene=2&step=1), follow the two uncommon bytes into a side stream. Each leaves a three-bit code behind. On the next click the three rows shrink to a common bit scale. [Check the byte order](skills/htmaniml/references/recipes/packing.mjs).
 
 - **Follow identical terms.** Open `named-terms.html`. Advance twice, press **T** and scrub the swap. Two copies of $x_1$ cross on separate paths. Each wire stays with its own copy. See the [source](skills/htmaniml/references/recipes/named-terms.mjs) and [named-term guide](skills/htmaniml/references/terms.md).
 - **Show the evidence before the answer.** Open `bf16.html`. Eight samples form two histograms. Watch the frequencies light up before the two entropy calculations. The [source](skills/htmaniml/references/recipes/bf16.mjs) checks the frequencies, displayed values and timing. Compare the [simultaneous version](skills/htmaniml/references/recipes/bf16-together.mjs) in `bf16-together.html`. Both reach the same final image. Scrub the last transition to 32% and follow the six copies of exponent 126 into the equation.

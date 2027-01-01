@@ -322,30 +322,53 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
     tr('Ten full cells use 50 mm. The seam is 2 mm farther on, or 0.4 of a cell.',
        '열 칸을 채우면 50 mm입니다. 이음매까지 2 mm, 즉 0.4칸이 남습니다.'),1450,
     {title:tr('The last grid line misses the seam','마지막 격자선이 이음매에 닿지 않습니다')});
-  const traceRow=(t)=>[P('row2',[[left,cy],[right,cy]],coral,6,{draw:t}),
-    marker('traveller',[left,cy],11,coral,{follow:'row2'}),
+  // The period walk ends on the right copy of the seam. Rewind the same
+  // trace, leaving a ruler behind, then measure the walk in the other direction.
+  const rimWalk=t=>[P('row2',[[left,cy],[right,cy]],coral,6,{draw:t}),
+    marker('traveller',[left,cy],11,coral,{follow:'row2'})];
+  const traceRow=t=>[rimWalk(t),
     M('coordinate',699,bottom+56,tex`u=\frac{s}{h}=`,32,ink,end),
     N('uValue',717,bottom+56,t*W,39,coral,{precision:1}),
     T('distanceInfo',right,bottom+56,tr('Distance along the rim','둘레를 따라 이동한 거리'),22,muted,end),
     N('distance',left,bottom+56,length*t,32,ink,{precision:1,prefix:'s = ',suffix:' mm'})
   ];
+  const rulerTitle=tr('Place one grid line every 5 mm','5 mm마다 격자선 하나를 그리면');
+  const measureAt=[.14,.4,.68,.95].map(t=>(160+2500*t)/3250);
+  const travel=t=>(3250*t-160)/2500;
   const trial={id:'coordinates',eyebrow:heading(7,'COORDINATES','좌표'),
-    title:tr('Place one grid line every 5 mm','5 mm마다 격자선 하나를 그리면'),steps:[
+    title:rulerTitle,steps:[
     stop([lattice(.46),unit(target),boundaries(),traceRow(0),range(11).map(i=>
       L('tally'+i,[xU(i),cy-15],[xU(i),cy+15],teal,4))],
       tr('Choose a direction along the rim. Start at zero and add one unit every 5 mm.',
-        '둘레를 따라가는 방향을 골라 0에서 출발합니다. 5 mm를 갈 때마다 좌표가 1씩 커집니다.'),1300),
+        '둘레를 따라가는 방향을 골라 0에서 출발합니다. 5 mm를 갈 때마다 좌표가 1씩 커집니다.'),1900,{
+        beats:[{at:.22,nodes:[lattice(.46),unit(target),boundaries(),rimWalk(1)]}],
+        timeline:{tracks:[
+          {target:'row2',channel:'draw',to:1030,ease:'linear',label:'Return to the starting seam'},
+          {target:range(n+1).reverse().map(i=>'tally'+i),from:40,to:252,stagger:99,label:'Mark 5 mm intervals'},
+          {target:['coordinate','uValue','distanceInfo','distance'],from:1030,to:'end'}
+        ]},captionAt:.78,expect:[
+          {target:'row2',anchor:'end',at:[.11,.22,.38,.65],distanceTo:'traveller',equals:0},
+          {target:'traveller',at:.22,distanceTo:'seamDot1',equals:0},
+          {target:'traveller',distanceTo:'seamDot0',equals:0},
+          {target:'distance',at:.74,visible:false}
+        ]}),
     stop([lattice(.46),unit(target),boundaries(),traceRow(1),range(11).map(i=>
       L('tally'+i,[xU(i),cy-15],[xU(i),cy+15],teal,4))],
       tr('The same physical point has coordinates 0 and 10.4 on the two sides of the cut.',
          '같은 표면점의 좌표가 이음매 한쪽에서는 0, 반대쪽에서는 10.4입니다.'),3250,
       {captionAt:.84,timeline:{cues:{go:160,arrive:2660},tracks:[
-        {target:['row2','uValue','distance'],from:'go',to:'arrive',ease:'linear'}]}}),
-    {...readTrial,duration:2250,beats:[{at:.24,nodes:[lattice(.35),unit(target),grid(target,0),boundaries()]
+        {target:['row2','uValue','distance'],from:'go',to:'arrive',ease:'linear'}]},expect:[
+          {target:'row2',anchor:'end',at:measureAt,distanceTo:'traveller',equals:0},
+          {target:'traveller',at:measureAt,equals:t=>[left+(right-left)*travel(t),cy]},
+          {target:'distance',at:measureAt,equals:t=>52*travel(t),tolerance:.05001},
+          {target:'uValue',at:measureAt,equals:t=>10.4*travel(t),tolerance:.05001},
+          {target:'@caption',afterDraw:'row2'}
+        ]}),
+    {...readTrial,duration:2250,beats:[{at:.24,title:rulerTitle,nodes:[lattice(.35),unit(target),grid(target,0),boundaries()]
        .flat(Infinity).filter(Boolean).map(v=>v.id==='row2'?{...v,draw:1}:v)}],
       timeline:{tracks:[{target:range(11).map(i=>'col'+i),channel:'draw',from:0,to:650,stagger:53},
        {target:['row0','row1','row3','row4'],channel:'draw',from:540,to:1240},
-       {target:['sliver','residual','residualLeader'],from:1020,to:'end'}]},captionAt:.80}
+       {target:['sliver','residual','residualLeader','@title'],from:1190,to:'end'}]},captionAt:.81}
   ]};
 
 
@@ -1362,8 +1385,7 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
     const onStrip=(a,b)=>[
       lattice(.31),boundaries(),
       P('intCircuit',small,teal,5,{draw:a}),marker('intCircuitHead',small[0],9,teal,{follow:'intCircuit'}),
-      P('intPeriod',[[left,cy],[right,cy]],coral,5,{draw:b}),
-      marker('intPeriodHead',[left,cy],11,coral,{follow:'intPeriod'}),
+      rimWalk(b),
       L('intLeader',small[1],[612,small[1][1]],teal,2.3,{opacity:a}),
       rect('intPanel',612,269,687,93,{fill:paper,rx:5}),
       T('intLocal',638,315,tr('Inside the chart','차트 안의 작은 고리'),27,teal,{maxWidth:293}),
@@ -1478,11 +1500,31 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
       ];
     }
     function reveal(k,title,caption,duration=1950){
-      // The sampled energy is defined at settled solves only.
-      const start=solveAt(k-1).flat(Infinity).filter(n=>n&&!['miCost','miCostLetter'].includes(n.id));
-      const finish=solveAt(k).flat(Infinity).filter(n=>n&&!['miCost','miCostLetter'].includes(n.id));
-      return stop(solveAt(k),caption,duration,{title,captionAt:.8,
-        beats:[{at:.12,nodes:start},{at:.76,nodes:finish}]});
+      // Fix only the highlighted variable first. The other gauges still
+      // show the previous solve until this choice has landed. Report the
+      // new cost and its interpretation only at the next sampled solution.
+      const picked=order[k-1],settle=log[k].some((x,i)=>i!==picked&&x!==log[k-1][i])?.39:.54;
+      const gauges=i=>solveAt(i).flat(Infinity).filter(n=>n&&!['miCost','miCostLetter','miBody'].includes(n.id));
+      const start=gauges(k-1),finish=gauges(k);
+      const selected=['miVar','miMeter','miPoint','miValue'].map(prefix=>prefix+picked);
+      const fixed=start.map(n=>selected.includes(n.id)?finish.find(m=>m.id===n.id):n);
+      const prompt=k===4?tr('Which variable is closest to an integer?','정수에 가장 가까운 변수는 무엇일까요?'):title;
+      return stop(solveAt(k),caption,duration,{title,captionAt:.8,beats:[
+        {at:.12,title:prompt,nodes:start},
+        {at:settle,title:prompt,nodes:fixed},
+        {at:.76,nodes:finish,timeline:{tracks:[
+          {target:'miLock'+picked,to:205,label:'Lock the integer'}
+        ]}}
+      ],expect:[
+        {target:'miValue'+picked,at:settle,equals:log[k][picked]},
+        {target:'miMeter'+picked,anchor:'end',at:.25,distanceTo:'miPoint'+picked,equals:0},
+        // A meter at its lower bound has zero length. Check the ruler there.
+        {target:'miPoint'+picked,at:[settle,.67],
+          distanceTo:{target:'miRow'+picked,anchor:log[k][picked]===lows[picked]?'start':'end'},equals:0},
+        {target:'miBody',at:.7,visible:false},{target:'miCost',at:.72,visible:false},
+        {target:'miCost',equals:energies[k],after:'miLock'+picked},
+        ...(k===3?[{target:'miValue2',at:settle,equals:6.628},{target:'miValue2',at:.76,equals:6.471}]:[])
+      ]});
     }
     return {id:'mixed-integer',eyebrow:heading(9,'MIXED-INTEGER PROGRAMMING  /  MIP','혼합 정수 계획법  /  MIP'),
       title:tr('What if three seams must agree?','이음매 세 개가 맞물려야 한다면?'),

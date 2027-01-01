@@ -44,9 +44,12 @@ For a smaller example, [follow two copies of *x* into a single term](https://hwa
 
 ## One source, three formats
 
-> “Show me why a rainbow is a circle.”
+Each row starts with one editable file. Open `index.html` after cloning to try both examples offline.
 
-Rotate one sight line around the point opposite the Sun. Step inside the resulting cone and watch the horizon hide part of the circle. One [editable source](examples/rainbow.mjs) drives the [slides](https://hwanhuh.github.io/HTManimL/rainbow.html), the [interactive article](https://hwanhuh.github.io/HTManimL/docs/rainbow.html) and the [12-second clip](https://hwanhuh.github.io/HTManimL/docs/rainbow.mp4). Open `index.html` after cloning to try all three offline.
+| Ask your agent | Slides | Interactive article | Video |
+| --- | --- | --- | --- |
+| [“Show me why a rainbow is a circle.”](examples/rainbow.mjs) | [Trace a ray](https://hwanhuh.github.io/HTManimL/rainbow.html) | [Rotate the line of sight](https://hwanhuh.github.io/HTManimL/docs/rainbow.html) | [MP4 ↗](https://hwanhuh.github.io/HTManimL/docs/rainbow.mp4) |
+| [“Show me why kernel fusion reduces memory traffic.”](examples/fusion-story.mjs) | [Follow the data](https://hwanhuh.github.io/HTManimL/fusion-story.html#scene=2&step=4) | [Fuse three kernels](https://hwanhuh.github.io/HTManimL/docs/fusion.html) | [MP4 ↗](https://hwanhuh.github.io/HTManimL/docs/fusion.mp4) |
 
 ## Share the motion
 

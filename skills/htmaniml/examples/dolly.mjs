@@ -34,13 +34,14 @@ export default ({THREE,fromThree,view3d,dollyZoom,text,numberText,line,math,tex,
     {...wide,keyframes:[{at:.38,yaw:-23,pitch:4,roll:2,distance:8.2,fov:45,target:[0,0,-.58]}]},
     long,wide,{...wide,distance:long.distance},long
   ];
-  // The blue witness is on the first gate's right post at the beam centerlines.
+  // The left post stays clear of the knot as the oblique shot turns head-on.
+  // Place both pins a little way inside it, on the beams.
   // Its vertical extent is 4.92 m, 4 m behind the 2.8 m ring.
-  const blue='#84bcff', gate=y=>[2.85,y*2.46,-4];
+  const blue='#84bcff', gate=y=>[-2.85,y*2.46,-4];
   const framing=2.8/(2*wide.distance*Math.tan(wide.fov*Math.PI/360));
   const labels=[
     [L('고리를 그대로 두고\n배경만 키울 수 있을까?', 'Can we enlarge\njust the backdrop?'),
-     L('고리 뒤로 똑같은 문틀 여섯 개가 있습니다.\n첫 번째 파란 문틀을 눈여겨보세요.', 'Six identical gates stand behind the ring.\nWatch the first blue gate.')],
+     L('고리 뒤로 똑같은 문틀 여섯 개가 있습니다.\n첫 문틀의 파란 두 점을 따라가 보세요.', 'Six identical gates stand behind the ring.\nFollow the blue dots on the first gate.')],
     [L('두 높이가 거의\n같아 보입니다.', 'Start with a\nnear match.'),
      L('지름 2.8 m인 고리에서 5 m 떨어져 있습니다.\n고리와 문틀이 화면 높이의 절반쯤 됩니다.', 'Stand 5 m from the 2.8 m ring.\nBoth spans fill about half the view.')],
     [L('뒤로 물러나며\n줌 인하면?', 'Pull back and\nzoom in.'),
@@ -85,9 +86,9 @@ export default ({THREE,fromThree,view3d,dollyZoom,text,numberText,line,math,tex,
       // The two pairs of screen-space marks retain the original framing.
       ...[-1,1].map(side=>circle('rim'+side,0,0,7.5,{fill:'$bg',stroke:gold,strokeWidth:3.5,
         pin:{view:'studio',point:[0,1.4*side,0]},opacity:i?1:0})),
-      i>0&&[-1,1].map(side=>circle('beam'+side,0,0,7.5,{fill:'$bg',stroke:blue,strokeWidth:3.5,
+      [-1,1].map(side=>circle('beam'+side,0,0,7.5,{fill:'$bg',stroke:blue,strokeWidth:3.5,
         pin:{view:'studio',point:gate(side)}})),
-      i>0&&link('gate-span','beam1','beam-1',{sourceSide:'center',targetSide:'center',gap:9,stroke:blue,strokeWidth:2.2,dash:'5 8'}),
+      link('gate-span','beam1','beam-1',{sourceSide:'center',targetSide:'center',gap:9,stroke:blue,strokeWidth:2.2,dash:'5 8'}),
       i>0&&circle('ring-key',91,661,7,{stroke:gold,strokeWidth:3,fill:'$bg'}),
       i>0&&circle('gate-key',91,713,7,{stroke:blue,strokeWidth:3,fill:'$bg'}),
       i>0&&read('fraction',117,661,scale,'heightPercent',{
@@ -113,7 +114,11 @@ export default ({THREE,fromThree,view3d,dollyZoom,text,numberText,line,math,tex,
       {target:'gate-height',equals:[0,52.5,74.4,52.5,25.2,74.4][i],tolerance:.05},
       {target:'lens-angle',equals:i===2||i===5?20:55},
       {target:'framing',contains:i===2||i===3?'(d+4)':'2.8'},
-      ...(i===2||i===3?[{target:'fraction',at:.45,equals:53.8,tolerance:.05}]:[]),
+      // Independently measure the physical pins. Their screen separation
+      // stays fixed on the ring, even while the gate grows behind it.
+      {target:'beam1',distanceTo:'beam-1',equals:620*4.92/((camera.distance+4)*2*Math.tan(camera.fov*Math.PI/360))},
+      ...(i===2||i===3?[{target:'fraction',at:[.23,.45,.74],equals:53.8,tolerance:.05},
+        {target:'rim1',at:[.23,.45,.74],distanceTo:'rim-1',equals:620*framing}]:[]),
       ...(i===5?[{target:'distance',at:.55,equals:14.76,tolerance:.005}]:[])
     ];
     return {nodes,expect,duration:stop+700,timeline:{
@@ -122,8 +127,7 @@ export default ({THREE,fromThree,view3d,dollyZoom,text,numberText,line,math,tex,
         {target:'headline',to:920,label:'Question'},
         {target:'studio',channel:'camera',from:'move',to:'measure',ease:[.4,0,.35,1],label:'Camera and lens'},
         {target:['rim-1','rim1'],from:100,to:450,label:'Rim markers'},
-        ...(i===1?[{target:['fraction','ring-key','gate-height','gate-key'],from:'measure-200',to:'read',label:'Two projected spans'},
-          {target:['beam1','beam-1','gate-span'],from:'measure-420',to:'measure+40',label:'First gate'}]:[]),
+        ...(i===1?[{target:['fraction','ring-key','gate-height','gate-key'],from:'measure-100',to:'read',label:'Two projected spans'}]:[]),
         {target:['framing','frontal'],from:i===1?'measure-390':100,to:i===1?'read':1080,label:'Projection law'},
         {target:'description-'+(i-1),to:'move',label:'Release observation'},
         {target:'description-'+i,from:'measure',to:'end-40',label:'Observation'},

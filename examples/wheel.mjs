@@ -93,9 +93,9 @@ export default ({circle, rect, text, line, polyline, math, tex, numberText}) => 
     txt('heading',78,156,title,50,ink,{matchWords:key==='04'||key==='05',weight:800,tracking:-1.7,maxWidth:1440}),
     sub && txt('sub',80,224,sub,29,muted,{weight:500,maxWidth:1440})
   ];
-  const footer = (copy,options={})=>[
+  const footer = (copy,id='takeaway')=>[
     rule('foot-rule',80,785,1520,785,'$line',2),
-    mid('takeaway',800,834,copy,32,ink,{weight:650,maxWidth:1440,...options})
+    mid(id,800,834,copy,32,ink,{weight:650,maxWidth:1440})
   ];
   function step(title,nodes,caption='',duration=950) {
     return {title,caption,nodes,duration};
@@ -204,7 +204,7 @@ export default ({circle, rect, text, line, polyline, math, tex, numberText}) => 
         const late={delay:.10+i*.13,span:.30};
         return [
           wheel(i===1?'real':'frame-'+i,x,y,r,real),
-          tick('frame-origin-'+i,x,y,r,0,ink,3),
+          tick(i===1?'index':'frame-origin-'+i,x,y,r,0,ink,3),
           mid('frame-num-'+i,x,271,copy('Frame '+(i+1),(i+1)+'번째'),25,muted),
           !apparent&&dot('film-real-'+i,x,y,r,real,gr,1.28,{delay:.50+i*.07,span:.20}),
           apparent&&dot('film-near-'+i,x,y,r,near,red,1.28,late),
@@ -295,8 +295,8 @@ export default ({circle, rect, text, line, polyline, math, tex, numberText}) => 
         return [
           mid(id+'-fps',x,292,fps+' fps',39,ink,{font:'mono',weight:780}),
           wheel(wheelId,x,y,r,base+(turned?apparent:0)),
-          tick(id+'-zero',x,y,r,0),
-          dot(id+'-mark',x,y,r,turned?apparent:0,red,1.25),
+          tick(i===1?'timewheel-2-zero':id+'-zero',x,y,r,0),
+          dot(i===1?'last-neighbor':id+'-mark',x,y,r,turned?apparent:0,red,1.25),
           turned&&apparent!==0&&arrow(id+'-reading',x,y,r+29,0,apparent,red,4.5,12,{delay:.15,span:.84}),
           mid(id+'-step',x,684,copy('Actual  '+deg(real),'실제  '+deg(real)),29,muted),
           mid(id+'-direction',x,741,turned?copy(['Still','Reverse','Forward'][i]+'   '+deg(apparent),names[i]+'   '+deg(apparent)):copy('Apparent  ?','겉보기  ?'),35,turned?(i===1?red:i===2?gr:ink):ink,
@@ -308,7 +308,7 @@ export default ({circle, rect, text, line, polyline, math, tex, numberText}) => 
   }
 
   function denser(extra) {
-    const title=extra?copy('One extra frame changes the nearest match','중간 사진 한 장으로 가장 가까운 살이 바뀝니다'):copy('What happens between frames at 24 fps?','24 fps에서는 두 사진 사이를 알 수 없습니다');
+    const title=extra?copy('One extra frame changes the nearest match','중간 사진 한 장으로 가장 가까운 살이 바뀝니다'):copy('What happens between frames at 24 fps?','24 fps에서 두 프레임 사이에 무슨 일이 일어날까요?');
     const cap=extra?copy('At 48 fps the wheel advances 15° per frame. The nearest spoke is now the one we started with.','48 fps에서는 15°씩 전진합니다. 가장 가까운 살을 이어도 실제 방향과 일치합니다.'):
       copy('Beyond half the spacing between spokes, or 22.5°, a different spoke can land closer to the start.','한 칸의 절반인 22.5°보다 많이 돌면, 이웃한 살이 출발점에 더 가까울 수 있습니다.');
     const xx=[400,883,1366], y=480,r=141;
@@ -325,8 +325,12 @@ export default ({circle, rect, text, line, polyline, math, tex, numberText}) => 
         return [
           seen&&wheel(i===2?'frame-4':id,x,y,r,displayAngle+(i===2?135:0)),
           seen&&tick(id+'-zero',x,y,r,0),
-          seen&&dot(id+(extra?'-real':'-near'),x,y,r,extra?a:displayAngle,extra?gr:red,1.24,
-              i===2&&extra?{delay:.62,span:.34}:{}),
+          // The two outside photographs never change. Leave the old match
+          // on the last exposure so the viewer can compare both candidates.
+          i===2&&dot('last-neighbor',x,y,r,displayAngle,red,1.24,
+            extra?{fill:'none',stroke:red,strokeWidth:3.4,opacity:.7}:{}),
+          i===2&&!extra&&arrow('speed-24-reading',x,y,r+29,0,displayAngle,red,4.5,12),
+          seen&&(i!==2||extra)&&dot(id+'-real',x,y,r,a,extra?gr:red,1.24),
           !seen&&ring('missing',x,y,r-3,'$line',3,{dash:'10 12'}),
           !seen&&mid('missing-label',x,y,copy('No frame','기록 없음'),29,muted),
           spot('sample-'+i,x,685,seen?10:7,seen?ink:'$bg',{stroke:seen?'$bg':'$steel',strokeWidth:3}),
@@ -341,7 +345,7 @@ export default ({circle, rect, text, line, polyline, math, tex, numberText}) => 
         rule('half-'+i,xx[i]+169,y,xx[i+1]-169,y,gr,4,{arrow:true,delay:.54+i*.12}),
         mid('half-angle-'+i,(xx[i]+xx[i+1])/2,y-49,'+15°',36,gr,{weight:770,delay:.54+i*.12})
       ]),
-      footer(cap)
+      footer(cap,'interval-note')
     ],cap,extra?1700:1150);
   }
 
@@ -370,8 +374,9 @@ export default ({circle, rect, text, line, polyline, math, tex, numberText}) => 
     formula('limit',1198,627,tex`\Rightarrow f>${tieFps}\ \mathrm{fps}`,41,{align:'start',fill:gr}),
     footer(tieCap)
   ],timeline:{cues:{tie:1170,derive:1770,read:2600},tracks:[
-    {target:['last-neighbor','final-near-label','final-real-label','final-real-arc','final-real-head','final-near-arc','final-near-head'],
-      from:770,to:'tie',label:'Two distances'},
+    {target:['final-real-arc','final-real-head','final-near-arc','final-near-head'],
+      from:820,to:'tie',label:'Two distances'},
+    {target:['final-near-label','final-real-label'],from:980,to:'tie+240',label:'Equal angles'},
     {target:['half-label','half-rule'],from:'tie',to:1530,stagger:120,label:'Half pitch'},
     {target:['limit-label','limit-rule'],from:'derive',to:2120,stagger:100,label:'Track one spoke'},
     {target:'limit',from:2200,to:'read',label:'Strict inequality'},
@@ -419,7 +424,7 @@ export default ({circle, rect, text, line, polyline, math, tex, numberText}) => 
     {target:ids(projectorStart,/^(forward-|rewind-)/),from:'photo',to:'end',label:'Two possible motions'},
     {target:'takeaway',from:'photo',label:'Track both'}
   ]};
-  const tieDrawing=ids(tieStep,/^(frame-4-|timewheel-2-)/);
+  const tieDrawing=ids(tieStep,/^(frame-4-|timewheel-2-|last-neighbor)/);
   tieStep.timeline.tracks.unshift({target:tieDrawing,to:950,label:'Half a pitch'});
   const expose=deck.scenes[1].steps[1];
   Object.assign(expose,{duration:1920,timeline:{cues:{capture:1100,answer:1550},tracks:[
@@ -445,19 +450,63 @@ export default ({circle, rect, text, line, polyline, math, tex, numberText}) => 
       from:'match',to:'end-100',label:'Same pattern'},
     {target:'takeaway',from:'match',label:'Result'}
   ]}});
-  const replay=deck.scenes[3].steps[1];
+  // The superimposed pattern is the second exposure. Seat it in its
+  // actual slot before showing the frames on either side.
+  const [strip,replay]=deck.scenes[3].steps;
+  Object.assign(strip,{duration:2100,timeline:{cues:{seat:1030,read:1640},tracks:[
+    {target:ids(overlay,/^(near-|index-near|first-turn|second-turn|equation)/),to:310,label:'Release the overlay'},
+    {target:ids(strip,/^(real-|index$)/),from:250,to:'seat',label:'Place frame 2'},
+    {target:ids(strip,/^film($|-\d)/),from:260,to:780,label:'Film strip'},
+    {target:ids(strip,/^frame-[0234]-/),from:'seat-80',to:'seat+410',label:'Other exposures'},
+    {target:ids(strip,/^film-real-/),from:'seat+200',to:'seat+480',stagger:90,label:'Same spoke'},
+    {target:'takeaway',from:'read',label:'Follow the dot'}
+  ]},expect:[{target:'real-hub',at:.5,equals:[512,484]},{target:'frame-3-hub',at:.44,visible:false}]});
   Object.assign(replay,{duration:2640,timeline:{cues:{track:320,read:2010},tracks:[
     ...['film-real-','film-near-','frame-angle-'].map((prefix,i)=>({
       target:range(5).map(j=>prefix+j),label:['Release','Nearest spoke','Angle'][i],
       from:100+i*140,to:390+i*140,stagger:315})),
     {target:'takeaway',from:'read',label:'Aliasing'}
   ]}});
-  const insert=deck.scenes[5].steps[1];
-  Object.assign(insert,{duration:2420,timeline:{cues:{insert:450,trace:1170,read:1830},tracks:[
-    {target:['missing','missing-label'],to:'insert',label:'Gap'},
-    {target:ids(insert,/^timewheel-1/),from:'insert',to:'trace',label:'Extra frame'},
-    {target:'timewheel-2-real',from:'trace',to:'read',label:'Next spoke'},
-    {target:'takeaway',from:'read',label:'Direction'}
+  const speeds=deck.scenes[4].steps[1];
+  Object.assign(speeds,{duration:1850,timeline:{tracks:[
+    {target:ids(speeds,/^((frame-4|forward|rewind)-(edge|glint|spoke)|speed-\d+-mark|last-neighbor)/),
+      to:890,label:'Nearest matches'},
+    {target:ids(speeds,/-reading-/),from:430,to:920,label:'Read the angles'},
+    {target:ids(speeds,/-direction$/),from:860,to:1320,label:'Three directions'},
+    {target:'takeaway',from:1270,label:'One full pitch'}
   ]}});
+  const [interval,insert]=deck.scenes[5].steps;
+  const exposure=ids(interval,/^(frame-4-|timewheel-2-zero|last-neighbor|speed-24-reading)/);
+  Object.assign(interval,{duration:2130,timeline:{cues:{place:1240},tracks:[
+    {target:ids(speeds,/^(forward-|rewind-|speed-(16|48)-|speed-24-(fps|step|direction))/),
+      to:450,label:'Isolate 24 fps'},
+    {target:exposure,from:250,to:'place',label:'Carry the last exposure'},
+    {target:ids(interval,/^(timewheel-0-|time-|sample-|compare-|missing)/),from:740,to:'place+90',label:'Show the missing frame'},
+    {target:['jump','jump-num'],from:'place',to:1670,label:'One interval'},
+    {target:'takeaway',to:410,label:'Release the 16 fps reading'},
+    {target:'interval-note',from:1540,label:'Half the spacing'}
+  ]},expect:[{target:'last-neighbor',at:[.1,.35,.5,.75,1],distanceTo:'frame-4-hub',equals:.745*141},
+    {target:'frame-4-hub',equals:[1366,480]}]});
+  Object.assign(insert,{duration:2420,timeline:{cues:{insert:450,trace:1170,read:1830},tracks:[
+    {target:['missing','missing-label','jump','jump-num','speed-24-reading-arc','speed-24-reading-head'],to:'insert',label:'Gap'},
+    {target:ids(insert,/^timewheel-1/),from:'insert',to:'trace',label:'Extra frame'},
+    {target:['half-0','half-angle-0'],from:800,to:'trace+170',label:'First half'},
+    {target:['half-1','half-angle-1'],from:'trace+140',to:'read',label:'Second half'},
+    {target:'last-neighbor',from:'trace',to:'read',label:'Keep the old match'},
+    {target:'timewheel-2-real',from:'trace',to:'read',label:'Next spoke'},
+    {target:'interval-note',from:'read',label:'Direction'}
+  ]},expect:[{target:'last-neighbor',at:[.3,.7,1],equals:pt(1366,480,.745*141,-15)},
+    {target:'timewheel-2-real',equals:pt(1366,480,.745*141,30),after:'timewheel-1-real'}]});
+  // Keep both candidates attached to the same physical spokes as the
+  // camera changes from the tie back to the opening 24 fps example.
+  const answer=deck.scenes[6].steps[0];
+  Object.assign(answer,{duration:2730,timeline:{cues:{land:1340},tracks:[
+    {target:ids(tieStep,/^(half-|limit)/),to:430,label:'Clear the threshold'},
+    {target:ids(answer,/^(frame-4-|timewheel-2-|last-neighbor)/),from:250,to:'land',label:'Return to 24 fps'},
+    {target:ids(answer,/^final-(real|near)-(arc|head|label)/),from:250,to:'land',label:'Compare the angles'},
+    {target:['end-line-1','end-line-2'],from:'land-100',to:'land+390',stagger:230,label:'Read the two spokes'},
+    {target:'equation',from:'land+350',to:'land+850',label:'Subtract one pitch'},
+    {target:['end-line-3','end-line-4'],from:'land+700',to:'end-180',stagger:180,label:'Why backward'}
+  ]},expect:[{target:'equation',contains:'{alias}{-15'},{target:'end-line-4',after:'equation'}]});
   return deck;
 };

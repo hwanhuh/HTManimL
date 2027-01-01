@@ -607,8 +607,14 @@ export default function gwn({text, numberText, math, tex, line, rect, circle, po
       [0,1,2].map(i=>[L('dx'+i,[X(i),Y(-1.23)],[X(i),Y(1.49)],i===1?green:rule,i===1?2.6:1.6,{dash:'6 8'}),
         M('dx-value'+i,X(i),701,String(i),27,{align:'middle',fill:muted})]),
       T('height-axis',788,702,copy('Height y','높이 y'),23,{fill:muted}),
-      P('negative',axisCurve(0,1,-1),blue,6),
-      P('positive',axisCurve(1,2,1),blue,6),
+      fixed?[
+        P('lid-to-center',axisCurve(1,0,-1),blue,6),
+        P('lid-to-outside',axisCurve(1,2,1),blue,6),
+        C('probe',[X(0),Y(repaired(0))],11,orange,{stroke:white,strokeWidth:3})
+      ]:[
+        P('negative',axisCurve(0,1,-1),blue,6),
+        P('positive',axisCurve(1,2,1),blue,6)
+      ],
       [-1,1].map(i=>ring('limit'+i,[X(1),Y(fixed?0:i)],9,fixed?blue:orange,4,{fill:fixed?blue:paper})),
       k===1&&[L('sdf-gap',[X(1)+30,Y(1)+10],[X(1)+30,Y(-1)-10],orange,3.6,{dash:'5 9'}),
         M('sdf-jump',X(1)+59,Y(0)-27,tex`\Delta=2`,30,{fill:orange})],
@@ -834,18 +840,49 @@ export default function gwn({text, numberText, math, tex, line, rect, circle, po
         ring('limit-1',[limitX,Y(0)],9,orange,4,{fill:paper}),ring('limit1',[limitX,Y(0)],9,orange,4,{fill:paper})]}
   ]);
 
+  // The two limits belong to the open mesh. Clear both branches before
+  // joining their markers at the new lid. Measure outwards from that zero
+  // in both directions, taking the orange point back to the box center.
+  const distanceSteps=slides[7].steps,closed=distanceSteps[2];
+  const axisMarks=['chapter','series','claim','emblem','emblem-p','foot-line','height-axis',
+    ...[-1,0,1].flatMap(i=>['dy'+i,'dy-value'+i]),
+    ...[0,1,2].flatMap(i=>['dx'+i,'dx-value'+i])];
+  const lidMarks=[...axisMarks,'distance-name','distance-condition','limit-1','limit1'];
+  const lidTrace=draw=>[
+    ...['lid-to-center','lid-to-outside'].map(id=>({...get(closed,id),draw})),
+    {...get(closed,'probe'),follow:'lid-to-center'}
+  ];
+  distanceSteps[2]=bridge(distanceSteps[1],closed,{duration:2610,beats:[
+    {at:.19,take:axisMarks,keep:['limit-1','limit1']},
+    {at:.43,take:lidMarks,nodes:lidTrace(0)},
+    {at:.80,take:lidMarks,nodes:lidTrace(1),ease:'linear'}
+  ],expect:[
+    {target:'probe',at:[.45,.55,.73,.8,1],distanceTo:{target:'lid-to-center',anchor:'end'},equals:0},
+    {target:'probe',at:[.43,.615,.8],equals:t=>[X(1-(t-.43)/.37),Y(-(t-.43)/.37)]},
+    {target:'distance-eq',afterDraw:'lid-to-center',contains:'=y-1'},
+    {target:'signed-note',afterDraw:'lid-to-outside'}
+  ]});
+
   // 8 → 9. Single out y=0, then take p back to the opening shot.
   const answer=get(start(9),'box');
-  const returnBox=still(answer,{...coverCam,yaw:0,pitch:82,distance:9.1},cube({wire:true}));
-  const centreDot=C('probe',[X(0),Y(-1)],11,orange,{stroke:white,strokeWidth:3});
-  const closeGraph=['negative','positive','dx0','dx-value0','dy-1','dy-value-1','dy0','dx1','distance-name'];
+  // Leave the 3D center empty until the graph's own point arrives there.
+  const returnBox=still(answer,{...coverCam,yaw:0,pitch:82,distance:9.1},
+    cube({wire:true}).filter(o=>o.id!=='p'));
+  const onCenter=focus(returnBox,'probe',O);
+  const centreDot=get(end(8),'probe');
+  const closeGraph=['lid-to-center','lid-to-outside','dx0','dx-value0','dy-1','dy-value-1','dy0','dx1','distance-name'];
   const origin=M('centre-value',346,718,tex`y=0,\quad d_{\mathrm{SDF}}=-1`,34,{fill:orange});
-  arrive(9,2500,[
+  arrive(9,2910,[
     {at:.24,keep:[...closeGraph,'mast','distance-eq'],
       camera2d:{center:[468,493],zoom:1.08,anchor:[490,493]},nodes:[centreDot,origin]},
     {at:.49,keep:closeGraph,nodes:[returnBox,centreDot,origin]},
-    {at:.79,nodes:[returnBox,focus(returnBox),M('conclusion',84,402,tex`w(${pp})=\tfrac56`,50)]}
+    {at:.73,nodes:[returnBox,onCenter]},
+    {at:.83,nodes:[returnBox,onCenter,M('conclusion',84,402,tex`w(${pp})=\tfrac56`,50)]}
   ]);
+  start(9).expect=[
+    {target:'probe',at:[.73,.83],equals:project3d(returnBox,O)},
+    {target:'conclusion',at:.72,visible:false}
+  ];
   // The camera settles before the lid disappears. Each disappearance is
   // registered on the same twelve-slot tally before the equation changes.
   for(const k of [1,2]){

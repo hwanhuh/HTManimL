@@ -5,7 +5,7 @@ import {bundle} from './lib/bundle.mjs';
 import {resolve,dirname} from 'node:path';
 import {writeFile,mkdir} from 'node:fs/promises';
 
-const version='1.2.0';
+const version='1.2.1';
 const usage=`htmaniml ${version}
   node deck.mjs doctor    (check Playwright and Chromium for review)
   node deck.mjs check deck.mjs [--strict]

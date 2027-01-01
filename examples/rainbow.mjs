@@ -213,10 +213,15 @@ export default function({circle,rect,line,polyline,path,math,tex,text,numberText
     {nodes:[landscape,cover,P('sky-radius',[skyCenter,target],coverInk,2.5,{dash:'6 9',draw:0})]},
     step([landscape,
       T('sky-label',86,136,label,24,coverSmall,{weight:760,tracking:3.2}),
-      T('sky-title',81,240,tr('Face away\nfrom the Sun.','태양을 등지고\n서 보세요.'),69,coverInk,
+      T('sky-title',81,267,tr('Face away\nfrom the Sun.','태양을 등지고\n서 보세요.'),69,coverInk,
         {weight:780,tracking:-2.6,lineHeight:80,maxWidth:535}),
       T('sky-copy',86,424,tr('The arc lies about 42° from\nthe point opposite the Sun.','태양의 정반대 지점에서 약 42°\n떨어진 곳에 무지개가 보입니다.'),32,coverSmall,
-        {lineHeight:47,maxWidth:517}),radiusLine()],1950,{expect:[{target:'sky-radius-label',equals:42}]})
+        {lineHeight:47,maxWidth:517}),radiusLine()],2120,{timeline:{tracks:[
+          {target:['sky-reticle','sky-cross0','sky-cross1','sky-center'],to:470,label:'Opposite the Sun'},
+          {target:'sky-radius',channel:'draw',from:330,to:1160,label:'Trace the radius'},
+          {target:'sky-radius-label',from:1160,to:1640,label:'Read the angle'},
+          {target:'sky-copy',from:980,to:1710,label:'Locate the arc'}
+        ]},expect:[{target:'sky-radius-label',equals:42,afterDraw:'sky-radius'}]})
   ]);
 
   // Layers of translucent water, a thin Fresnel rim and off-axis highlights.
@@ -296,30 +301,32 @@ export default function({circle,rect,line,polyline,path,math,tex,text,numberText
       ]
     ];
   }
-  const drawTo=(time,duration)=>({timeline:{tracks:[{
-    target:['ray-halo','ray-glow','ray-path','ray-core'],channel:'draw',from:time,to:duration
-  }]}});
+  const drawTo=(from,to)=>({target:['ray-halo','ray-glow','ray-path','ray-core'],channel:'draw',from,to,label:'Follow the ray'});
   const qRay=tr('Follow one ray','빛 한 줄기를 따라가면');
   const watch=chapter('drop',qRay,[
     step([pathThrough(0),title(qRay),
       body(tr('Sunlight hits a spherical drop.\nThe radius meets the surface\nat a right angle.','햇빛이 구형 물방울에 닿습니다.\n이 지점에서 반지름은 표면과\n수직을 이룹니다.'),303),
       T('measure',878,492,tr('Measure the incoming angle\nfrom this normal.','이 수직선인 법선을 기준으로\n입사각을 잽니다.'),31,quiet,{lineHeight:44}),
       read('i-reading',878,620,'i',sample,blue)
-    ],2240,{beats:[
+    ],2480,{beats:[
       {at:.61,nodes:[drop(close),beam(s.points,0),head(),title(qRay)]}
-    ]}),
+    ],timeline:{tracks:[
+      drawTo(0,570),
+      {target:['first-normal','incidence-arc','incidence-shade','incidence-letter'],from:410,to:760,label:'Surface normal'},
+      {target:'i-reading',from:610,label:'Incidence'}
+    ]},expect:[{target:'ray-path',anchor:'end',equals:E},{target:'i-reading',equals:38,after:'incidence-letter'}]}),
     step([pathThrough(1),title(tr('The first bend','첫 번째 굴절')),
       body(tr('Light slows down in water and\nbends toward the normal.','빛은 물속에서 느려지면서\n법선 쪽으로 꺾입니다.'),267),
       snell,nLabel,
       T('index-kind',1056,515,tr('for water in air','공기 중 물의 굴절률'),26,quiet),
       read('i-reading',878,650,'i',sample,blue),read('r-reading',1170,650,'r',s.r,green),
       note(tr('Snell’s law gives the angle inside the drop.','스넬의 법칙으로 물방울 안의 굴절각을 구합니다.'))
-    ],1800,{...drawTo(0,1290),expect:[{target:'snell',contains:'sin r'},{target:'r-reading',contains:'27.5'}]}),
+    ],1800,{timeline:{tracks:[drawTo(0,1290)]},expect:[{target:'snell',contains:'sin r'},{target:'r-reading',contains:'27.5'}]}),
     step([pathThrough(2),title(tr('One reflection','한 번의 반사')),
       body(tr('Some light escapes through the back.\nFollow the part that reflects.','빛의 일부는 뒤쪽으로 빠져나갑니다.\n반사된 빛을 따라가 봅시다.'),267),
       snell,nLabel,read('i-reading',878,650,'i',sample,blue),read('r-reading',1170,650,'r',s.r,green),
       note(tr('At the back, the two angles on either side of the normal are equal.','뒷면에서는 법선을 기준으로 입사각과 반사각이 같습니다.'))
-    ],1750,{...drawTo(150,1360)}),
+    ],1750,{timeline:{tracks:[drawTo(150,1360)]}}),
     step([pathThrough(3),title(tr('Back into the air','다시 공기 속으로')),
       body(tr('The ray bends away from the normal.\nHow far is it from going straight back?','빛이 법선에서 멀어지며 꺾입니다.\n되돌아가는 방향과 몇 도 차이가 날까요?'),267),
       T('turn-rule',878,376,tr('Two bends and one reflection turn the ray by','두 번의 굴절과 한 번의 반사로 방향이 바뀐 각도'),25,quiet,{maxWidth:638}),
@@ -327,7 +334,13 @@ export default function({circle,rect,line,polyline,path,math,tex,text,numberText
       M('answer-rule',878,561,tex`\alpha=4r-2i`,51,gold,{delay:.44}),
       read('a-reading',878,665,'\\alpha',s.a,gold),
       note(tr('At your eye, measure from the direction opposite the Sun.','눈에 들어오는 빛의 각도는 태양의 정반대 방향에서부터 잽니다.'),{delay:.62})
-    ],2120,{...drawTo(100,1350),expect:[{target:'a-reading',contains:'34.0'}]})
+    ],2280,{timeline:{tracks:[
+      drawTo(100,1320),
+      {target:['eye-axis','observer-arc','observer-shade','observer-letter'],from:1160,to:1620,label:'Sight line'},
+      {target:'answer-rule',from:1280,to:1720,label:'Return angle'},
+      {target:'a-reading',from:1660,to:2010,label:'Read the angle'},
+      {target:'note',from:1810,label:'Reference direction'}
+    ]},expect:[{target:'a-reading',contains:'34.0',afterDraw:'ray-path'}]})
   ]);
 
   // A second coordinate system, linked to the very same ray. The graph
@@ -380,12 +393,13 @@ export default function({circle,rect,line,polyline,path,math,tex,text,numberText
     L('project-i',[0,665],[0,0],blue,2.5,{dash:'5 6',bind:{x1:expr.x('point'),to:'point'}}),
     L('project-a',[917,0],[0,0],gold,2.5,{dash:'5 6',bind:{y1:expr.y('point'),to:'point'}})
   ];
+  const spot=dot('plot-spot',[0,0],9,gold,{bind:{position:'point'}});
   const track=[
     P('angle-curve',[],gold,5.4,{bind:{points:series(64,t=>{
       const i=mul(t,'i');
       return chart(i,returned(i,bend(i)));
     })}}),
-    guides,dot('plot-spot',[0,0],9,gold,{bind:{position:'point'}})
+    guides,spot
   ];
   function movingAngle(id,p,r,a,b,label,color){
     const at=t=>offset(p,r,add(a,mul(t,sub(b,a))));
@@ -460,30 +474,29 @@ export default function({circle,rect,line,polyline,path,math,tex,text,numberText
   ];
   const edgeTitle=tr('Why is the edge so bright?','왜 가장자리가 밝을까요?');
   const peakLabel=[T('max-angle',corner[0],corner[1]-54,fixed(mean.a),42,gold,{...mid,weight:780}),
-    dot('peak',corner,9,gold)];
+    dot('plot-spot',corner,9,gold)];
   const pileTitle=tr('A whole bundle leaves together','여러 빛줄기가 한 방향으로 모입니다');
   const peakStatic=[drop(wide),family,axes(),curveParts,peakLabel];
-  const peakState=[top(edgeTitle),rule,peakStatic,specimen,summary,guides,
-    note(tr('Near the maximum, changing the entry angle barely moves the exit direction.',
-      '최댓값 부근에서는 입사각이 달라져도 빛이 나가는 방향이 거의 변하지 않습니다.'),{delay:.66})];
   // Use the *same* 12 incident directions for the bright strands, graph
   // markers, and the two interval widths printed underneath.
   const nearPeak=range(12).map(j=>(54+j)*deg);
   const span=Math.max(...nearPeak.map(i=>mean.a-alpha(i,nWater)))/deg;
   assert(span>.73&&span<.8);
-  const closeBundle=nearPeak.map((i,k)=>{
+  const closeBundle=ready=>nearPeak.map((i,k)=>{
     const q=ray(i,nWater,wide),[x,y]=plot(i,nWater);
     return [
-      P('fine-ray'+k,q.points,sun,2.25,{opacity:.79}),
-      L('to-crest'+k,[x,665],[x,y],blue,1.8,{opacity:.57}),
-      C('in'+k,[x,665],4,blue),
-      L('to-angle'+k,[917,y],[x,y],gold,1.55,{opacity:.63}),
-      C('out'+k,[917,y],3.9,gold),
-      C('crest-sample'+k,[x,y],4.8,gold)
+      P('fine-ray'+k,q.points,sun,2.25,{opacity:.79,draw:ready?1:0}),
+      L('to-crest'+k,[x,665],[x,ready?y:665],blue,1.8,{opacity:ready?.57:0}),
+      L('to-angle'+k,[x,y],[ready?917:x,y],gold,1.55,{opacity:ready?.63:0}),
+      ready&&[C('in'+k,[x,665],4,blue),C('out'+k,[917,y],3.9,gold),
+        C('crest-sample'+k,[x,y],4.8,gold)]
     ];
   });
+  const peakState=[top(edgeTitle),rule,peakStatic,specimen,summary,guides,closeBundle(false),
+    note(tr('Near the maximum, changing the entry angle barely moves the exit direction.',
+      '최댓값 부근에서는 입사각이 달라져도 빛이 나가는 방향이 거의 변하지 않습니다.'),{delay:.66})];
   const crowd=[
-    top(pileTitle),rule,peakStatic,closeBundle,
+    top(pileTitle),rule,peakStatic,closeBundle(true),beam(ray(mean.i,nWater,wide).points),head(),
     M('incoming-span',1244,598,tex`\Delta i=11^\circ`,33,blue,end),
     M('outgoing-span',1244,526,tex`\Delta\alpha<0.8^\circ`,33,gold,end),
     note(tr('More rays per degree make a bright edge. The curve stops at about 42°.',
@@ -493,19 +506,51 @@ export default function({circle,rect,line,polyline,path,math,tex,text,numberText
     '입사각이 약 59°일 때 빛은 42°로 돌아옵니다. 더 커질 수 있을까요?'),2700);
   const sweepDown=sweep(mean.i,88*deg,tr('The incoming angle still grows, but the return angle falls.',
     '입사각은 계속 커지지만 빛이 되돌아오는 각도는 작아집니다.'),2900);
+  const strand=prefix=>nearPeak.map((_,k)=>prefix+k);
+  const firstPoint=plot(sample,nWater);
   const turning=chapter('maximum',edgeTitle,[
-    step([frame,note(inputNote)],1920,{...incident(sample),
+    // First make room for the graph. Read the height from the same ray
+    // before extending its guide horizontally to the 38° input.
+    step([frame,note(inputNote)],2460,{...incident(sample),
+      beats:[{at:.55,nodes:[top(sweepTitle),rule,drop(wide),specimen,axes(),summary,
+        L('project-a',[917,firstPoint[1]],[917,firstPoint[1]],gold,2.5,{dash:'5 6'}),
+        dot('plot-spot',[917,firstPoint[1]],9,gold)],timeline:{tracks:[
+          {target:['answer-rule','a-reading'],to:940,label:'Keep the measured angle'},
+          {target:['output-angle','output-label','plot-spot'],from:920,label:'Read the vertical axis'}
+        ]}}],
       timeline:{tracks:[
-        {target:'answer-rule',to:1700},
-        {target:['output-angle','output-label'],from:1350}
-      ]}}),
+        {target:['project-a','plot-spot'],to:650,label:'Locate the sample'},
+        {target:['project-i','angle-curve'],from:510,to:910,label:'Mark the input'},
+        {target:'note',from:710,label:'Next ray'}
+      ]},expect:[{target:'plot-spot',at:.55,equals:[917,firstPoint[1]]},
+        {target:'project-a',anchor:'end',at:[.66,.74,1],distanceTo:'plot-spot',equals:0}]}),
     sweepUp,sweepDown,
-    // Release the moving ray before bringing the stationary peak ray back.
-    step(peakState,2350,{...incident(mean.i),beats:[{at:.48,params:{},derive:{},nodes:[
-      top(edgeTitle),rule,drop(wide),axes(),curveParts,
-      family.map(v=>({...v,delay:0,span:1,draw:0})),peakLabel]}],
-      expect:[{target:'max-angle',equals:42}]}),
-    step(crowd,1840,{expect:[{target:'outgoing-span',contains:'<0.8'}]})
+    // Retrace the already measured curve with the ray still live. The
+    // maximum is where that moving point stops, before the other rays arrive.
+    step(peakState,2910,{...incident(mean.i),beats:[{at:.5,nodes:[
+      top(edgeTitle),rule,drop(wide),axes(),curveParts,specimen,summary,guides,spot,
+      family.map(v=>({...v,delay:0,span:1,draw:0}))],timeline:{tracks:[
+        {target:['left-of-crest','crest','right-of-crest'],to:260,label:'Keep the full curve'},
+        {target:'angle-curve',from:220,to:430,label:'Retire the moving trace'},
+        {target:'@param.i',from:230,to:1340,label:'Return to the crest'}
+      ]}}],timeline:{tracks:[
+        {target:'max-angle',to:450,label:'Mark the maximum'},
+        {target:'note',from:940,label:'Read the shallow slope'}
+      ]},
+      expect:[{target:'max-angle',at:.42,visible:false},{target:'max-angle',equals:42},
+        {target:'plot-spot',at:[.5,.81,1],equals:corner},
+        {target:'project-i',anchor:'end',at:[.16,.27,.4],distanceTo:'plot-spot',equals:0}]}),
+    step(crowd,2630,{timeline:{tracks:[
+      {target:strand('fine-ray'),channel:'draw',to:950,label:'Twelve rays'},
+      {target:strand('in'),from:100,to:420,stagger:26,label:'Inputs'},
+      {target:strand('to-crest'),from:320,to:910,stagger:26,label:'Project upward'},
+      {target:strand('crest-sample'),from:820,to:1080,stagger:26,label:'At the crest'},
+      {target:'incoming-span',from:780,to:1150,label:'Input interval'},
+      {target:strand('to-angle'),from:1210,to:1770,label:'Project to the same narrow band'},
+      {target:strand('out'),from:1610,to:1880,label:'Outputs'},
+      {target:'outgoing-span',from:1810,to:2210,label:'Output interval'},
+      {target:'note',from:2120,label:'Brightness'}
+    ]},expect:[{target:'outgoing-span',contains:'<0.8',after:'out11'},{target:'note',after:'outgoing-span'}]})
   ]);
 
   // Magnify a fixed interval of the old curve before introducing dispersion.
@@ -513,7 +558,8 @@ export default function({circle,rect,line,polyline,path,math,tex,text,numberText
   // single incident direction into a fictitiously broad fan.
   const colorTitle=tr('Does every color turn at 42°?','어떤 색이든 42°에서 꺾일까요?');
   const zoomDraw=[axes(true),P('crest',curve(windowMin,windowMax,nWater,zoom),gold,5.4),
-    dot('peak',plot(mean.i,nWater,zoom),9,gold)];
+    dot('plot-spot',plot(mean.i,nWater,zoom),9,gold),
+    nearPeak.map((i,k)=>C('crest-sample'+k,plot(i,nWater,zoom),4.8,gold))];
   const lens={center:[479,362],R:218,left:55,reach:295};
   const colors=series(16,t=>{
     const {i,n,a}=band(t),q=ray(i,n,lens);
@@ -547,13 +593,28 @@ export default function({circle,rect,line,polyline,path,math,tex,text,numberText
   const compare=chapter('dispersion',colorTitle,[
     step([top(colorTitle),rule,drop(wide),specimen,zoomDraw,
       note(tr('Zoom in on the turn. So far we have used one refractive index for water.',
-        '곡선의 꼭대기를 확대해 봅시다. 지금까지는 물의 굴절률을 하나로 두었습니다.'))],1800,incident(mean.i)),
+        '곡선의 꼭대기를 확대해 봅시다. 지금까지는 물의 굴절률을 하나로 두었습니다.'))],2010,{...incident(mean.i),
+      timeline:{tracks:[
+        {target:['incoming-span','outgoing-span','max-angle',...strand('in'),...strand('out'),
+          ...strand('to-angle'),...strand('to-crest')],to:410,label:'Clear the old scale'},
+        {target:['crest','plot-spot',...strand('crest-sample'),'guide-x60','tick-x60','guide-y40','tick-y40'],
+          from:380,to:1570,label:'Magnify the twelve points'},
+        {target:'note',from:1410,label:'Water index'}
+      ]},expect:[{target:'plot-spot',equals:plot(mean.i,nWater,zoom)},
+        {target:'crest-sample0',equals:plot(54*deg,nWater,zoom)},
+        {target:'crest-sample11',equals:plot(65*deg,nWater,zoom)}]}),
     step([top(tr('Each color has its own edge','색마다 빛이 모이는 각도가 다릅니다')),rule,
       colorDrop,colorPlot,
       key(0,584,665,tr('Red','빨강'),red.n,coral),key(1,68,665,tr('Violet','보라'),violet.n,iris),
       note(tr('Water bends violet light more strongly, so its return angle peaks closer to the center.',
         '물은 보라색 빛을 더 많이 굴절시킵니다. 그래서 보라색 띠가 중심에 더 가깝습니다.'),{delay:.56})
-    ],2250,{expect:[{target:'red-max',equals:42.4},{target:'violet-max',equals:40.5}]})
+    ],2480,{timeline:{tracks:[
+      {target:[...strand('crest-sample'),'plot-spot','crest'],to:610,label:'Release the common index'},
+      {target:['hue0','index0','hue1','index1'],from:260,to:780,label:'Two indices'},
+      {target:['red-max','violet-max','color-pointer0','color-pointer1','color-turn0','color-turn1'],
+        from:1340,to:1890,label:'Mark the two peaks'},
+      {target:'note',from:1820,label:'Color order'}
+    ]},expect:[{target:'red-max',equals:42.4},{target:'violet-max',equals:40.5},{target:'note',after:'violet-max'}]})
   ]);
 
   // The cone consists of directions, not a material hoop in the sky. For a

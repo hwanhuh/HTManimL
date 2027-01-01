@@ -356,13 +356,16 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
     const lane=(e.id==='B'?-1:e.id==='C'?1:0);
     return [rowX(phase<2?i:j),keyY+([1,2].includes(phase)?lane*177:0)];
   };
+  const bracket=(first,last,y)=>P('range',[
+    [first-94,y],[first-94,y+22],[last+94,y+22],[last+94,y]
+  ],coral,3);
   const keys=phase=>[
     entries.map(e=>key(e,...positions(e,phase),phase===4&&e.tile!==6?.19:1)),
     (phase===0||phase>=3)&&[
       label('keyInfo',800,236,tr('TILE ID     /     CENTER DEPTH','타일 ID     /     중심 깊이'),muted,mid),
       phase===0?[M('keyFormula',800,650,tex`K=(\mathrm{tileID}\ll32)\;|\;\mathrm{bits}(z)`,40,ink,mid),
         T('bits',800,743,tr('High 32 bits for the tile, low 32 for positive depth','상위 32비트는 타일 번호, 하위 32비트는 양수인 깊이'),24,muted,mid)]:
-        [P('range',[[rowX(1)-94,546],[rowX(1)-94,568],[rowX(3)+94,568],[rowX(3)+94,546]],coral,3),
+        [bracket(rowX(1),rowX(3),546),
           T('rangeText',(rowX(1)+rowX(3))/2,631,tr('Tile 6','타일 6'),30,coral,{...mid,...strong}),
           phase===4&&T('work',800,735,tr('One block shares the list across 256 pixel threads.','한 블록의 픽셀 스레드 256개가 이 목록을 공유합니다.'),30,ink,mid)]
     ]
@@ -397,10 +400,17 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
         j===3?'#ffffff':'#07182c',{...strong,...mid,delay:.63})).filter(Boolean)
     ];
   };
+  // The same bracket that selected the contiguous range now selects the
+  // current record. It stays attached to the cards, away from the light scale.
+  const cardX=j=>245+j*260;
+  const selected=n=>[
+    visible.map((e,j)=>key(e,cardX(j),339,active(j,n))),
+    bracket(cardX(n?n-1:0),cardX(n?n-1:visible.length-1),494)
+  ];
   const accumulation=n=>[
+    selected(n),
     visible.map((e,j)=>[
-      key(e,245+j*260,339,active(j,n)),
-      M('ao'+e.id,245+j*260,465,tex`\alpha_{${e.id}}${e.i?'=':tex`\approx`}${fix(e.o)}`,29,shade[e.i],{...mid,opacity:active(j,n)})
+      M('ao'+e.id,cardX(j),465,tex`\alpha_{${e.id}}${e.i?'=':tex`\approx`}${fix(e.o)}`,29,shade[e.i],{...mid,opacity:active(j,n)})
     ]),
     label('blendTitle',983,236,tr('FRONT TO BACK','앞에서 뒤로'),blue),
     M('ruleWeight',983,317,tex`w_i=T_i\,\alpha_i`,39),
@@ -408,6 +418,25 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
     n>0&&M('now'+n,983,485,tex`w_{${visible[n-1].id}}\approx${fix(result.shares[n-1])}`,33,shade[n-1],late),
     bars(n)
   ];
+  const selectedKeys=visible.map(e=>key(e,...positions(e,4)));
+  function allocate(j,duration){
+    const start=470,land=duration-450;
+    const left=total(result.shares.slice(0,j)),w=result.shares[j];
+    const sample=[.25,.58,.87].map(t=>(start+t*(land-start))/duration);
+    const covered=t=>left+w*(duration*t-start)/(land-start);
+    return {captionAt:land/duration,timeline:{tracks:[
+      {target:'range',to:start,label:'Select the next splat'},
+      {target:['share'+j,'transmittance'],from:start,to:land,ease:'linear',label:'Spend remaining light'},
+      {target:'share'+j,channel:'opacity',from:start,to:start+90},
+      {target:['now'+(j+1),'shareLabel'+j],from:land,to:'end'},
+      ...(j?[{target:'now'+j,to:260}]:[])
+    ]},expect:[
+      {target:'range',anchor:'start',at:sample,equals:[cardX(j)-94,494]},
+      {target:'share'+j,anchor:'right',at:sample,equals:t=>[X+W*covered(t),645]},
+      {target:'transmittance',at:sample,equals:t=>1-covered(t),tolerance:.00051},
+      {target:'shareLabel'+j,at:(land-50)/duration,visible:false}
+    ]};
+  }
   const finished=(compare=false)=>[
     label('correct',100,247,tr('FRONT TO BACK','앞에서 뒤로'),blue),
     M('plus',100,333,tex`C=\sum_i w_i\,c_i+T_{\rm end}\,c_{\rm bg}`,40),
@@ -424,15 +453,27 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
   ];
   const compositing={id:'blend',eyebrow:sub(6,'ALPHA COMPOSITING','알파 합성'),title:tr('How much light is left?','빛이 얼마나 남았을까요?'),steps:[
     stop(accumulation(0),tr('Begin with transmittance 1. Each splat takes its opacity times the fraction still available.',
-      '처음 투과율은 1입니다. 각 가우시안은 남은 비율에 자신의 불투명도를 곱한 만큼 기여합니다.'),1690),
+      '처음 투과율은 1입니다. 각 가우시안은 남은 비율에 자신의 불투명도를 곱한 만큼 기여합니다.'),2030,{
+        beats:[
+          {at:.16,nodes:[selectedKeys,bracket(rowX(1),rowX(3),546)]},
+          {at:.58,nodes:selected(0)}
+        ],captionAt:.76,expect:[{target:'transmittance',at:.55,visible:false},{target:'transmittance',equals:1}]
+      }),
     stop(accumulation(1),tr('A takes 48.5% of the total. Just over half is still available for everything behind it.',
-      'A가 전체의 48.5%를 차지합니다. 뒤쪽에 있는 가우시안에는 절반 조금 넘게 남습니다.'),1500,H('A takes the first share','A가 먼저 빛의 일부를 차지합니다')),
+      'A가 전체의 48.5%를 차지합니다. 뒤쪽에 있는 가우시안에는 절반 조금 넘게 남습니다.'),1500,{...H('A takes the first share','A가 먼저 빛의 일부를 차지합니다'),...allocate(0,1500)}),
     stop(accumulation(2),tr('B is 60% opaque, but it gets only 60% of what A left. That is 30.9% of the total.',
-      'B의 불투명도는 60%입니다. A가 남긴 몫의 60%이므로 전체의 30.9%입니다.'),1610,H('B takes 60% of the remainder','B는 남은 몫의 60%를 차지합니다')),
+      'B의 불투명도는 60%입니다. A가 남긴 몫의 60%이므로 전체의 30.9%입니다.'),1610,{...H('B takes 60% of the remainder','B는 남은 몫의 60%를 차지합니다'),...allocate(1,1610)}),
     stop(accumulation(3),tr('C takes 40% of the remaining light. The background still contributes 12.4%.',
-      'C는 남은 빛의 40%를 차지합니다. 배경의 몫은 여전히 12.4%입니다.'),1500,H('C gets a smaller share','C의 몫은 더 작습니다')),
+      'C는 남은 빛의 40%를 차지합니다. 배경의 몫은 여전히 12.4%입니다.'),1500,{...H('C gets a smaller share','C의 몫은 더 작습니다'),...allocate(2,1500)}),
     stop(finished(),tr('Add the background and sum the weighted RGB values. This is the color of our pixel.',
-      '배경까지 포함해 각 RGB 값에 가중치를 곱하고 더합니다. 이 픽셀의 최종 색입니다.'),1750,H('All four contributions make one color','네 가지 기여분을 합쳐 색 하나를 얻습니다')),
+      '배경까지 포함해 각 RGB 값에 가중치를 곱하고 더합니다. 이 픽셀의 최종 색입니다.'),1750,{
+        ...H('All four contributions make one color','네 가지 기여분을 합쳐 색 하나를 얻습니다'),
+        timeline:{tracks:[
+          {target:'share3',to:650,label:'Fill the background share'},
+          {target:'shareLabel3',from:650,to:960},
+          {target:['answer','finalHex'],from:960,to:1450,stagger:200}
+        ]},captionAt:.8,expect:[{target:'finalHex',after:'shareLabel3',equals:result.hex.toUpperCase()}]
+      }),
     stop(finished(true),tr('Reversing the list lets the violet splat take 40% of the whole pixel. This is why depth order matters.',
       '순서를 뒤집으면 보라색 가우시안이 픽셀 전체의 40%를 차지합니다. 그래서 깊이순으로 정렬합니다.'),1580,H('What if we reverse the order?','깊이 순서를 뒤집으면?'))
   ]};

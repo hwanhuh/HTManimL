@@ -73,7 +73,7 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
       const cx=bitPos(i)+(cut?(i<8?-34:34):0);
       const c=cut?(i<8?jade:blue):i===0?amber:i<9?jade:blue;
       const bg=c===amber?warm:c===jade?soft:sky;
-      return [box('bit'+i,cx,y,71,h,bg,i===8&&cut?blue:'none',{rx:9}),
+      return [box('bit'+i,cx,y,71,h,bg,i===8?c:'none',{rx:9}),
         mono('bit-v'+i,cx,y,binary[i],size,c)];
     });
   }
@@ -156,6 +156,7 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
   const bx=b=>342+458*b;
   const escX=(b,j)=>bx(b)+(j-(blockSizes[b]-1)/2)*86;
   const packedX=i=>800+(i-2.5)*132;
+  const escapeId=k=>k<hits.length?'hi'+hits[k]:'escape'+k;
   const bn=(b,y)=>label('block'+b,bx(b),y,tr('Block '+b,'블록 '+b),ink,30);
   const denseIds=['denseA','denseB','denseC'];
   const tile=(b,cx,cy,w=376,h=73,active=false,filled=true)=>[
@@ -174,13 +175,13 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
         unpack&&tile(b,bx(b),730,376,73,false,output)]),
       row(3,b=>row(blockSizes[b],j=>{
         const k=offsets[b]+j,px=gathered?packedX(k):escX(b,j),py=gathered?682:unpack?561:586;
-        const id=k<2?'hi'+hits[k]:'escape'+k;
+        const id=escapeId(k);
         return [chip(id,px,py,gathered?115:76,60,hex(escapes[k]),amber,warm,28,
           indexed&&j===0?amber:'none'),
           mono('absolute'+k,px,py+51,String(k),22,muted)];
       })),
       s===0&&label('half',800,735,tr('Every block has 256 weights. Only the escape counts vary.','블록당 가중치는 256개지만 예외 개수는 제각각입니다.'),muted,28),
-      s===1&&eq('starts',800,555,tex`o_2=2+3=5`,41,amber)
+      s===1&&eq('starts',800,555,tex`o_2=${blockSizes[0]}+${blockSizes[1]}=${offsets[2]}`,41,amber)
     ];
   }
   const layerY=k=>363+k*126;
@@ -261,7 +262,10 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
           {nodes:split(0),caption:tr('A BF16 number stores a sign, an exponent and a fraction.','BF16은 부호, 지수, 소수부를 담습니다.'),
             expect:[{target:'bit-v8',equals:'1'}]},
           {duration:2050,nodes:split(1),
-            timeline:lag([sliding(['hi0','lo0','hi0-v','lo0-v'],1050,1820,0,'Read both bytes')]),captionAt:.84,
+            timeline:lag([
+              {target:row(16,i=>['bit'+i,'bit-v'+i]).flat(),to:1110,label:'Split between bits seven and eight'},
+              {target:['seam','high-name','low-name'],from:520,to:1190},
+              sliding(['hi0','lo0','hi0-v','lo0-v'],1050,1820,0,'Read both bytes')]),captionAt:.84,
             caption:tr('The low byte keeps that last exponent bit and all seven fraction bits.','마지막 지수 비트와 소수부 7비트는 모두 하위 바이트에 남깁니다.'),
             expect:[{target:'hi0-v',equals:'3C'},{target:'lo0-v',equals:'80'}]}]},
       {id:'lookup',eyebrow:pack,title:tr('A 3-bit code for each common high byte','자주 나오는 일곱 값을 3비트에 담기'),
@@ -306,7 +310,7 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
             ]),
             caption:tr('The payload takes 13 bytes instead of 16. This excludes the shared codebook and block offsets.',
               '이 여덟 값의 데이터는 16바이트에서 13바이트로 줄었습니다. 공통 코드북과 블록 오프셋은 제외한 값입니다.'),
-            expect:[{target:'total-v',equals:'13 / 16 B'},{target:'payload',contains:'104'},
+            expect:[{target:'total-v',equals:'13 / 16 B',after:'payload'},{target:'payload',contains:'104',after:'low-size'},
               {target:'code-size',equals:'24 bits'},{target:'esc-size',equals:'16 bits'},{target:'low-size',equals:'64 bits'}]},
           {duration:2990,nodes:streams(3),captionAt:.86,
             beats:[{at:.49,nodes:streams(1)}],
@@ -314,10 +318,16 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
               ...hits.map((i,k)=>({target:['hi'+i,'hi'+i+'-v'],from:k*100,to:830+k*100,label:'Return the literal to its column'})),
               sliding(['return0','return1'],880,1500,135,'Follow each escape')]),
             caption:tr('The first 111 takes 41. The next takes 40.','첫 번째 111이 41을 가져가고, 다음 111이 40을 가져갑니다.')},
-          {duration:1800,nodes:streams(4),captionAt:.84,
-            timeline:lag([sliding(row(8,i=>'decoded'+i),700,1680,78,'Reassemble the words')]),
+          {duration:2180,nodes:streams(4),captionAt:.89,
+            timeline:lag([
+              {target:hits.flatMap((i,j)=>['tag'+i,'tag'+i+'-v','return'+j]),to:280,label:'Release both escape codes'},
+              {target:row(8,i=>['hi'+i,'hi'+i+'-v','lo'+i,'lo'+i+'-v']).flat(),from:195,to:1020,label:'Rejoin high and low bytes'},
+              {target:['row-high','row-low'],from:195,to:1020},
+              sliding(row(8,i=>'decoded'+i),950,1600,48,'Reassemble the words'),
+              {target:'equality',from:1620,to:1940,label:'Verify all 128 bits'}]),
             caption:tr('Every high byte rejoins its original low byte. The first word is 3C80 again.','모든 상위 바이트가 원래 하위 바이트와 만납니다. 첫 값은 다시 3C80입니다.'),
-            expect:[{target:'decoded0',equals:'3C80'},{target:'decoded2',equals:'4100'},{target:'decoded5',equals:'4020'}]}]},
+            expect:[{target:'decoded0',equals:'3C80'},{target:'decoded2',equals:'4100'},{target:'decoded5',equals:'4020'},
+              {target:'equality',at:.65,visible:false},{target:'equality',after:'decoded7'},{target:'@caption',after:'equality'}]}]},
       {id:'parallel',eyebrow:decode,title:tr('Can block 2 start without blocks 0 and 1?','블록 2가 앞 블록을 기다리지 않으려면?'),
         subtitle:tr('Each 111 code reads one orange byte. The layer has three blocks of 256 weights.',
           '111 코드마다 주황색 바이트 하나를 읽습니다. 가중치 256개씩 세 블록을 복원합니다.'),
@@ -327,7 +337,9 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
             expect:[...sumCheck,{target:'decoded2',at:.5,equals:'4100'},{target:'decoded5',at:.5,equals:'4020'},
               {target:'block0',at:.5},{target:'code-block0-v',at:.5}]},
           {duration:1950,nodes:blocks(1),captionAt:.84,
-            timeline:lag([sliding('starts',1200,1780,0,'Count earlier escapes')]),
+            timeline:lag([
+              {target:escapes.flatMap((_,k)=>[escapeId(k),escapeId(k)+'-v','absolute'+k]),to:1190,label:'Gather escapes in block order'},
+              sliding('starts',1200,1780,0,'Count earlier escapes')]),
             caption:tr('Blocks 0 and 1 use five escapes. Block 2 needs byte number 5, counting from zero.','앞의 두 블록이 예외 다섯 개를 씁니다. 0부터 세면 블록 2는 인덱스 5에서 시작합니다.'),
             expect:[{target:'starts',contains:'2+3=5'}]},
           {duration:2000,nodes:blocks(2),captionAt:.85,
@@ -337,16 +349,29 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
           {duration:1900,nodes:blocks(3),caption:tr('Each Triton program starts at its own offset and counts 111 codes locally.',
             '각 Triton 프로그램은 자기 오프셋에서 출발해 블록 안의 111만 셉니다.')},
           {duration:1800,nodes:blocks(4),captionAt:.87,
-            timeline:lag([sliding(denseIds.flatMap(id=>[id,id+'-v']),600,1530,0,'Restore all three blocks')]),
+            timeline:lag([
+              {target:row(3,b=>'consume'+b),channel:'draw',to:775,label:'Decode in parallel'},
+              sliding(denseIds.flatMap(id=>[id,id+'-v']),770,1470,0,'Restore all three blocks')]),
             caption:tr('Each program reconstructs 256 BF16 weights. The layer is ready for a matrix multiply.',
               '각 프로그램이 BF16 가중치 256개를 복원합니다. 이제 이 층의 행렬 곱을 계산할 수 있습니다.'),
-            expect:denseIds.map(id=>({target:id+'-v',equals:'256 BF16'}))}]},
+            expect:denseIds.map((id,b)=>({target:id+'-v',equals:'256 BF16',afterDraw:'consume'+b}))}]},
       {id:'inference',eyebrow:decode,title:tr('How many layers have to be dense at once?','몇 개 층을 동시에 복원해야 할까?'),
         subtitle:tr('Three equal-sized Linear layers. Keep every packed copy on the GPU.','같은 크기의 선형층 세 개입니다. 압축한 가중치는 모두 GPU에 둡니다.'),
         steps:[
-          {duration:2500,nodes:pipeline(0,2),captionAt:.86,
+          // First give each decoded block its final height, then slide
+          // it into the shared buffer. No block passes through another.
+          {duration:3100,nodes:pipeline(0,2),captionAt:.88,
+            beats:[{at:.43,nodes:row(3,b=>tile(b,bx(b),layerY(b),340,89,true)),
+              timeline:lag([{target:denseIds.flatMap(id=>[id,id+'-v']),from:310,to:1280,label:'Keep the three decoded blocks'}])}],
+            timeline:lag([
+              {target:denseIds.flatMap(id=>[id,id+'-v']),to:910,label:'Stack the blocks in one buffer'},
+              {target:['buffer','scratch'],from:475,to:1040},
+              {target:row(3,b=>['worker-bg'+b,'block'+b,'fan'+b,'consume'+b]).flat(),from:850,to:1290},
+              {target:'check-buffer',from:1300,to:1640,label:'Count three decoded blocks'}]),
             caption:tr('The three blocks we just decoded fill one temporary weight buffer.','방금 복원한 세 블록이 임시 가중치 버퍼 하나를 채웁니다.'),
-            expect:[{target:'check-buffer',contains:'1536'}]},
+            expect:[{target:'check-buffer',contains:'1536',after:'buffer'},{target:'check-buffer',at:.72,visible:false},
+              ...denseIds.map((target,b)=>({target,at:.43,equals:[342+458*b,363+126*b]})),
+              ...denseIds.map((target,b)=>({target,at:.78,equals:[1280,363+126*b]}))]},
           {duration:1550,nodes:pipeline(0,3),captionAt:.85,
             caption:tr('GEMM reads the first layer’s restored weights. The compressed copy stays in place.','행렬 곱에 첫 번째 층의 복원본을 씁니다. 압축본은 제자리에 남습니다.')},
           {duration:1600,nodes:pipeline(1,4),caption:tr('Once that multiply finishes, release the first layer’s dense weights.','행렬 곱이 끝나면 첫 번째 층의 복원본을 비울 수 있습니다.')},
