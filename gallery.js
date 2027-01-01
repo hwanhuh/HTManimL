@@ -103,7 +103,7 @@
     const source=local?new URL('.',link.href).href:link.href;
     copy.title='Install the htmaniml skill from '+source;
     function enableCopy(button,value){
-      const label=button.querySelector('span'),original=label.textContent;
+      const label=button.querySelector('[aria-live]'),original=label.textContent;
       let timer,revision=0;
       const reset=()=>{
         revision++;
@@ -136,6 +136,9 @@
     }
     enableCopy(copy,copy.title);
     if(!local)enableCopy(command,command.querySelector('code').textContent);
+    for(const button of document.querySelectorAll('.example-prompt')){
+      enableCopy(button,button.querySelector('.request').textContent.trim());
+    }
     const promptDialog=get('#prompt'),instruction=get('#prompt-text');
     const ref=get('.prompt-reference'),citation=ref.querySelector('a');
     const resetCopy=enableCopy(get('.copy-prompt'),()=>
@@ -189,6 +192,10 @@
       root.removeAttribute('data-boot');
     }
     const requested=document.getElementById(location.hash.slice(1));
+    if(requested?.classList.contains('review-sample')){
+      requested.open=true;
+      requested.scrollIntoView({block:'start',behavior:'instant'});
+    }
     if(requested?.classList.contains('see-prompt')){
       requested.scrollIntoView({block:'center'});
       requested.focus({preventScroll:true});
@@ -803,7 +810,7 @@ function construction(stage,button,slider){
     ruler.remove();
   }
   function caption(time,cues){
-    const cue=cues.find(([a,b])=>time<=b)??[total,total+1,0,0];
+    const cue=cues.find(([,b])=>time<=b)??[total,total+1,0,0];
     const [start,end,i,j]=cue,t=ease(time,start,end);
     const stagger=[0,4,5,7,9,10].includes(i);
     for(const [key,el] of glyphs){
