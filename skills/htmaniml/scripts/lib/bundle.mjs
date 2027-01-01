@@ -21,6 +21,7 @@ export async function bundle(deck) {
   const clock=(await asset('clock.mjs')).replace(/^export /gm,'');
   const surface=deck.fields?.length?(await asset('surface.mjs')).replace(/^export /gm,''):'';
   const tracks=(await asset('tracks.mjs')).replace(/^export /gm,'');
+  const bindings=deck.programs?.length?(await asset('bindings.mjs')).replace(/^export /gm,''):'';
   const terms=deck.formulas?.length?await asset('terms.js'):'';
   const title=typeof deck.title==='string'?deck.title:deck.title[deck.lang];
   const data=JSON.stringify(deck).replaceAll('<','\\u003c');
@@ -48,8 +49,10 @@ ${surface}
 ${space}
 ${terms}
 ${tracks}
+${bindings}
 ${renderer}
 ${await asset('record.js')}
+${deck.programs?.length?await asset('inspect-bindings.js'):''}
 ${inspector}
 ${await asset('appearance.js')}
 ${player}

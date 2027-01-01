@@ -43,6 +43,8 @@ function installPlayer(deck, render, appearance) {
     const {i, j} = frames[index];
     const url = new URL(location.href);
     url.hash = 'scene=' + (i+1) + '&step=' + (j+1);
+    if (paused && progress < 1 && new URLSearchParams(location.hash.slice(1)).has('at'))
+      url.hash += '&at=' + progress;
     if (lang !== deck.lang || url.searchParams.has('lang')) url.searchParams.set('lang', lang);
     if (url.href === location.href) return;
     try { history.replaceState(history.state, '', url); }
@@ -55,7 +57,8 @@ function installPlayer(deck, render, appearance) {
     const hash = new URLSearchParams(location.hash.slice(1));
     const chosen = hash.get('lang') || new URLSearchParams(location.search).get('lang');
     lang = deck.languages.includes(chosen) ? chosen : deck.lang;
-    go(Number(hash.get('scene')) - 1, Number(hash.get('step')) - 1);
+    const at=hash.get('at');
+    go(Number(hash.get('scene')) - 1, Number(hash.get('step')) - 1, at?.trim()?Number(at):1);
   }
 
   let rate=1;
@@ -67,6 +70,7 @@ function installPlayer(deck, render, appearance) {
     scrub(points.find(x=>sign*(x-progress)>1e-7)??(sign>0?1:0));
   }
   const inspector=createInspector(player,nav,{
+    programs:deck.programs,values:render.inspectValues,
     jump,seek:scrub,get rate(){return rate},set rate(x){rate=x;lastTime=0},
     refresh(){fit();inspector.update(frames[index].step,progress,lang,hasMotion(index))}
   });
@@ -165,10 +169,11 @@ function installPlayer(deck, render, appearance) {
     if (progress === (direction > 0 ? 1 : 0)) finish();
     else { draw(); schedule(); }
   }
-  function go(sceneIndex, stepIndex = 0) {
+  function go(sceneIndex, stepIndex = 0, at = 1) {
     const i = Math.floor(clamp(sceneIndex, offsets.length - 1));
     index = offsets[i] + Math.floor(clamp(stepIndex, deck.scenes[i].steps.length - 1));
     direction = 0;
+    if (Number.isFinite(at) && at >= 0 && at < 1 && hasMotion(index)) return scrub(at);
     finish();
   }
   function scrub(value) {
@@ -341,6 +346,7 @@ function installPlayer(deck, render, appearance) {
     get rate(){return rate},set rate(v){if(!Number.isFinite(v)||v<=0||v>4)throw Error('Expected a rate in (0,4]');rate=v;lastTime=0;inspector.update(frames[index].step,progress,lang,hasMotion(index))},
     get theme(){return appearance.mode},setTheme,
     get terms(){return render.inspectTerms()},
+    get values(){return render.inspectValues()},
     get score(){return frames[index].step.score?JSON.parse(JSON.stringify(frames[index].step.score)):null},
     next:()=>move(1), prev:()=>move(-1), setLanguage, pause, resume, replay,
     get sceneIndex() { return frames[index].i; }, get stepIndex() { return frames[index].j; },
@@ -348,6 +354,6 @@ function installPlayer(deck, render, appearance) {
     get paused() { return paused; }, get running() { return !!request; }
   };
   restorePosition();
-  if(new URLSearchParams(location.search).get('replay')==='1'&&!reduced.matches&&hasMotion(index))replay();
+  if(!paused&&new URLSearchParams(location.search).get('replay')==='1'&&!reduced.matches&&hasMotion(index))replay();
   return window.motionDeck;
 }

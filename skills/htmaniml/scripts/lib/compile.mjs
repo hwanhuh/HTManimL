@@ -14,6 +14,7 @@ import * as space from './space.mjs';
 import * as shapes from './shapes.mjs';
 import {mathCompiler} from './math.mjs';
 import * as primitives from './primitives.mjs';
+import {bindingCompiler,expr} from './bindings.mjs';
 
 const defaults = {
   bg:'#090f19',ink:'#f1f5fa',muted:'#9cacc0',accent:'#54d8fd',accent2:'#ffbe72',line:'#344660',surface:'#132238',
@@ -62,7 +63,11 @@ function prepare(node,theme,langs,where,resources){
     n.alt=localizedText(n.alt,langs,where);
     n.image=resources.media.compile(n.src,where);delete n.src;
   }
-  if(type==='view3d')resources.space.prepare(n,where,v=>color(v,theme,where));
+  if(type==='view3d'){
+    if(n.camera?.bind!==undefined||Array.isArray(n.objects)&&n.objects.flat(Infinity).some(o=>o?.bind!==undefined))
+      fail(where,'3D camera or object bindings are unsupported, bind fields on the viewport');
+    resources.space.prepare(n,where,v=>color(v,theme,where));
+  }
   if(type==='text'){
     if(n.matchWords!=null&&typeof n.matchWords!=='boolean')fail(where,'matchWords must be boolean');
     if(Object.hasOwn(n,'number')){
@@ -161,7 +166,7 @@ export function normalize(source, langOverride) {
     theme.font='Manrope, '+theme.font;
   }
   const title=localizedText(source.title,languages,'deck title');
-  const ids=new Set(), kinds=new Map();
+  const ids=new Set(), kinds=new Map(), bindings=bindingCompiler();
   const resources={math:mathCompiler(),space:space.sceneCompiler(),inlineMath:source.inlineMath,
     rich:new Set(),media:imageCompiler()};
   const scenes=source.scenes.map((scene,i)=>{
@@ -213,6 +218,7 @@ export function normalize(source, langOverride) {
         copy.cutReason=step.cutReason;
       }
       if(step.camera2d!=null){
+        if(step.camera2d.bind!==undefined)fail(where,'camera2d does not support bind');
         const {center=[800,450],zoom=1,anchor=[800,450]}=step.camera2d;
         if(!pair(center)||!pair(anchor)||!finite(zoom)||zoom<=0)fail(where,'invalid camera2d');
         copy.camera2d={center,zoom,anchor};
@@ -222,7 +228,9 @@ export function normalize(source, langOverride) {
       if(!Array.isArray(step.nodes))fail(where,'expected nodes array');
       const nodes=step.nodes.flat(Infinity).filter(n=>n!==false&&n!=null);
       if(nodes.some(n=>String(n.id).startsWith('@')))fail(where,'ids starting with @ are reserved');
-      const prepared=[...nodes,...header(copy)].map(n=>prepare(n,theme,languages,where+' / '+n?.id,resources));
+      const bound=bindings.compile(scene,step,nodes,where,copy);
+      if(copy.program!=null)copy.bindingScene=i;
+      const prepared=[...bound,...header(copy)].map(n=>prepare(n,theme,languages,where+' / '+n?.id,resources));
       const index=new Map();
       for(const n of prepared){
         if(index.has(n.id))fail(where,'duplicate node id '+n.id);
@@ -352,10 +360,10 @@ export function normalize(source, langOverride) {
   const batches=poolInstances(frames);
   for(const f of frames)for(const n of f.nodes)if(resources.rich.has(n.id))n.rich=true;
   const images=resources.media.images;
-  return {title,lang,languages,theme,scenes,...(appearance?{appearance}:{}),...(fonts.length?{fonts}:{}),...(images.length?{images}:{}),...(batches.length?{batches}:{}),formulas:resources.math.formulas,meshes:resources.space.meshes,...(geometry.fields.length?{fields:geometry.fields}:{})};
+  return {title,lang,languages,theme,scenes,...(bindings.programs.length?{programs:bindings.programs}:{}),...(appearance?{appearance}:{}),...(fonts.length?{fonts}:{}),...(images.length?{images}:{}),...(batches.length?{batches}:{}),formulas:resources.math.formulas,meshes:resources.space.meshes,...(geometry.fields.length?{fields:geometry.fields}:{})};
 }
 export async function readDeck(filename,lang){
   const m=await import(pathToFileURL(resolve(filename)).href);
-  const raw=typeof m.default==='function'? await m.default({...shapes,...primitives,...space,...staging,fromThree,get THREE(){return threeCore()}}):m.default;
+  const raw=typeof m.default==='function'? await m.default({...shapes,...primitives,...space,...staging,expr,fromThree,get THREE(){return threeCore()}}):m.default;
   return normalize(raw,lang);
 }

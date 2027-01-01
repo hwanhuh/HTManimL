@@ -325,6 +325,19 @@ function createSpace(meshes,fields,batches=[]) {
     const target=document.createElement('canvas');
     target.style.cssText='display:block;width:100%;height:100%';
     el.append(target);el._ctx=target.getContext('2d',{willReadFrequently:!draw});el._orbit=[0,0];
+    // Compute the projected origin on demand. The canvas's measured centre
+    // already incorporates the outer camera, rotation pivot and page layout.
+    el._project=id=>{
+      const n=el._current,o=n.objects.find(o=>o.id===id);
+      if(!o||o.batch!=null||!o.scale.some(v=>v>0))return null;
+      const p=projectPoint({...n,x:0,y:0,angle:0},o.position,el._orbit);
+      if(!p||p[0]<0||p[0]>n.w||p[1]<0||p[1]>n.h)return null;
+      const style=getComputedStyle(el),box=el.getBoundingClientRect();
+      const stage=document.getElementById('stage').getBoundingClientRect();
+      const delta=new DOMPoint((p[0]/n.w-.5)*parseFloat(style.width),(p[1]/n.h-.5)*parseFloat(style.height));
+      const d=style.transform==='none'?delta:delta.matrixTransform(new DOMMatrix(style.transform));
+      return [(box.x+box.width/2+d.x-stage.x)*1600/stage.width,(box.y+box.height/2+d.y-stage.y)*900/stage.height];
+    };
     let drag;
     target.onpointerdown=e=>{
       if(!el._current.interactive||!e.isPrimary||e.button!==0)return;

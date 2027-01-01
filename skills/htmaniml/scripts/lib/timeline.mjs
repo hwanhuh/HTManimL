@@ -47,13 +47,18 @@ export function compileTimeline(spec,a,b,duration,where){
         if(!ids.length)fail('empty group '+key);
         return ids;
       }
-      if(!nodes.has(key)&&key!=='@camera')fail('unknown target '+key);
+      if(key.startsWith('@param.')){
+        const name=key.slice(7);
+        if(a.bindingScene!==b.bindingScene)fail('parameter tracks must stay within one scene');
+        if(!Object.hasOwn(a.params??{},name)||!Object.hasOwn(b.params??{},name))
+          fail('parameter '+name+' needs values at both endpoints');
+      }else if(!nodes.has(key)&&key!=='@camera')fail('unknown target '+key);
       return [key];
     });
     if(!targets.length)fail('empty target list');
     const selections=targets.flatMap(id=>{
       const type=nodes.get(id)?.type;
-      if(!(id==='@camera'?channel==='all':
+      if(!(id==='@camera'||id.startsWith('@param.')?channel==='all':
         ['all','opacity'].includes(channel)||channel==='draw'&&['polyline','link'].includes(type)||
         ['camera','objects','morph'].includes(channel)&&type==='view3d'))fail('invalid '+channel+' channel on '+id);
       if(t.objects==null)return [{id}];

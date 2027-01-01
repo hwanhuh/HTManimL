@@ -28,6 +28,7 @@ function createInspector(player,nav,api){
   dock.hidden=!['1','true'].includes(new URLSearchParams(location.search).get('timeline'));
   header.append(title,counter,controls);body.append(labels,plot);dock.append(header,ticks,body);
   player.insertBefore(dock,nav);
+  const inspect=api.programs?inspectBindings(dock,ticks,api,tr):null;
   const recorder=installRecorder(player,dock,controls,api.refresh,tr);
   function toggle(show=dock.hidden){
     dock.hidden=!show;step=null;
@@ -108,7 +109,9 @@ function createInspector(player,nav,api){
   return {toggle,update(s,t,lang,active){
     if(dock.hidden)return;
     speed.textContent=api.rate+'×';
-    if(step!==s||lang!==language){step=s;language=lang;build(s,active)}
+    const changed=step!==s||lang!==language;
+    if(changed){step=s;language=lang;build(s,active)}
+    inspect?.(s,t,changed);
     counter.textContent=active?Math.round(t*s.duration)+' / '+Math.round(s.duration)+' ms':'—';
     cursor.style.left=100*t+'%';
   }};

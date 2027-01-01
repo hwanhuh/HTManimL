@@ -44,6 +44,7 @@ export async function review(filename,folder,options={}) {
   const failures=checks.filter(c=>c.reasons.length);
   console.log(lang+' · '+theme+' · '+viewport.width+'x'+viewport.height+' · '+checks.length+
     ' expectation(s), '+failures.length+' failed'+(checks.length?'':' (no authored assertions)'));
+  for(const f of failures.slice(0,5))console.log(f.rule.target+' · '+f.reasons.join(', ')+' · '+f.url);
   if(risks.length)console.log(risks.length+' advisory finding(s). See attention-*.png and report.json');
   const flagged=frames.filter(f=>f.flags.length);
   console.log(`${frames.length} captures (${lang}), ${flagged.length} to inspect in ${folder}`);
@@ -55,6 +56,22 @@ export async function review(filename,folder,options={}) {
   if(options.strict&&flagged.some(f=>f.flags.some(x=>/empty frame|no visible subject|only small marks visible|empty 3D view|check text overlap|past edge|label covered|crossing terms|overlapping words|position jump/.test(x))))
     throw Error('Review missing, clipped or overlapping content in '+reportPath);
   if(errors.length)throw Error(errors.slice(0,4).join('\n'));
+}
+
+// Group like measurements within one click. A peak describes observed
+// samples only. Missing measurements stay in checks as explicit failures.
+function peaks(checks){
+  const groups=new Map();
+  for(const {scene,step,rule,measurement:m,url,ms} of checks){
+    if(!Number.isFinite(m?.error))continue;
+    const {target,anchor,term,object,distanceTo,at}=rule;
+    const ref={scene,step,target,anchor,term,object,distanceTo,unit:m.unit};
+    const key=JSON.stringify(ref),best=groups.get(key);
+    if(!best||m.error>best.maxError)
+      groups.set(key,{...ref,samples:(best?.samples??0)+1,maxError:m.error,at,ms,url});
+    else best.samples++;
+  }
+  return [...groups.values()];
 }
 
 async function capture(filename,root,{lang,midpoints=false,theme,viewport={width:1280,height:820},expect}) {
@@ -128,7 +145,13 @@ async function capture(filename,root,{lang,midpoints=false,theme,viewport={width
           ...(step.score?.marks??[]).map(m=>m.ms/step.duration)])].sort((x,y)=>x-y);
         observed=await p.evaluate(observeExpectations,{i,j,expect:step.expect,times});
         for(const check of observed){
-          checks.push({scene:i+1,step:j+1,...check});
+          const onset=check.order&&!check.order.passed?check.order.targetAt:null;
+          const t=check.measurement?check.rule.at:onset??check.rule.at;
+          const link=new URL(url);
+          if(deck.appearance)link.searchParams.set('theme',data.theme);
+          if(deck.languages.length>1)link.searchParams.set('lang',data.lang);
+          link.hash='scene='+(i+1)+'&step='+(j+1)+'&at='+t;
+          checks.push({scene:i+1,step:j+1,ms:t*step.duration,url:link.href,...check});
           if(check.order&&!check.order.passed)addSample(check.order.targetAt);
         }
       }
@@ -243,6 +266,6 @@ async function capture(filename,root,{lang,midpoints=false,theme,viewport={width
         subset.map(([file,b])=>'<figure><img src="data:image/png;base64,'+b.toString('base64')+'">'+file+'</figure>').join(''));
       await page.screenshot({path:join(root,name+'-'+(1+k/9)+'.png')});
     }
-    return {...data,viewport,midpoints,checks,risks,errors,boundaries,frames};
+    return {...data,viewport,midpoints,checks,measurements:peaks(checks),risks,errors,boundaries,frames};
   }finally{await browser.close()}
 }

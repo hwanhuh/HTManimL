@@ -97,6 +97,11 @@ function createRenderer(stage, deck, shared, prefix='') {
   };
   function ghost(n,target,lang) {
     const g={...n,opacity:0};
+    if(g.bind){
+      // Fade from zero opacity. A split or merge also owns its ghost geometry.
+      if(target)delete g.bind;
+      else{g.bind={...g.bind};delete g.bind.opacity}
+    }
     if(!target)return g;
     delete g.pin;delete g.follow;
     const [x,y]=port(target,'center',0,lang);
@@ -238,9 +243,11 @@ function createRenderer(stage, deck, shared, prefix='') {
     const outgoing=!dst&&!src.exitTo&&autonomous;
     const delay=timing.delay??(incoming ? .52 : 0);
     const span=timing.span??(outgoing ? .42 : 1-delay);
-    const props=fields.filter(k=>a[k]!=null&&b[k]!=null&&a[k]!==b[k]);
+    const props=fields.filter(k=>a[k]!=null&&b[k]!=null&&
+      (a[k]!==b[k]||a.bind?.[k]!=null||b.bind?.[k]!=null));
     const spatial=a.type==='view3d'?spatialTween(a,b,clock):null;
-    const paths=a.type==='polyline'?alignPaths(a.points,b.points):null;
+    const dynamicPath=a.bind?.points!=null||b.bind?.points!=null;
+    const fixedPaths=a.type==='polyline'&&!dynamicPath?alignPaths(a.points,b.points):null;
     const path=a.type==='path'?pathBlend(a.d,b.d):null;
     const movedText=(a.type==='text'||a.type==='math')&&localized(a.value,lang)!==localized(b.value,lang);
     const numeric=a.number!=null&&b.number!=null;
@@ -257,7 +264,15 @@ function createRenderer(stage, deck, shared, prefix='') {
       ?[relativeBox(a),relativeBox(b)]:null;
     const textWidths=a.type==='text'&&(!movedText||numeric)&&(a.maxWidth==null)!==(b.maxWidth==null)
       ?[2*anchor(a,lang)[2],2*anchor(b,lang)[2]]:null;
+    // A regular fade inherits the visible mark's stream. A changed binding
+    // interpolates between live values using the usual per-node clock.
+    const sample=(mark,left)=>{
+      const n=bindings.node(mark,left);
+      return n.bind.number!=null?setNumber(n,n.number,lang):n;
+    };
+    const first=a,last=b;
     return time=>{
+      const a=first.bind?sample(first,!!src):first,b=last.bind?sample(last,!dst):last;
       const fallback=curve(clamp((time-delay)/span),ease);
       const u=clock?.('all',time,fallback)??fallback;
       if(!clock&&u<=0)return a;
@@ -292,8 +307,9 @@ function createRenderer(stage, deck, shared, prefix='') {
         n.draw=mix(a.draw??1,b.draw??1,clock?.('draw',time,u)??u);
         n._routes=[[a,1-u],[b,u]];
       }
+      const paths=dynamicPath?alignPaths(a.points,b.points):fixedPaths;
       if(paths){
-        n.points=paths[0].map((p,i)=>between(p,paths[1][i],u));
+        n.points=paths[0]===paths[1]?paths[0]:paths[0].map((p,i)=>between(p,paths[1][i],u));
         n.draw=mix(a.draw??1,b.draw??1,clock?.('draw',time,u)??u);
       }
       if(a.pin||b.pin||a.follow||b.follow)n._bindings=[[a,1-u],[b,u]];
@@ -459,7 +475,7 @@ function createRenderer(stage, deck, shared, prefix='') {
   }
   const mapOf=step=>new Map(step.nodes.map(n=>[n.id,n]));
   const live=new Map();
-  let last,plan,dissolve,stageClock;
+  let last,plan,dissolve,stageClock,bindings;
   // Two flattened drawing layers keep an outgoing camera, clip, internal
   // occlusion and incoming text independent. Sample both endpoints once.
   // Both use the same WebGL device. The animation itself only composites.
@@ -556,13 +572,14 @@ function createRenderer(stage, deck, shared, prefix='') {
         const start=A.get('@title'),end=B.get('@title');
         if(start&&end&&!start.runs?.[lang]&&!end.runs?.[lang]&&phrase(start,end,lang))cut=false;
       }
-      dissolve=null;
+      dissolve=null;bindings=null;
       if(a!==b&&(cut||b.transition==='dissolve')){
         live.clear();base.replaceChildren(defs);plan=null;
         dissolve=blendScenes(a,b,A,B,lang,arrival,delayed);
         last={a,b,lang,delayed,arrival};
         return dissolve(t,click);
       }
+      if(a.program!=null||b.program!=null)bindings=bindingPlan(deck.programs,a,b,clocksFor);
       const ids=paintOrder(A,B);
       for(const [id,el] of live)if(!A.has(id)&&!B.has(id)){el.remove();live.delete(id)}
       stage.replaceChildren(base);
@@ -596,6 +613,7 @@ function createRenderer(stage, deck, shared, prefix='') {
     }
     if(dissolve)return dissolve(t,click);
     const phase=curve(t,to.ease);
+    bindings?.sample(t,phase);
     const camera=stageCamera(a.camera2d,b.camera2d,stageClock?.('all',t,phase)??phase);
     const raw=new Map();
     for(const item of plan){
@@ -690,6 +708,7 @@ function createRenderer(stage, deck, shared, prefix='') {
     }
     return result;
   };
+  render.inspectValues=()=>bindings?.snapshot()??Object.freeze({});
   render.refreshPalette=refreshPalette;
   return render;
 }

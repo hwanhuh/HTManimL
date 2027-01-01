@@ -12,6 +12,8 @@ export function poolInstances(frames){
       if(n.type==='view3d')view(n.id).nodes.push(n);
       if(typeof n.pin?.point==='string')view(n.pin.view).skip.add(n.pin.point);
     }
+    for(const rule of frame.expect??[])for(const ref of [rule,rule.distanceTo])
+      if(ref?.object!=null)view(ref.target).skip.add(ref.object);
     for(const row of frame.timeline?.tracks??[])if(row.object!=null)view(row.id).skip.add(row.object);
   }
   for(const {nodes,skip} of views.values()){

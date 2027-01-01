@@ -85,6 +85,17 @@ The spatial and kernel examples use explicit counting models. Runtime depends on
 
 The FlashAttention deck separates the illustrative per-head FP16 counts from the A100 benchmark reported in [Dao et al., Fig. 2](https://arxiv.org/pdf/2205.14135#page=6). Its tile schedule follows [FlashAttention-2, Algorithm 1](https://arxiv.org/pdf/2307.08691). The 128 MiB difference covers only logical reads and writes of the two intermediate matrices in the example.
 
+## Keep a diagram accurate between clicks
+
+The [moving tangent](skills/htmaniml/references/recipes/parabola.mjs) animates one number, `x`. [Expressions and bindings](skills/htmaniml/references/bindings.md) compute the position, slope and readings from that input each time you seek. Press **T** and select a mark to see its inputs.
+
+```sh
+node skills/htmaniml/scripts/deck.mjs build skills/htmaniml/references/recipes/parabola.mjs parabola.html --strict
+node skills/htmaniml/scripts/deck.mjs review parabola.html review/parabola --midpoints --strict
+```
+
+Open `parabola.html#scene=1&step=2&at=.5`. The height should be 1 and the slope 2. The [geometry checks](skills/htmaniml/references/review.md#measure-moving-geometry) independently measure the point and tangent on the rendered stage. Failed checks include a link to the sampled time.
+
 ## Equations and 3D
 
 Use the [math and 3D authoring guide](skills/htmaniml/references/science.md) for the full API. MathJax runs at build time and outputs vector geometry. A deck with no 3D content skips the WebGL renderer. This entire scene works offline.

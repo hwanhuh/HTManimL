@@ -1,5 +1,6 @@
 // Compound helpers emit ordinary scene nodes. Nothing runs on the playback clock.
 import {rect, text, line, path, polyline} from './shapes.mjs';
+import {expr} from './bindings.mjs';
 
 function check(ok, message) {
   if (!ok) throw new RangeError(message);
@@ -181,7 +182,12 @@ export function axes(id, x, y, w, h, {
   });
   const spine = {stroke:'$muted',strokeWidth:1.5};
   nodes.push(line(id+'-bottom',x,y+h,x+w,y+h,spine),line(id+'-left',x,y,x,y+h,spine));
-  return {nodes, at};
+  // Same map, compiled into scalar slots when either input is a live value.
+  const point=(a,b)=>[
+    expr.add(x,expr.div(expr.mul(w,expr.sub(a,x0)),x1-x0)),
+    expr.add(y,expr.div(expr.mul(h,expr.sub(y1,b)),y1-y0))
+  ];
+  return {nodes, at, point};
 }
 
 export function plot(id, chart, pairs, style={}) {
