@@ -56,6 +56,7 @@ function prepare(node,theme,langs,where,resources){
     if(!pair(n.offset??[0,0]))fail(where,'invalid offset');
   }
   if(n.termFrom!=null&&type!=='math')fail(where,'termFrom requires a math node');
+  if(n.hiddenTerms!=null&&type!=='math')fail(where,'hiddenTerms requires a math node');
   if((n.sourceTerm!=null||n.targetTerm!=null)&&type!=='link')fail(where,'sourceTerm and targetTerm require a link');
   if(type==='rect')n.rx??=0;
   if(type==='image'){
@@ -113,6 +114,9 @@ function prepare(node,theme,langs,where,resources){
       fail(where,'use the same term names in every language');
     if(names[0].length)n.terms=names[0];
     else delete n.terms;
+    if(n.hiddenTerms!=null&&(!Array.isArray(n.hiddenTerms)||n.hiddenTerms.some(name=>!names[0].includes(name))||
+       new Set(n.hiddenTerms).size!==n.hiddenTerms.length))
+      fail(where,'hiddenTerms must list distinct named terms in this formula');
   }
   if(type==='link'){
     for(const key of ['sourceAt','targetAt','bendAt']){
@@ -335,16 +339,29 @@ export function normalize(source, langOverride) {
     }
     for(const n of step.nodes){
       if(n.termFrom!=null){
-        const where='step '+(i+1)+' / '+n.id+' / termFrom',old=prior.get(n.id);
-        if(!old||!step.duration||step.transition==='dissolve'||n.morph===false)
-          fail(where,'needs an animated previous math node with the same ID');
+        const where='step '+(i+1)+' / '+n.id+' / termFrom';
+        if(!i||!step.duration||step.transition==='dissolve'||n.morph===false)
+          fail(where,'needs an animated previous math node');
         if(typeof n.termFrom!=='object'||Array.isArray(n.termFrom)||!Object.keys(n.termFrom).length)
           fail(where,'expected a map of destination term to previous term names');
         for(const [dest,from] of Object.entries(n.termFrom)){
           if(!n.terms?.includes(dest))fail(where,'unknown destination term '+dest);
-          const names=Array.isArray(from)?from:[from];
-          if(!names.length||new Set(names).size!==names.length)fail(where,'provide distinct source terms for '+dest);
-          for(const name of names)if(!old.terms?.includes(name))fail(where,'unknown source term '+name+' for '+dest);
+          if(n.hiddenTerms?.includes(dest))fail(where,'hidden destination term '+dest);
+          const refs=Array.isArray(from)?from:[from],seen=new Set();
+          if(!refs.length)fail(where,'provide distinct source terms for '+dest);
+          for(const ref of refs){
+            const {math,term}=typeof ref==='string'?{math:n.id,term:ref}:ref??{};
+            if(typeof math!=='string'||typeof term!=='string'||typeof ref==='object'&&
+               Object.keys(ref).some(k=>k!=='math'&&k!=='term'))
+              fail(where,'expected a source term name or {math,term} for '+dest);
+            const source=prior.get(math),key=JSON.stringify([math,term]);
+            if(seen.has(key))fail(where,'provide distinct source terms for '+dest);
+            seen.add(key);
+            if(source?.type!=='math')fail(where,'unknown source formula '+math+' in the preceding pose');
+            if(!source.terms?.includes(term))fail(where,'unknown source term '+term+' on '+math+' for '+dest);
+            if(source.hiddenTerms?.includes(term))fail(where,'hidden source term '+term+' on '+math);
+            if(!!source.fixed!==!!n.fixed)fail(where,'source and destination must share camera space');
+          }
         }
       }
       if(n.type==='view3d'&&prior.has(n.id)&&step.transition!=='dissolve'){

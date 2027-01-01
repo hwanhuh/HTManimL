@@ -71,8 +71,13 @@ function createRenderer(stage, deck, shared, prefix='') {
     const [x,y,w,h]=formulaBox(n,lang);
     if(el._formula!==index){
       el.replaceChildren(...f.parts.map(mathShape));
-      el._formula=index;
+      el._formula=index;el._hidden=null;
       attrs(el,{viewBox:f.box.join(' '),overflow:'visible',role:'img','data-formula':index});
+    }
+    if(el._hidden!==n.hiddenTerms){
+      for(const mark of el.querySelectorAll('[data-term-id]'))
+        attr(mark,'opacity',n.hiddenTerms?.includes(mark.dataset.termId)?0:null);
+      el._hidden=n.hiddenTerms;
     }
     attrs(el,{x:x-w,y:y-h,width:w*2,height:h*2,color:n.fill,'aria-label':localized(n.value,lang)});
   }
@@ -220,7 +225,7 @@ function createRenderer(stage, deck, shared, prefix='') {
     n.value=localized(n.prefix,lang)+digits(n)+localized(n.suffix,lang);
     return n;
   }
-  function tween(src,dst,A,B,lang,ease,clock) {
+  function tween(src,dst,A,B,lang,ease,clock,termPlan) {
     const a=src||ghost(dst,endpoint(A,dst.enterFrom,lang),lang);
     const b=dst||ghost(src,endpoint(B,src.exitTo,lang),lang);
     // A retiring illustration clears the stage before unrelated labels enter.
@@ -228,7 +233,10 @@ function createRenderer(stage, deck, shared, prefix='') {
     // An entrance delay must not also delay an unrelated exit.
     const timing=dst||(src.exitTo?src:{});
     const autonomous=timing.delay==null&&timing.span==null;
-    const incoming=!src&&!dst.enterFrom&&autonomous;
+    // A new formula receiving existing ink needs a visible layer from
+    // the start. Its unpaired operators still enter on the formula clock.
+    if(!src&&termPlan?.imports.size)a.opacity=b.opacity;
+    const incoming=!src&&!dst.enterFrom&&autonomous&&!termPlan?.imports.size;
     const outgoing=!dst&&!src.exitTo&&autonomous;
     const delay=timing.delay??(incoming ? .52 : 0);
     const span=timing.span??(outgoing ? .42 : 1-delay);
@@ -241,8 +249,9 @@ function createRenderer(stage, deck, shared, prefix='') {
     const movedText=(a.type==='text'||a.type==='math')&&localized(a.value,lang)!==localized(b.value,lang);
     const numeric=a.number!=null&&b.number!=null;
     const words=movedText&&!numeric&&!a.runs?.[lang]&&!b.runs?.[lang]&&a.type==='text'&&(b.matchWords??(b.id==='@title'))?phrase(a,b,lang):null;
-    const motion=a.type==='math' && b.morph!==false && (a.formulas[lang]!==b.formulas[lang]||src&&dst&&a!==b&&b.termFrom)
-      ?terms.prepare(a,b,lang):null;
+    const motion=a.type==='math'&&(b.morph!==false||termPlan?.moved.size)&&
+      (termPlan||a.formulas[lang]!==b.formulas[lang]||src&&dst&&a!==b&&(b.termFrom||a.hiddenTerms||b.hiddenTerms))
+      ?terms.prepare(a,b,lang,termPlan,clock):null;
     const relativeBox=n=>{
       const [x,,w,h]=formulaBox(n,lang);
       return [x-n.x,w,h];
@@ -259,13 +268,17 @@ function createRenderer(stage, deck, shared, prefix='') {
       const n=bindings.node(mark,left);
       return n.bind.number!=null?setNumber(n,n.number,lang):n;
     };
+    // Even while a connector's own clock is held, it needs both names
+    // to find the correct branch of a travelling term.
+    const handoff=a.pin?.math&&b.pin?.math||a.type==='link'&&
+      (a.sourceTerm&&b.sourceTerm||a.targetTerm&&b.targetTerm);
     const first=a,last=b;
     return time=>{
       const a=first.bind?sample(first,!!src):first,b=last.bind?sample(last,!dst):last;
       const fallback=curve(clamp((time-delay)/span),ease);
       const u=clock?.('all',time,fallback)??fallback;
-      if(!clock&&u<=0)return a;
-      if(!clock&&u>=1)return b;
+      if(!clock&&!termPlan&&!handoff&&u<=0)return a;
+      if(!clock&&!termPlan&&!handoff&&u>=1)return b;
       const n={...(u<.5?a:b)};
       for(const k of props)n[k]=mix(a[k],b[k],u);
       if(a.pivot&&b.pivot)n.pivot=a.pivot.map((v,i)=>mix(v,b.pivot[i],u));
@@ -282,7 +295,7 @@ function createRenderer(stage, deck, shared, prefix='') {
       if(numeric){
         setNumber(n,mix(a.number,b.number,u),lang);
       }else if(words&&u>0&&u<1){n._words=words;n._phase=u}
-      else if(motion&&u>0&&u<1){n._motion=motion;n._phase=u}
+      else if(motion&&(termPlan||u>0&&u<1)){n._motion=motion;n._phase=u;n._time=time}
       else if(movedText&&a.type==='text')n.opacity*=Math.abs(2*u-1);
       else if(movedText||a.type==='image'&&a.image!==b.image)n.opacity*=smooth(clamp(Math.abs(2*u-1)*1.75));
       // Pin and follow corrections below add to this local offset.
@@ -313,20 +326,25 @@ function createRenderer(stage, deck, shared, prefix='') {
     const [cx,cy]=node.pivot??[x,y], px=x+ux-cx, py=y+uy-cy;
     return [cx+px*Math.cos(rad)-py*Math.sin(rad),cy+px*Math.sin(rad)+py*Math.cos(rad)];
   }
-  function termNode(n,name,lang,other){
+  function termNode(n,name,lang,other,peer){
     if(!n||name==null)return n;
-    const box=terms.locate(n,name,lang,other);
+    // Both poses of a retargeted wire or pin must use the travelling
+    // occurrence, even when the source stays on screen as a separate copy.
+    const handoff=peer&&peer.id!==n.id&&
+      (terms.transfer(n,name,peer.id,other)||terms.transfer(peer,other,n.id,name));
+    const box=handoff||terms.locate(n,name,lang,peer&&peer.id!==n.id?null:other);
     if(!box)return null;
-    const [x,y,w,h]=box;
-    return {type:'rect',x:x-w/2,y:y-h/2,w,h,angle:n.angle,pivot:n.pivot??anchor(n,lang)};
+    const [x,y,w,h,angle]=box;
+    return {type:'rect',x:x-w/2,y:y-h/2,w,h,angle:angle??n.angle,pivot:angle==null?n.pivot??anchor(n,lang):[x,y]};
   }
-  function termPoint(n,name,lang,other){
-    const mark=termNode(n,name,lang,other);
+  function termPoint(n,name,lang,other,peer){
+    const mark=termNode(n,name,lang,other,peer);
     return mark&&port(mark,'center',0,lang);
   }
   function route(n,get,lang,other){
-    const a=termNode(get(n.source),n.sourceTerm,lang,other?.source===n.source?other.sourceTerm:null);
-    const b=termNode(get(n.target),n.targetTerm,lang,other?.target===n.target?other.targetTerm:null);
+    const endpointMark=key=>termNode(get(n[key]),n[key+'Term'],lang,other?.[key+'Term'],
+      other?.[key+'Term']&&other[key]!==n[key]?get(other[key]):null);
+    const a=endpointMark('source'),b=endpointMark('target');
     if(!a||!b)return null;
     const start=port(a,n.sourceSide,n.gap,lang,n.sourceAt),end=port(b,n.targetSide,n.gap,lang,n.targetAt);
     const [x,y]=start,[u,v]=end;
@@ -335,7 +353,8 @@ function createRenderer(stage, deck, shared, prefix='') {
     return [start,end];
   }
   function routePoints(n,get,lang){
-    const routes=(n._routes??[[n,1]]).filter(([,w])=>w>0).map(([p,w],i,all)=>[route(p,get,lang,all[1-i]?.[0]),w]);
+    const poses=n._routes??[[n,1]];
+    const routes=poses.flatMap(([p,w],i)=>w>0?[[route(p,get,lang,poses[1-i]?.[0]),w]]:[]);
     let points=routes[0][0];
     if(routes.length===2&&points&&routes[1][0]){
       const [a,b]=alignPaths(points,routes[1][0]);
@@ -446,7 +465,7 @@ function createRenderer(stage, deck, shared, prefix='') {
       const [cx,cy]=n.pivot??anchor(n,lang);
       transform+=(transform?' ':'')+`rotate(${n.angle} ${cx} ${cy})`;
     }
-    attr(el,'transform',transform||null);
+    attr(el._frame??el,'transform',transform||null);
     switch(n.type){
       case 'rect': attrs(el,{x:n.x,y:n.y,width:n.w,height:n.h,rx:n.rx});break;
       case 'circle':attrs(el,{cx:n.x,cy:n.y,r:n.r});break;
@@ -523,7 +542,7 @@ function createRenderer(stage, deck, shared, prefix='') {
     stage.style.backgroundColor=deck.theme.bg;
     last=null;
     if(terms)terms=createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette);
-    for(const [id,el] of live)if(!el.classList.contains('scene3d')){el.remove();live.delete(id)}
+    for(const [id,el] of live)if(!el.classList.contains('scene3d')){(el._frame??el).remove();live.delete(id)}
     arrowIds.clear();defs.replaceChildren();
   }
   function render(from,to,t,lang) {
@@ -553,7 +572,7 @@ function createRenderer(stage, deck, shared, prefix='') {
       // Only fall back to a dissolve when no authored motion can carry
       // the transition. A zero-duration cut never enters this branch.
       stageClock=clocksFor(b.timeline,'@camera');
-      let cut=a!==b && !b.timeline && !b.nodes.some(n=>n.enterFrom||n.delay!=null||n.span!=null||
+      let cut=a!==b && !b.timeline && !b.nodes.some(n=>n.termFrom||n.enterFrom||n.delay!=null||n.span!=null||
           (A.has(n.id)&&!n.id.startsWith('@')&&n.opacity>0&&A.get(n.id).opacity>0&&
            (n.type!=='text'||n.number!=null||n.matchWords||localized(A.get(n.id).value,lang)===localized(n.value,lang)))) &&
           !a.nodes.some(n=>n.exitTo);
@@ -570,7 +589,8 @@ function createRenderer(stage, deck, shared, prefix='') {
       }
       if(a.program!=null||b.program!=null)bindings=bindingPlan(deck.programs,a,b,clocksFor);
       const ids=paintOrder(A,B);
-      for(const [id,el] of live)if(!A.has(id)&&!B.has(id)){el.remove();live.delete(id)}
+      const termPlans=a!==b?terms?.plan(A,B,b.timeline,(map,id)=>endpoint(map,id,lang)):null;
+      for(const [id,el] of live)if(!A.has(id)&&!B.has(id)){(el._frame??el).remove();live.delete(id)}
       stage.replaceChildren(base);
       let layer=base;
       plan=ids.map(id=>{
@@ -578,6 +598,9 @@ function createRenderer(stage, deck, shared, prefix='') {
         if(!live.has(id)){
           const el=type==='view3d'?document.createElement('div'):element((src||dst).rich?'g':type==='link'?'path':type==='math'?'svg':type);
           if(type==='view3d')el.className='scene3d';
+          // WebKit ignores transforms on a nested SVG viewport. Apply
+          // camera and rotation to a group enclosing the typeset ink.
+          if(type==='math'){el._frame=element('g');el._frame.append(el)}
           el.dataset.id=id;
           live.set(id,el);
         }
@@ -586,7 +609,7 @@ function createRenderer(stage, deck, shared, prefix='') {
           stage.append(el);layer=null;
         }else{
           if(!layer){layer=sheet();stage.append(layer)}
-          layer.append(el);
+          layer.append(el._frame??el);
         }
         if(delayed&&id==='@caption'){
           const start=arrival.captionAt;
@@ -596,7 +619,7 @@ function createRenderer(stage, deck, shared, prefix='') {
             return {...dst,opacity:smooth(clamp((t-start)/(1-start)))};
           }};
         }
-        return {id,el,at:tween(src,dst,A,B,lang,to.ease,clocksFor(b.timeline,id))};
+        return {id,el,at:tween(src,dst,A,B,lang,to.ease,clocksFor(b.timeline,id),termPlans?.get(id))};
       });
       last={a,b,lang,delayed,arrival};
     }
@@ -645,8 +668,9 @@ function createRenderer(stage, deck, shared, prefix='') {
           let point;
           if(pin?.math){
             const parent=resolve(pin.math);
-            const other=bindings.find(([mark])=>mark!==pose&&mark.pin?.math===pin.math)?.[0].pin.term;
-            if(parent?.opacity>0)point=termPoint(parent,pin.term,lang,other);
+            const other=bindings.find(([mark])=>mark!==pose&&mark.pin?.math)?.[0].pin;
+            const peer=other&&other.math!==pin.math?resolve(other.math):null;
+            if(parent?.opacity>0||peer?.opacity>0)point=termPoint(parent,pin.term,lang,other?.term,peer);
           }else if(pin){
             const panel=raw.get(pin.view);
             const subject=pointObject(pin.point);
@@ -693,6 +717,7 @@ function createRenderer(stage, deck, shared, prefix='') {
       const r=mark.getBoundingClientRect();
       result.push({math:formula.dataset.id,id:mark.dataset.termId,
         from:mark.dataset.termFrom??null,to:mark.dataset.termTo??null,opacity,
+        fromMath:mark.dataset.termFromMath??null,copy:mark.dataset.termCopy==='true',
         x:(r.x+r.width/2-bounds.x)*zx,y:(r.y+r.height/2-bounds.y)*zy,
         width:r.width*zx,height:r.height*zy});
     }

@@ -128,7 +128,41 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
     return t=>rings.map(ring=>'M'+ring.map(([x,y,u,v])=>
       mix(x,u,t).toFixed(2)+' '+mix(y,v,t).toFixed(2)).join('L')+'Z').join('');
   }
-  function pair(A,B,mode,termFrom={}){
+  // Assign a previous occurrence once, across all destination formulas.
+  // A branch remaining in its own formula has priority over a travelling copy.
+  function plan(A,B,timeline,endpoint){
+    const plans=new Map(),claimed=new Set(),imports=[];
+    const entry=id=>{
+      if(!plans.has(id))plans.set(id,{rows:new Map(),imports:new Map(),moved:new Set()});
+      return plans.get(id);
+    };
+    for(const row of timeline?.tracks??[])if(row.term)entry(row.id).rows.set(row.term,row);
+    for(const b of B.values())if(b.type==='math'&&b.terms){
+      for(const dest of b.terms){
+        if(b.hiddenTerms?.includes(dest))continue;
+        const refs=Object.hasOwn(b.termFrom??{},dest)?b.termFrom[dest]:dest;
+        for(const ref of [refs].flat()){
+          const {math,term}=typeof ref==='string'?{math:b.id,term:ref}:ref;
+          const key=JSON.stringify([math,term]);
+          if(math===b.id)claimed.add(key);
+          else imports.push({id:b.id,dest,key,math,term});
+        }
+      }
+    }
+    for(const {id,dest,key,math,term} of imports){
+      const copy=claimed.has(key);
+      if(!copy)entry(math).moved.add(term);
+      claimed.add(key);
+      const items=entry(id).imports;
+      if(!items.has(dest))items.set(dest,new Map());
+      items.get(dest).set(key,{origin:endpoint(A,math),copy});
+    }
+    for(const [id,info] of plans){
+      info.src=endpoint(A,id);info.dst=endpoint(B,id);
+    }
+    return plans;
+  }
+  function pair(A,B,mode,termFrom,info,lang){
     const usedA=new Set(),usedB=new Set(),pairs=[];
     function bind(i,j){
       usedA.add(i);usedB.add(j);
@@ -138,20 +172,28 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
     // collect several sources and a source can fan out to many destinations.
     const named=[];
     for(const [id,b] of B.named){
-      const source=Object.hasOwn(termFrom,id)?termFrom[id]:id;
-      for(const name of [source].flat()){
-        const a=A.named.get(name);
-        if(a)named.push({a,b});
+      if(info.hiddenB.has(id)){usedB.add(b.idx);continue}
+      const refs=Object.hasOwn(termFrom,id)?termFrom[id]:id;
+      for(const ref of [refs].flat()){
+        const name=typeof ref==='string'?ref:ref.term;
+        const external=info.imports?.get(id)?.get(JSON.stringify([ref.math,name]));
+        const a=external?flatten(external.origin.formulas[lang]).named.get(name):A.named.get(name);
+        if(a&&(external||!info.hiddenA.has(name)))named.push({a,b,...external});
       }
     }
     // Prefer the continuing identity over a copy regardless of TeX order.
-    named.sort((p,q)=>Number(q.a.term===q.b.term)-Number(p.a.term===p.b.term));
-    for(const {a,b} of named){
-      const copy=usedA.has(a.idx),merge=usedB.has(b.idx);
-      bind(a.idx,b.idx);
-      Object.assign(pairs.at(-1),{copy,merge,changed:a.ink!==b.ink,same:JSON.stringify(a.spec)===JSON.stringify(b.spec)});
+    const continuing=p=>Number(!p.origin&&p.a.term===p.b.term);
+    named.sort((p,q)=>continuing(q)-continuing(p));
+    for(const {a,b,origin,copy=usedA.has(a.idx)} of named){
+      const merge=usedB.has(b.idx);
+      if(!origin)usedA.add(a.idx);
+      usedB.add(b.idx);
+      pairs.push({a,b,origin,copy,merge,changed:a.ink!==b.ink,same:JSON.stringify(a.spec)===JSON.stringify(b.spec)});
     }
-    for(const a of A.named.values())if(!usedA.has(a.idx)){pairs.push({a});usedA.add(a.idx)}
+    for(const a of A.named.values())if(!usedA.has(a.idx)){
+      if(!info.hiddenA.has(a.term))pairs.push({a});
+      usedA.add(a.idx);
+    }
     for(const b of B.named.values())if(!usedB.has(b.idx)){pairs.push({b});usedB.add(b.idx)}
     // Match an unchanged subscript, product, numerator or whole nested group
     // as one unit before assigning repeated letters to the nearest occurrence.
@@ -210,8 +252,8 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
       if(shape){bind(i,i);pairs.at(-1).shape=shape}
     }
     for(const p of pairs){
-      if(!p.a||!p.b)continue;
-      const q=pairs.find(q=>q.a&&q.b&&(p.a.idx-q.a.idx)*(p.b.idx-q.b.idx)<0);
+      if(!p.a||!p.b||p.origin)continue;
+      const q=pairs.find(q=>q.a&&q.b&&!q.origin&&(p.a.idx-q.a.idx)*(p.b.idx-q.b.idx)<0);
       p.arc=q && p.a.idx!==p.b.idx?(p.a.idx<q.a.idx?-1:1):0;
       // For a move inside a fraction, route the crossing term outwards.
       // The other term stays on its baseline, clear of the fraction bar.
@@ -228,23 +270,47 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
     const k=2*w/f.box[2];
     return [k,0,0,k,x-w-k*f.box[0],y-h-k*f.box[1]];
   }
-  function prepare(a,b,lang){
-    const A=flatten(a.formulas[lang]), B=flatten(b.formulas[lang]);
+  function rotate(x,y,[cx,cy],angle){
+    const r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    return [cx+(x-cx)*c-(y-cy)*s,cy+(x-cx)*s+(y-cy)*c];
+  }
+  function centre(mark,m,n,lang){
+    const [x,y]=boxAt(m,mark.box);
+    return rotate(x,y,n.pivot??formulaBox(n,lang),n.angle);
+  }
+  function prepare(a,b,lang,info={},clock){
+    const entering=info.imports?.size&&!info.src;
+    const A=entering?{marks:[],groups:[],named:new Map()}:flatten(a.formulas[lang]), B=flatten(b.formulas[lang]);
     const from=place(a,lang),to=place(b,lang);
     // Match in mark-local coordinates. The final mark position includes
     // the curve, live camera projection and path-follow corrections.
     from[4]-=a.x; from[5]-=a.y; to[4]-=b.x; to[5]-=b.y;
-    const tracks=pair(A,B,b.morph,b.termFrom??{});
+    const hiddenA=new Set([...(a.hiddenTerms??[]),...(info.moved??[])]);
+    const hiddenB=new Set(info.moved?.size&&!info.dst?hiddenA:b.hiddenTerms);
+    const tracks=pair(A,B,b.morph,info.moved?.size&&!info.dst?{}:b.termFrom??{},
+      {...info,hiddenA,hiddenB},lang);
     if(!A.named.size&&!B.named.size&&!tracks.some(p=>p.a&&p.b))return null;
     for(const p of tracks){
-      if(p.a)p.start=product(from,p.a.m);
-      if(p.b)p.end=product(to,p.b.m);
+      const row=info.rows?.get(p.b?.term??p.a?.term);
+      p.timed=!!row;
+      if(p.a?.term)p.fromMath=p.origin?.id??a.id;
+      if(p.a&&p.b&&(p.origin||row)){
+        // Term clocks operate between the measured poses in stage space.
+        // A delayed term can stay still even while its parent is moving.
+        const src=p.origin??info.src,dst=info.dst;
+        p.start=product(place(src,lang),p.a.m);p.end=product(place(dst,lang),p.b.m);
+        p.first=centre(p.a,p.start,src,lang);p.last=centre(p.b,p.end,dst,lang);
+        p.angles=[src.angle,dst.angle];p.via=row?.via;
+      }else{
+        if(p.a)p.start=product(from,p.a.m);
+        if(p.b)p.end=product(to,p.b.m);
+      }
     }
     // Larger operators with limits need clearance for both the limits
     // and any superscripts passing underneath them.
     const height=Math.max(formulaBox(a,lang)[3],formulaBox(b,lang)[3])*2;
     const em=Math.min(a.size,b.size);
-    return {tracks,arc:Math.min(1.45*em,Math.max(.87*em,height*.64))};
+    return {tracks,clock,lang,arc:Math.min(1.45*em,Math.max(.87*em,height*.64))};
   }
   function lift(p,t,arc){
     if(!p.arc)return 0;
@@ -257,8 +323,8 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
   // Interpolate the actual ink centres, not the TeX baseline. Even a
   // numerator moving into a subscript follows the same path as its pin.
   const basis=(p,t)=>p.start&&p.end?p.start.map((k,i)=>mix(k,p.end[i],t)):p.start||p.end;
-  function sample(p,n){
-    const t=n._phase;
+  const phase=(p,n)=>p.timed?n._motion.clock('terms',n._time,n._phase,p.b?.term??p.a.term):n._phase;
+  function sample(p,n,t=phase(p,n)){
     const start=p.start&&boxAt(p.start,p.a.box),end=p.end&&boxAt(p.end,p.b.box);
     const box=start&&end?start.map((v,i)=>mix(v,end[i],t)):[...(start||end)];
     // The port touches whichever ink is actually displayed when a named
@@ -267,8 +333,21 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
       const ink=boxAt(basis(p,t),(t<.5?p.a:p.b).box);
       box[2]=ink[2];box[3]=ink[3];
     }
-    box[0]+=n.x;box[1]+=n.y+lift(p,t,n._motion.arc);
+    if(p.first){
+      for(let i=0;i<2;i++){
+        const left=p.first[i],right=p.last[i];
+        box[i]=mix(left,right,t)+(p.via?2*t*(1-t)*(p.via[i]-(left+right)/2):0);
+      }
+      if(!p.via)box[1]+=lift(p,t,n._motion.arc);
+      box.push(mix(p.angles[0],p.angles[1],t));
+    }else{
+      box[0]+=n.x;box[1]+=n.y+lift(p,t,n._motion.arc);
+    }
     return box;
+  }
+  function transfer(n,id,source,name){
+    const p=n?._motion?.tracks.find(p=>p.origin?.id===source&&p.a?.term===name&&p.b?.term===id);
+    return p&&sample(p,n);
   }
   function locate(n,id,lang,other){
     if(!n._motion){
@@ -283,20 +362,25 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
   }
   function namedMark(p){
     const g=element('g');
-    attrs(g,{'data-term-id':(p.b||p.a).term,'data-term-from':p.a?.term,'data-term-to':p.b?.term});
+    attrs(g,{'data-term-id':(p.b||p.a).term,'data-term-from':p.a?.term,'data-term-to':p.b?.term,
+      'data-term-from-math':p.fromMath,'data-term-copy':p.copy});
     g.append(mathShape((p.a||p.b).spec));
     if(p.a&&p.b&&!p.same)g.append(mathShape(p.b.spec));
     return g;
   }
-  function paintNamed(node,p,n,opacity){
-    const t=n._phase, [x,y]=sample(p,n);
+  function paintNamed(node,p,n,opacity,t){
+    const box=sample(p,n,t);
+    // The enclosing SVG already applies the formula's live rotation.
+    const [x,y]=p.first?rotate(box[0],box[1],n.pivot??formulaBox(n,n._motion.lang),-n.angle):box;
+    const angle=p.first?box[4]-n.angle:0;
     // A second copy becomes legible as the two centres separate. Retire
     // the redundant ink before the copies would print on top of each other.
     if(p.copy)opacity*=Math.min(1,t/.46)**2;
     if(p.merge)opacity*=Math.min(1,(1-t)/.46)**2;
     // Colour changes may blend. Different notation must not be overprinted.
     if(p.changed)opacity*=.24+.76*Math.min(1,Math.abs(t-.5)/.13);
-    attrs(node,{opacity,transform:'translate('+x+' '+y+')'});
+    attrs(node,{opacity,transform:'translate('+x+' '+y+')'+(angle?' rotate('+angle+')':''),
+      color:p.origin?palette(p.origin.fill,n.fill,t):null});
     const v=basis(p,t);
     const draw=(child,mark,alpha)=>{
       const [cx,cy]=mark.box;
@@ -308,7 +392,7 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
     if(node.children.length>1)draw(node.lastChild,p.b,change);
   }
   function paint(el,n,lang){
-    const {tracks,arc}=n._motion,t=n._phase;
+    const {tracks,arc}=n._motion;
     if(el._tracks!==tracks){
       el._formula=null;el._tracks=tracks;
       el.replaceChildren(...tracks.map(p=>{
@@ -323,10 +407,10 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
     attrs(el,{x:x-w,y:y-h,width:2*w,height:2*h,viewBox:[x-w,y-h,2*w,2*h].join(' '),
       overflow:'visible','data-formula':'transition',role:'img',color:n.fill,'aria-label':localized(n.value,lang)});
     tracks.forEach((p,i)=>{
-      const node=el.children[i];
+      const node=el.children[i],t=phase(p,n);
       const matched=p.a&&p.b;
       const opacity=matched?1:Math.max(0,Math.min(1,p.a?1-t/.46:(t-.54)/.46));
-      if((p.a||p.b).term)return paintNamed(node,p,n,opacity);
+      if((p.a||p.b).term)return paintNamed(node,p,n,opacity,t);
       const m=matched?p.start.map((v,k)=>mix(v,p.end[k],t)):[...(p.start||p.end)];
       m[4]+=n.x; m[5]+=n.y;
       if(matched){
@@ -346,5 +430,5 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette){
       attrs(node,{transform:'matrix('+m.join(' ')+')',opacity});
     });
   }
-  return {prepare,paint,locate};
+  return {plan,prepare,paint,locate,transfer};
 }

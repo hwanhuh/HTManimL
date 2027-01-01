@@ -40,6 +40,9 @@ export function compileTimeline(spec,a,b,duration,where){
     const channel=t.channel??'all', gap=t.stagger??0;
     if(!Number.isFinite(gap)||gap<0)fail('stagger must be nonnegative milliseconds');
     if(t.label!=null&&typeof t.label!=='string')fail('label must be text');
+    if(channel!=='terms'&&(t.terms!=null||t.via!=null))fail('terms and via require the terms channel');
+    if(t.via!=null&&(!Array.isArray(t.via)||t.via.length!==2||!t.via.every(Number.isFinite)))
+      fail('term via must be a point [x,y]');
     const targets=[t.target].flat().flatMap(key=>{
       if(typeof key!=='string'||!key)fail('missing target');
       if(key.startsWith('$')){
@@ -58,6 +61,21 @@ export function compileTimeline(spec,a,b,duration,where){
     if(!targets.length)fail('empty target list');
     const selections=targets.flatMap(id=>{
       const type=nodes.get(id)?.type;
+      if(channel==='terms'){
+        const src=a.nodes.find(n=>n.id===id),dst=b.nodes.find(n=>n.id===id);
+        if(dst?.type!=='math'||dst.morph===false||(!src&&!dst.termFrom))
+          fail('terms channel needs an animated destination formula '+id);
+        if(t.objects!=null)fail('object selection requires objects or morph channel');
+        const names=[t.terms].flat();
+        if(!names.length||t.terms==null)fail('select one or more terms on '+id);
+        return names.map(term=>{
+          if(!dst.terms?.includes(term))fail('unknown destination term '+term+' on '+id);
+          if(t.via!=null&&(dst.hiddenTerms?.includes(term)||!Object.hasOwn(dst.termFrom??{},term)&&
+              (!src?.terms?.includes(term)||src.hiddenTerms?.includes(term))))
+            fail('term via needs a visible source and destination for '+id+' / '+term);
+          return {id,term};
+        });
+      }
       if(!(id==='@camera'||id.startsWith('@param.')?channel==='all':
         ['all','opacity'].includes(channel)||channel==='draw'&&['polyline','link'].includes(type)||
         ['camera','objects','morph'].includes(channel)&&type==='view3d'))fail('invalid '+channel+' channel on '+id);
@@ -76,11 +94,12 @@ export function compileTimeline(spec,a,b,duration,where){
     }),[last,1,ease(t.ease??b.ease)]];
     if(first<0||last+(selections.length-1)*gap>duration+eps||keys.some(([ms],i)=>i&&ms<=keys[i-1][0]))
       fail('track must increase and fit within '+duration+' ms');
-    for(const [i,{id,object}] of selections.entries()){
-      const sig=JSON.stringify([id,channel,object]);
+    for(const [i,{id,object,term}] of selections.entries()){
+      const sig=JSON.stringify([id,channel,object??term]);
       if(selected.has(sig))fail('conflicting tracks for '+id+' '+channel);
       selected.add(sig);
-      tracks.push({id,object,channel,label:t.label??(object??id)+(channel==='all'?'':' · '+channel),
+      tracks.push({id,object,channel,...(term?{term,...(t.via?{via:t.via}:{})}:{}),
+        label:t.label??(term?id+'/'+term:(object??id)+(channel==='all'?'':' · '+channel)),
         keys:keys.map(([at,...rest])=>[at+gap*i,...rest])});
     }
   }
@@ -96,7 +115,8 @@ export function scoreFor(step){
     const t=p.timeline;
     if(t){
       for(const c of t.cues)marks.push({name:c.name,ms:offset+c.ms});
-      for(const row of t.tracks)rows.push({label:row.label,id:row.id,channel:row.channel,...(row.object?{object:row.object}:{}),keys:row.keys.map(([ms,v])=>[ms+offset,v])});
+      for(const row of t.tracks)rows.push({label:row.label,id:row.id,channel:row.channel,...(row.object?{object:row.object}:{}),
+        ...(row.term?{term:row.term,...(row.via?{via:row.via}:{})}:{}),keys:row.keys.map(([ms,v])=>[ms+offset,v])});
     }
     // A beat without an explicit timeline usually moves under its own easing.
     // Treat the whole interval as occupied instead of calling it an idle gap.

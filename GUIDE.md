@@ -103,6 +103,8 @@ Two other studies use the same build and review commands with a different source
 
 ## Equations and 3D
 
+The [fraction study](skills/htmaniml/references/recipes/fractions.mjs) copies two numerators into an already typeset result. Scrub the move and watch the arrows. A single formula can have [separate timing and paths for named terms](skills/htmaniml/references/terms.md), even when the sources belong to different equations.
+
 Use the [math and 3D authoring guide](skills/htmaniml/references/science.md) for the full API. MathJax runs at build time and outputs vector geometry. A deck with no 3D content skips the WebGL renderer. This entire scene works offline.
 
 ```js

@@ -20,10 +20,41 @@ const steps = [first,split,swap,collect].map(formula=>({duration:2000,nodes:[for
 
 ## Choose the correspondence
 
-- On the arriving formula, each key in `termFrom` names a destination. Its value names one or more sources in the preceding pose of the same formula. A beat counts as a pose. A name omitted from the map follows its previous occurrence automatically. To keep `a` and make another copy called `b`, use only `termFrom:{b:'a'}`.
+- On the arriving formula, each key in `termFrom` names a destination. A string refers to a source in the preceding pose of the same formula. Use an array to merge several sources. A beat counts as a pose. A name omitted from the map follows its previous occurrence automatically. To keep `a` and make another copy called `b`, use only `termFrom:{b:'a'}`.
 - Give each name exactly one printed occurrence per formula. Names start with a letter or underscore and may also contain digits, periods and hyphens. Keep the same set of names in all languages. Mark the whole unit, for example `\term{score}{QK^\top}`. Names cannot nest. A visible subexpression may contain ordinary nested TeX braces.
 - Use `\textcolor{#147963}{\term{a}{x_1}}` to give the tracked term a stable colour. To change a printed body, for example `+5` to `e^5`, the player moves its centre, briefly dims it and switches the notation. Extra copies fade as they converge. See the [softmax shift](../examples/shift.mjs) for a denominator merge. Check the intermediate algebra visually.
-- All terms share their formula's timing. For independent timing or a hand-drawn path, use separate `math` nodes. A cut, a dissolve or `morph:false` has no term correspondence. Do not attach `termFrom` to these transitions. Use ordinary TeX for inline prose.
+- A cut, a dissolve or `morph:false` has no term correspondence. Do not attach `termFrom` to these transitions. Use ordinary TeX for inline prose.
+
+## Bring numerators into one fraction
+
+Run the [fraction example](recipes/fractions.mjs). At the first stop the answer already has its fraction bar and denominator. Each source numerator arrives on its own curve. The arrows end 14 stage units from the moving ink. The demo checks this gap at seven moments.
+
+Use the same TeX at both stops. `hiddenTerms` reserves space for named groups without printing them. The compiled formula and its MathJax layout are shared. Keeping the formula’s position, size and alignment fixed also keeps its bar and denominator fixed.
+
+```js
+const sum = tex`\frac{\term{a}{A}\term{join}{+}\term{b}{B}}{\term{den}{d}}`;
+const result = opts => math('result',800,644,sum,{size:112,align:'middle',...opts});
+const inputs = [
+  math('left',420,340,tex`\frac{\term{num}{A}}{d}`,{size:96,align:'middle'}),
+  math('right',1180,340,tex`\frac{\term{num}{B}}{d}`,{size:96,align:'middle'})
+];
+const track = {target:'result',channel:'terms'};
+const steps = [
+  {nodes:[...inputs,result({hiddenTerms:['a','join','b']})]},
+  {duration:3000,nodes:[...inputs,result({termFrom:{
+    a:{math:'left',term:'num'}, b:{math:'right',term:'num'}
+  }})],timeline:{tracks:[
+    {...track,terms:'a',via:[692,280],to:1160},
+    {...track,terms:'join',from:880,to:1420},
+    {...track,terms:'b',via:[908,280],from:1420,to:2580}
+  ]}}
+];
+```
+
+- A source such as `{math:'left',term:'num'}` selects a visible term in the immediately preceding pose. The formula ID distinguishes two occurrences even if both print the same symbol and have the same local name. You can mix these references and local names in a merge. Both formulas must share camera space.
+- Keep the source in its own formula to send a copy. Remove the source formula or hide the source term in the arriving pose to move the original. For several outgoing branches the first uses the original and additional branches are copies. A continuing local occurrence takes priority. A new formula can receive an existing term on its first appearance.
+- Select one destination name or an ordered list on the `terms` channel. For instance, `{...track,terms:['a','b'],to:1000,stagger:1200}` moves the first term over 0–1000 ms and the second over 1200–2200 ms. [Timeline cues, easing and keys](timing.md) work on these tracks. Merged sources share the destination clock. Other terms inherit formula timing.
+- `via:[x,y]` is a quadratic Bézier control point in 1600 × 900 stage coordinates before the stage camera. The path joins measured ink centres in the two poses. A term can wait at its starting position or finish early while its formula moves. Use a separate row for each different curve. A newly revealed group with no source, such as the plus sign above, fades in on its track and has no path.
 
 ## Connect a drawing
 
@@ -41,7 +72,7 @@ const marks = [
 ];
 ```
 
-Each endpoint must exist in its pose. When a term splits or merges, keep the link or marker ID and change its referenced name along the desired branch. Camera space and dependency-cycle checks apply to term bindings too.
+Each endpoint must exist in its pose. When a term splits, merges or travels to another formula, keep the link or marker ID. Change its formula ID and term name together to follow the desired branch. Camera space and dependency-cycle checks apply to term bindings too.
 
 To route a wire around a label, set `bend` and `bendAt` on the link. The fraction runs between the adjusted ports, including any gaps.
 
@@ -50,6 +81,6 @@ To route a wire around a label, set `bend` and `bendAt` on the link. The fractio
 
 ## Inspect an exported deck
 
-Use T to scrub the arrival. In the browser console, `console.table(motionDeck.terms)` returns a fresh row for each currently drawn named term, with `math`, `id`, `from`, `to`, `opacity`, centre `x` and `y`, `width` and `height`. Bounds are in 1600 × 900 stage units after camera transforms. During a merge, two rows can share the destination ID. At a stop the two correspondence fields are null. The SVG groups carry `data-term-id` and, during motion, `data-term-from` and `data-term-to` when present.
+Use T to scrub the arrival. In the browser console, `console.table(motionDeck.terms)` returns a fresh row for each currently drawn named term, with `math`, `id`, `fromMath`, `from`, `to`, `copy`, `opacity`, centre `x` and `y`, `width` and `height`. Bounds are in 1600 × 900 stage units after camera transforms. During a merge, two rows can share the destination ID. Use `fromMath` and `from` to identify the source. For a travelling copy, `copy` is true. At a stop the three correspondence fields are null and `copy` is false. Hidden groups and copies at zero opacity are omitted. The SVG groups carry `data-term-id` and, during motion, `data-term-from-math`, `data-term-from`, `data-term-to` and `data-term-copy` when present.
 
-For the example, try `motionDeck.go(0,2)` and `motionDeck.seek(.5)`. The two copies should share an x coordinate and pass on different sides of the plus sign. Scrub back to the split and check that both wires still end at the right reader.
+For the [swap example](recipes/named-terms.mjs), try `motionDeck.go(0,2)` and `motionDeck.seek(.5)`. The two copies should share an x coordinate and pass on different sides of the plus sign. Scrub back to the split and check that both wires still end at the right reader.

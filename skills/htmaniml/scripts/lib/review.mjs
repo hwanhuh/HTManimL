@@ -184,6 +184,11 @@ async function capture(filename,root,{lang,midpoints=false,theme,viewport={width
             }
             if(canvas.dataset.renderer!=='webgl2')warnings.push('software 3D fallback: '+parent.dataset.id);
           }
+          const overlaps=(a,b)=>{
+            const dx=Math.min(a.right,b.right)-Math.max(a.left,b.left);
+            const dy=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
+            return dx>3&&dy>4&&dx*dy>Math.min(a.width*a.height,b.width*b.height)*.08;
+          };
           for(const el of document.querySelectorAll('#stage [data-id]')){
             if(alpha(el)<.45||empty.has(el))continue;
             const name=el.dataset.id, bounds=el.getBoundingClientRect();
@@ -200,13 +205,15 @@ async function capture(filename,root,{lang,midpoints=false,theme,viewport={width
             if(box.x<stage.x-1||box.y<stage.y-1||box.right>stage.right+1||box.bottom>stage.bottom+1)
               warnings.push('past edge: '+name);
             if(el.tagName==='text'||el.hasAttribute('data-inline')||el.hasAttribute('data-formula')){
-              for(const [id,b] of labels) {
-                const dx=Math.min(box.right,b.right)-Math.max(box.left,b.left);
-                const dy=Math.min(box.bottom,b.bottom)-Math.max(box.top,b.top);
-                if(dx>3&&dy>4&&dx*dy>Math.min(box.width*box.height,b.width*b.height)*.08)
-                  warnings.push('check text overlap: '+id+' / '+name);
-              }
-              labels.push([name,box]);
+              // A flying term and its fraction can bracket another label.
+              // Test the visible groups, including operators and rules, so
+              // the empty space between them does not count as ink.
+              const pieces=el.dataset.formula==='transition'&&el.querySelector('[data-term-id]')
+                ?[...el.children].filter(mark=>alpha(mark)*alpha(el)>=.45).map(mark=>mark.getBoundingClientRect())
+                :[box];
+              for(const [id,previous] of labels)
+                if(pieces.some(a=>previous.some(b=>overlaps(a,b))))warnings.push('check text overlap: '+id+' / '+name);
+              labels.push([name,pieces]);
             }
           }
           if(!visible)warnings.push('empty frame');

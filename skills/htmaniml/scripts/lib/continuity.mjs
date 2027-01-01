@@ -25,6 +25,9 @@ export function sharedSubjects(a,b){
           ids.push(n.id+'/'+o.id);
       }else if(n.type!=='math'||n.morph!==false||JSON.stringify(n.value)===JSON.stringify(prev.value))ids.push(n.id);
     }else if(left.has(n.enterFrom))ids.push(n.enterFrom+' → '+n.id);
+    else if(n.termFrom)for(const [dest,refs] of Object.entries(n.termFrom))
+      for(const ref of [refs].flat())if(left.has(ref.math))
+        ids.push(ref.math+'/'+ref.term+' → '+n.id+'/'+dest);
   }
   for(const n of left.values())if(!right.has(n.id)&&right.has(n.exitTo))ids.push(n.id+' → '+n.exitTo);
   return ids;

@@ -64,7 +64,7 @@ function createInspector(player,nav,api){
     const counts=new Map();
     for(const {label} of rows)counts.set(label,(counts.get(label)??0)+1);
     for(const [index,row] of rows.entries()){
-      const target=[row.id,row.object].filter(Boolean).join('/');
+      const target=[row.id,row.object??row.term].filter(Boolean).join('/');
       const detail=[target,row.channel!=='all'&&row.channel].filter(Boolean).join(' · ');
       // Repeated long descriptions would hide the only difference behind
       // an ellipsis. Show the concrete target first in those lanes.

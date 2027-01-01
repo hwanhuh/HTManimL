@@ -29,15 +29,16 @@ export function clocksFor(timeline,id){
   const rows=timeline.tracks.filter(r=>r.id===id);
   if(!rows.length)return null;
   const common=new Map(),parts=new Map();
-  for(const {channel,object,keys} of rows){
-    if(object==null)common.set(channel,keys);
+  for(const {channel,object,term,keys} of rows){
+    const part=object??term;
+    if(part==null)common.set(channel,keys);
     else{
-      if(!parts.has(object))parts.set(object,new Map());
-      parts.get(object).set(channel,keys);
+      if(!parts.has(part))parts.set(part,new Map());
+      parts.get(part).set(channel,keys);
     }
   }
-  return (channel,t,fallback,object)=>{
-    const keys=parts.get(object)?.get(channel)??common.get(channel);
+  return (channel,t,fallback,part)=>{
+    const keys=parts.get(part)?.get(channel)??common.get(channel);
     return keys?trackAt(keys,t*timeline.duration):fallback;
   };
 }

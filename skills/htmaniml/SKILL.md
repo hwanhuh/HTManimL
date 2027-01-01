@@ -47,6 +47,8 @@ Use `bridge` to reuse drawings from the outgoing and incoming steps. Use `group`
 
 ## Equations and spatial scenes
 
+To assemble an equation, give repeated symbols distinct names. Lay out the destination once with `hiddenTerms`, map each arriving term back to its source with `termFrom` and schedule it on the [terms channel](references/terms.md). In [adding fractions](references/recipes/fractions.mjs), the numerators travel at different times while the bar stays still.
+
 When the subject moves faster than the shot, use [camera tracking](references/tracking.md) to keep its origin, a local point or a point on a deforming triangle in view. Watch the [two cameras](references/recipes/tracking.mjs) at half time.
 
 Read [science.md](references/science.md) for TeX, WebGL or both. Use `inlineMath:true` with single-line `$...$` for symbols within prose. Use `math` for real notation, especially fractions, matrices and aligned derivations. Give successive versions of an equivalent expression one `math` ID. The player matches groups and symbols inside it. For duplicate terms, a split, a merge or a diagram attached to one factor, read [named terms](references/terms.md). For several numeric substitutions keep the definition fixed, highlight the source data and reveal the calculations on separate IDs. Keep the color of each tracked term stable. For rearranged powers try `morph:'groups'`. Typeset register indices, powers and sums in TeX, including the small ones. Reserve outline interpolation for substitutions that stay recognizable in motion. For unrelated equations use `morph:false`. Check the [softmax example](examples/shift.mjs) for a derivation with a synchronized diagram. Verify the algebra and inspect repeated symbols in the moving frame.
