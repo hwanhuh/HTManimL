@@ -3,18 +3,18 @@ import {audit,printAudit} from './lib/continuity.mjs';
 import {readDeck} from './lib/compile.mjs';
 import {bundle} from './lib/bundle.mjs';
 import {resolve,dirname} from 'node:path';
-import {writeFile,mkdir} from 'node:fs/promises';
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
 
-const version='1.2.1';
+const version='1.2.2';
 const usage=`htmaniml ${version}
   node deck.mjs doctor    (check Playwright and Chromium for review)
   node deck.mjs check deck.mjs [--strict]
-  node deck.mjs build deck.mjs output.html [--lang en] [--strict]
+  node deck.mjs build deck.mjs output.html [--lang en] [--strict] [--extension effects.js]
   node deck.mjs render talk.html|talk.mjs movie.mp4 [--help]
   node deck.mjs review output.html review-directory [--lang en] [--strict] [--midpoints]
-       [--only SCENE[.STEP]] [--compare previous.html]
+       [--scan-labels] [--only SCENE[.STEP]] [--compare previous.html]
        [--theme light|dark] [--viewport WIDTHxHEIGHT] [--expect checks.json]
-Source files are executable JavaScript. Only run sources you trust.`;
+Source files and browser extensions are executable JavaScript. Only run sources you trust.`;
 
 async function main(){
   const [command,...args]=process.argv.slice(2);
@@ -30,7 +30,7 @@ async function main(){
     const {render}=await import('./lib/render.mjs');
     return render(args);
   }
-  const positional=[];let lang,theme,viewport,expect,only,compare,midpoints=false,strict=false;
+  const positional=[];let lang,theme,viewport,expect,only,compare,extension,midpoints=false,scanLabels=false,strict=false;
   for(let i=0;i<args.length;i++){
     if(args[i]==='--lang') {lang=args[++i];if(!lang)throw Error('missing language');}
     else if(args[i]==='--theme'){
@@ -40,6 +40,10 @@ async function main(){
       const m=/^(\d+)x(\d+)$/.exec(args[++i]);
       if(!m)throw Error('use --viewport WIDTHxHEIGHT, for example 390x844');
       viewport={width:Number(m[1]),height:Number(m[2])};
+    }else if(args[i]==='--extension'){
+      if(command!=='build'||extension||!args[i+1]||args[i+1].startsWith('--')||!/[.]m?js$/i.test(args[i+1]))
+        throw Error('Use --extension with one trusted local .js or .mjs file on build');
+      extension=args[++i];
     }else if(args[i]==='--expect'){
       expect=args[++i];
       if(!expect||expect.startsWith('--'))throw Error('use --expect checks.json');
@@ -50,6 +54,7 @@ async function main(){
       compare=args[++i];
       if(!compare||compare.startsWith('--'))throw Error('use --compare previous.html');
     }else if(args[i]==='--strict')strict=true;
+    else if(args[i]==='--scan-labels')scanLabels=true;
     else if(args[i]==='--midpoints')midpoints=true;
     else if(args[i].startsWith('-'))throw Error('unknown flag '+args[i]);
     else positional.push(args[i]);
@@ -58,9 +63,9 @@ async function main(){
   if(!['check','build','review'].includes(command)||positional.length!==(command==='check'?1:2))throw Error(usage);
   if(command==='review'){
     const {review}=await import('./lib/review.mjs');
-    return review(src,dest,{lang,midpoints,strict,theme,viewport,expect,only,compare});
+    return review(src,dest,{lang,midpoints,scanLabels,strict,theme,viewport,expect,only,compare});
   }
-  if(!src.endsWith('.mjs')||midpoints||theme||viewport||expect||only||compare)throw Error(usage);
+  if(!src.endsWith('.mjs')||midpoints||scanLabels||theme||viewport||expect||only||compare)throw Error(usage);
   const data=await readDeck(src,lang);
   const steps=data.scenes.flatMap(s=>s.steps);
   console.log(`${data.scenes.length} scenes, ${steps.length} steps, ${data.languages.join('/')}`);
@@ -69,7 +74,7 @@ async function main(){
   printAudit(audit(data.scenes,data.programs),strict);
   if(command==='check')return;
   if(!/\.html?$/i.test(dest)||resolve(dest)===resolve(src))throw Error('choose a separate .html output file');
-  const html=await bundle(data);
+  const html=await bundle(data,{extension:extension&&await readFile(extension,'utf8')});
   await mkdir(dirname(resolve(dest)),{recursive:true});
   await writeFile(dest,html);
   console.log(`Wrote ${dest} (${Math.ceil(Buffer.byteLength(html)/1024)} KiB)`);

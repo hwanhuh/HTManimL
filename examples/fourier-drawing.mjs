@@ -300,20 +300,28 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
   const spin={title:one,duration:4920,ease:'linear',
     beats:[{at:1450/4920,ease:'smooth',nodes:oneView(0,order.length)}],
     nodes:oneView(1),expect:[{target:'lap',equals:1},{target:'oneStroke',visible:true}]};
+  // The two phases agree modulo one turn. Keep the pen moving, and mark
+  // each outer tip when it is actually reached, in chronological order.
+  const relativeTurns=pair[0].k-pair[1].k;
+  const phaseGap=(pair[1].phi-pair[0].phi)/tau;
+  const meetings=sequence(relativeTurns,j=>((phaseGap+1)%1+j)/relativeTurns);
+  for(const t of meetings){
+    const [x,y]=point(A,t,pair);
+    assert(Math.abs(Math.hypot(x-A.x,y-A.y)-A.s*(pair[0].r+pair[1].r))<.01);
+  }
   function twoView(t,finished=false){
     const [x,y]=point(A,0,[order[0]]);
-    const aligned=(pair[1].phi-pair[0].phi)/tau;
     return [
       head(turnTag,finished?lobes:two,finished?
         tr('The arrows line up three times per lap.\nEach alignment gives one outer tip.',
           '두 화살표가 한 바퀴에 세 번 나란해집니다.\n그때마다 바깥쪽 꼭짓점이 생깁니다.'):
-        tr('Start it at the tip of the first.\nWhat path will the new tip trace?',
-          '첫 화살표 끝에 다음 화살표를 붙입니다.\n새로운 끝점은 어떤 선을 그릴까요?')),
+        tr('How often will both arrows point the same way?\nWatch the gold dot as they line up.',
+          '두 화살표가 몇 번 같은 방향을 가리킬까요?\n그때 금빛 점이 어디에 있는지 보세요.')),
       eq('sum',892,470,tex`z(t) = ${first} + ${second}`,42),
       turns(t,2),rig(A,2,t+1,{study:true}),
       !finished&&t===0&&[arc('arcPos',A.x,A.y,order[0].r*A.s+30,.025,.15,cyan),arc('arcNeg',x,y,pair[1].r*A.s+19,.07,-.115,rose)],
       polyline('pairStroke',pairRoute,lineStyle(gold,5,{draw:t})),
-      finished&&sequence(3,j=>open('meeting'+j,...point(A,(aligned+j+1)/3,pair),14,gold,3)),
+      t===1&&meetings.map((u,j)=>open('meeting'+j,...point(A,u,pair),14,gold,3)),
       finished&&eq('relative',893,790,tex`{\color{#00cfbf}1}-({\color{#ff719d}-2})=3`,37),nib('arm1')
     ];
   }
@@ -324,10 +332,17 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
   const sweep={title:lobes,duration:sweepMs+closeMs,beats:[{
     at:sweepMs/(sweepMs+closeMs),title:two,ease:'linear',nodes:twoView(1),
     timeline:{tracks:[{label:'Ink',target:'pairStroke',channel:'draw',ease:'linear',
-      keys:clock(pairRoute,sweepMs,.48)}]}
+      keys:clock(pairRoute,sweepMs,.48)},
+      ...meetings.map((t,j)=>({target:'meeting'+j,from:t*sweepMs,duration:185,
+        label:'Aligned arrows '+(j+1)}))]}
   }],nodes:twoView(1,true),expect:[
     {target:'lap',at:sweepMs/(sweepMs+closeMs)/2,equals:.5},
-    {target:'meeting0',at:.79,visible:false},{target:'relative',contains:'=3'}
+    ...meetings.flatMap((t,j)=>[
+      {target:'meeting'+j,at:(sweepMs*t-50)/(sweepMs+closeMs),visible:false},
+      {target:'nib2',at:sweepMs*t/(sweepMs+closeMs),equals:point(A,t,pair),tolerance:.03},
+      {target:'meeting'+j,at:(sweepMs*t+190)/(sweepMs+closeMs),equals:point(A,t,pair)}
+    ]),
+    {target:'relative',at:.82,visible:false},{target:'relative',afterDraw:'pairStroke',contains:'=3'}
   ]};
 
   const sampleTitle=tr('Where do the arrows come from?','화살표는 어떻게 정할까?');
@@ -340,6 +355,19 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
       pivot:[box.x,box.y],angle:360*amount*i/N,opacity:dim ? .38 : j%64===0 ? 1 : .84
     });
   });
+  // One quarter-lap sample makes the sign and the factor t_j visible.
+  // The spoke, marked sample and circular trace turn about the same mean.
+  const quarter=B.pt(points[N/4]),quarterPivot=[B.x,B.y];
+  const quarterAt=t=>{
+    const x=quarter[0]-B.x,y=quarter[1]-B.y,a=t*tau/4;
+    return [B.x+x*Math.cos(a)-y*Math.sin(a),B.y+x*Math.sin(a)+y*Math.cos(a)];
+  };
+  const quarterGuide=amount=>[
+    line('quarterSpoke',...quarterPivot,...quarter,lineStyle(gold,2.6,
+      {pivot:quarterPivot,angle:90*amount,dash:'7 6'})),
+    polyline('quarterArc',sequence(81,i=>quarterAt(i/80)),lineStyle(gold,3,{draw:amount})),
+    open('quarterMark',...quarter,15,gold,3,{pivot:quarterPivot,angle:90*amount})
+  ];
   const averages=(unwind,showMean)=>[
     head(fromData,unwind?backspin:sampleTitle,unwind?
       tr('Rotate each centered point clockwise by\nits fraction of a lap. Then take the mean.',
@@ -347,13 +375,18 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
       tr('Sample the stroke at 4,096 equal distances.\nSubtract the mean position from each point.',
         '선을 따라 같은 간격으로 점 4,096개를 찍고\n각 점의 위치에서 평균 위치를 뺍니다.')),
     source(B,unwind ? .12 : .49),cloud(B,unwind?1:0,showMean),
+    !showMean&&quarterGuide(unwind?1:0),
     dot('origin',B.x,B.y,6,ink,{stroke:'$bg',strokeWidth:2}),
     eq('samples',893,493,unwind?
       tex`{\color{#00cfbf}c_1} = \frac{1}{N}\sum_{j=0}^{N-1} z_j\, e^{-2\pi i t_j}`:
       tex`z_j=x_j+i y_j,\qquad t_j=\frac{j}{N}`,42,{morph:false}),
     !unwind&&[eq('N',893,632,tex`N = ${N}`,37),
-      txt('note',893,719,tr('Every 16th sample is marked.','16개마다 한 점씩 표시했습니다.'),27,muted)],
+      txt('note',893,710,tr('Every 16th sample is marked.','16개마다 한 점씩 표시했습니다.'),27,muted)],
+    !showMean&&txt('quarterNote',893,unwind?641:771,unwind?
+      tr('At $t=1/4$, turn clockwise by 90°.','$t=1/4$인 점은 시계 방향으로 90° 돌립니다.'):
+      tr('The gold ring marks $t=1/4$.','금빛 고리는 $t=1/4$인 점입니다.'),28,gold,{inlineMath:true}),
     unwind&&showMean&&[
+      open('orbit0',B.x,B.y,order[0].r*B.s,cyan,2.8,{opacity:.8}),
       line('meanVector',B.x,B.y,...point(B,0,[order[0]]),lineStyle(cyan,5,{arrow:true})),
       dot('meanTip',...point(B,0,[order[0]]),7,cyan),
       line('meanLeader',296,442,B.x-9,B.y+80,lineStyle(cyan,1.5)),
@@ -372,12 +405,27 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
         polyline('pairStroke',route(B,pair,1024),lineStyle(gold,3.1,{opacity:.56}))]}],
     timeline:{tracks:[
       {target:sequence(nMarks,j=>'sample'+j),to:430,label:'Mark the stroke'},
-      {target:'samples',from:290,to:625,label:'Index each sample'}]},
+      {target:'samples',from:290,to:625,label:'Index each sample'},
+      {target:['quarterSpoke','quarterMark','quarterNote'],from:410,label:'Select the quarter turn'}]},
     expect:[{target:'sum',at:.5},{target:'question',at:.78},{target:'sample0',at:.78}]
   });
-  const unwind={title:backspin,duration:3850,
-    beats:[{at:.73,nodes:averages(true,false)}],nodes:averages(true,true),
-    expect:[{target:'meanVector',at:.61,visible:false},{target:'radius',equals:201.0}]};
+  const unwind={title:backspin,duration:4100,
+    beats:[{at:.67,nodes:averages(true,false),timeline:{tracks:[
+      {target:['quarterNote','question','explain','samples','note','N'],to:675,label:'Read the rotation'},
+      {target:['quarterSpoke','quarterArc','quarterMark',...sequence(nMarks,j=>'sample'+j)],
+        from:510,label:'Undo the phase of each sample'}
+    ]}}],nodes:averages(true,true),
+    timeline:{tracks:[
+      {target:['quarterMark','quarterArc','quarterSpoke','quarterNote'],to:345,label:'Release the sample'},
+      {target:['meanTip','meanLeader','meanVector','coefficient'],from:285,to:805,label:'Take the mean'},
+      {target:['orbit0','meaning'],from:695,to:1160,label:'Recover the first circle'},
+      {target:'radius',from:955,label:'Read its radius'}
+    ]},
+    expect:[{target:'meanVector',at:.67,visible:false},{target:'radius',equals:201.0,after:'meanTip'},
+      {target:'orbit0',after:'meanTip'},
+      {target:'quarterMark',at:[.22,.39,.54,.67],distanceTo:'sample64',equals:0},
+      {target:'quarterArc',anchor:'end',at:[.28,.47,.67],distanceTo:'sample64',equals:0,tolerance:.04},
+      {target:'sample64',at:.67,equals:quarterAt(1)}]};
 
   const coefficients=tr('Choose the turn count','회전수를 정하면');
   const synthesis=tr('BUILDING THE CURVE','곡선의 복원');
@@ -387,7 +435,13 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
   const finalTitle=tr('One lap, 256 circles','원 256개로 한 바퀴');
   const formula=tex`c_k=\frac{1}{N}\sum_{j=0}^{N-1} z_j\, e^{-2\pi i {\color{#00cfbf}k} t_j}`;
   const buildFormula=tex`z_M(t) = \sum_{\substack{-M\le k\le M\\k\neq 0}} c_k\, e^{2\pi i {\color{#00cfbf}k}t}`;
-  const undo={title:coefficients,duration:2750,nodes:[
+  const undo={title:coefficients,duration:2750,timeline:{tracks:[
+    {target:['meanLeader','meanVector','meanTip','coefficient','meaning','radius'],to:460,label:'Keep the circle'},
+    {target:sequence(nMarks,j=>'sample'+j),from:410,to:1920,label:'Restore the original samples'},
+    {target:'orbit0',from:590,to:1250,label:'Release the first circle'},
+    {target:['samples','question','explain'],from:560,to:1750,label:'Generalize the turn count'},
+    {target:['reassemble','build'],from:1840,label:'Add the recovered arrows'}
+  ]},expect:[{target:'build',at:.62,visible:false},{target:'sample64',equals:quarter}],nodes:[
     head(fromData,coefficients,tr('The sign sets the direction of rotation.\nThe magnitude counts turns per lap.',
       '부호는 회전 방향을, 절댓값은 한 주기 동안\n화살표가 도는 횟수를 정합니다.')),
     source(B,.49),cloud(B,0),dot('origin',B.x,B.y,6,ink),
@@ -418,8 +472,8 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
   function compare(m,cap,previousM,bandEnd){
     const {rms,tail}=scores.get(m),done=m===K,which=m===24?reconstruct:done?precision:trade;
     const detail=m===24?
-      tr('Compare the whole stroke with the very\nfirst sample, at the tip of the tail.',
-        '그림 전체의 오차와 첫 표본인 꼬리 끝의\n오차를 비교해 보세요.'):
+      tr('Add 16 circles. Will the gold dot move\ncloser to the tail tip, too?',
+        '원을 16개 더하면 금빛 점도 꼬리 끝에\n더 가까워질까요?'):
       done?tr('Higher frequencies fit the tight turns\naround the eye and the wing tips.',
         '더 빠른 회전이 눈과 날개 끝의 좁은 곡선을\n따라갑니다.'):
       tr('Overall error nearly halves, yet the pen\nmisses the tail tip by a larger distance.',
@@ -445,6 +499,8 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
       open('target',...p0,6,ink,2.5),line('miss',...p0,...p1,lineStyle(gold,3)),
       dot('tailPen',...p1,6,gold,{stroke:'$bg',strokeWidth:1.5}),
       magnifier(m,p0,p1),
+      previousM&&open('previousPen',...C.pt(at(0,keep(previousM))).map((v,j)=>
+        [503,666][j]+5*(v-p0[j])),9,muted,2.5,{dash:'4 4'}),
       eq('cutoff',893,467,bandEnd?tex`M=${previousM}\longrightarrow ${bandEnd}`:tex`M=${m}`,38),
       txt('terms',1498,468,tr(count+' circles',count+'개의 원'),29,ink,{align:'end',weight:750}),
       row('rms',563,rms,prev?.rms,tr('RMS error across all samples','전체 표본의 RMS 오차'),cyan),
@@ -513,6 +569,8 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr,b
       {at:.67,params:{gain:1},derive,nodes:compare(m,cap,previousM,m)}
     ];
     step.expect.push(...checkBand(previousM,m));
+    step.expect.push({target:'previousPen',at:[.21,.47,.67,1],distanceTo:'detailTarget',
+      equals:5*C.s*before.tail,tolerance:.02});
     return step;
   };
   const finale=(t)=>[

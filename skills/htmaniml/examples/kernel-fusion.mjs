@@ -203,11 +203,11 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
     return [
       seq(6,level=>seq(lanes/2**level,i=>{
         const X=px(i,level),Y=py(level);
-        const picked=i===Math.floor(9/2**level);
+        const picked=i===Math.floor(lane/2**level);
         return [
           level===5?[]:rule('edge-'+level+'-'+i,X,Y,px(Math.floor(i/2),level+1),py(level+1),picked?green:'#498b83',
             {strokeWidth:picked?3:1.6,group:'reduce'+level}),
-          circle('sum-'+level+'-'+i,X,Y,level===5?7:4.3,{fill:picked?green:cyan,group:'reduce'+level})
+          circle('sum-'+level+'-'+i,X,Y,level===5||picked&&level===0?7:4.3,{fill:picked?green:cyan,group:'reduce'+level})
         ];
       })),
       equation('r-value',px(0,5),y+238,tex`1/\sqrt{\textstyle\sum_i x_i^2/128}=\term{scale}{r}`,{size:33,fill:green,...middle})
@@ -221,7 +221,10 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
       values(x,y,w,h,use?'used':true),
       !use&&witness(x,y,w,h,4,5),
       use?reduceTree(x,y+15,w):[],
-      [0,4,9,12,16,20,24,28,31].map(i=>M('lane-'+i,x+(i+.5)*w/32-2,y-36,String(i),20,i===lane?green:muted,middle)),
+      [0,4,lane,12,16,20,24,28,31].map(i=>use&&i===lane?
+        equation('partial-label',x+(i+.5)*w/lanes-2,y-33,tex`\term{partial}{s_{${lane}}}`,
+          {size:32,fill:green,...middle,termFrom:{partial:{math:'sum-9',term:'partial'}}}):
+        M('lane-'+i,x+(i+.5)*w/lanes-2,y-36,String(i),20,i===lane?green:muted,middle)),
       M('lane-title',1012,261,L('LANE 09   /   REGISTERS','LANE 09   /   레지스터'),19,green),
       seq(4,i=>{
         const yc=y+(i+.5)*h/4-2.5,center=x+(lane+.5)*w/32-2;
@@ -246,7 +249,7 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
       T('which-op',88,714,use?L('The same scale reaches all four inputs.','원래 입력 네 개에 같은 배율을 곱합니다.'):
         L('Each lane contributes one partial sum.','각 lane에서 제곱합 하나를 구합니다.'),30,ink,{maxWidth:739}),
       equation(use?'finish-9':'sum-9',1496,714,
-        use?tex`y_9 = r\cdot x_9`:tex`s_9=x_9^2+x_{41}^2+x_{73}^2+x_{105}^2`,
+        use?tex`y_{${sample}} = r\cdot x_{${sample}}`:tex`\term{partial}{s_{${lane}}}=${seq(4,i=>picked(i)+'^2').join('+')}`,
         {size:36,fill:use?green:cyan,...end}),
     ];
   }
@@ -257,6 +260,12 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
       [L('Fused','커널 하나'),transfers[3]],
       [L('Fused + reuse','커널 하나 + 재사용'),transfers[4]]
     ];
+    const base=rows[combined?0:1][1], kept=rows[2][1];
+    const removed=base.filter(id=>!kept.includes(id)),n=removed.length;
+    // Compare the same transfers in both implementations. The eliminated
+    // entries are contiguous here, between the input read and output write.
+    const start=base.indexOf(removed[0]),y=combined?354:473;
+    if(!removed.every((id,k)=>base[start+k]===id))throw Error('Noncontiguous removed transfers');
     return [
       M('sum-caption',87,266,L('ROW TRANSFERS   /   512 B EACH','행 전송량   /   한 번에 512 B'),19,muted),
       [[cyan,L('Read','읽기')],[coral,L('Write','쓰기')]].map(([color,label],i)=>[
@@ -271,12 +280,15 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
           rule('sum-rule'+row,86,y+61,1080,y+61)
         ];
       }),
+      chip(combined?'removed-all':'removed-read',340+122*start-4,y-34,122*n,68,'none',{stroke:green,strokeWidth:3}),
       M('comparison',1135,266,combined?L('BOTH CHANGES','두 개선을 합치면'):L('REUSE ALONE','재사용 효과만 보면'),19,muted),
-      equation('difference',1325,367,tex`\term{start}{${combined?'5':'3'}}-\term{end}{2}=\term{saved}{${combined?'3':'1'}}`,
+      equation('difference',1325,367,tex`\term{start}{${base.length}}-\term{end}{${kept.length}}=\term{saved}{${n}}`,
         {size:46,fill:ink,...middle}),
-      combined?T('saving',1325,493,'−'+Math.round(100*(1-traffic(4)/traffic(2)))+'%',91,green,{weight:650,tracking:-4,maxWidth:342,...middle}):
-        T('avoided',1325,493,'−'+(traffic(3)-traffic(4))+' B',79,green,{weight:650,tracking:-3,maxWidth:344,...middle}),
-      T('saving-caption',1325,586,combined?L('vs. three kernels','커널 세 개 대비'):L('vs. fusion alone','커널만 합쳤을 때 대비'),25,muted,middle),
+      equation(combined?'fraction':'per-move',1325,445,
+        combined?tex`${n}\,/\,${base.length}`:tex`${n}\times ${bytes}\,\mathrm{B}`,{size:34,fill:muted,...middle}),
+      combined?T('saving',1325,531,'−'+Math.round(100*n/base.length)+'%',78,green,{weight:650,tracking:-4,maxWidth:342,...middle}):
+        T('avoided',1325,531,'−'+(n*bytes)+' B',71,green,{weight:650,tracking:-3,maxWidth:344,...middle}),
+      T('saving-caption',1325,612,combined?L('vs. three kernels','커널 세 개 대비'):L('vs. fusion alone','커널만 합쳤을 때 대비'),25,muted,middle),
       T('cut',86,730,combined?
         L('Five transfers become two. That saves three rows of traffic.','다섯 번에서 두 번으로 줄었습니다. 세 행 분량을 아꼈습니다.'):
         L('Register reuse removes the second read of $x$.','원래 입력을 레지스터에 남겨 두면 $x$를 다시 읽지 않습니다.'),
@@ -335,7 +347,7 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
               ledger(1510,1810)
             ]}},
           accumulate(1,L('Read z to find the reciprocal root mean square of x.','z를 다시 읽어 x의 RMS 역수를 구합니다.'),1060),
-          accumulate(2,L('Read x again and write y. Which two transfers only carry the squares z?','x를 다시 읽고 y를 씁니다. 제곱한 값 z만 옮기는 두 전송은 무엇일까요?'),1510)
+          accumulate(2,L('If the squares stay inside one kernel, how many row transfers remain?','제곱한 값 z를 커널 안에 두면 행 전송은 몇 번 남을까요?'),1510)
         ]},
       {id:'fused',eyebrow:'04    /    FUSION',title:L('Global memory traffic after fusion','전역 메모리 전송량  /  커널을 합치면'),
         subtitle:L('Keep the squares inside the kernel. The temporary row no longer crosses global memory.','제곱한 값을 커널 안에서 처리하면 임시 행을 전역 메모리에 썼다 읽을 필요가 없습니다.'),
@@ -354,27 +366,34 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
       {id:'registers',eyebrow:'05    /    REGISTER REUSE',title:L('Register reuse','레지스터 재사용'),
         subtitle:L('One warp per row. Lane $j$ holds $x_j$, $x_{j+32}$, $x_{j+64}$ and $x_{j+96}$.','한 행을 warp 하나가 맡습니다. Lane $j$는 $x_j$, $x_{j+32}$, $x_{j+64}$, $x_{j+96}$를 보관합니다.'),
         steps:[
-          {title:registerTitle,...step(register(0),L('Lane 9 keeps its four values in registers while the warp computes $r$.','warp가 $r$을 계산하는 동안 lane 9는 원래 값 네 개를 레지스터에 보관합니다.'),2800),captionAt:.82,
+          {title:registerTitle,...step(register(0),L('The squares form one sum. Which four values must still be available when $r$ arrives?','제곱합을 구했습니다. $r$이 나올 때까지 어떤 값 네 개를 보관해야 할까요?'),2800),captionAt:.91,
             beats:[{at:.5,nodes:arrive,timeline:{tracks:[
               {target:['$row','focus'],from:130,to:1220,label:'Unfold the first read, keeping element 105'},
               {target:['twice','same-input'],to:340},
               {target:['row-label','lane-title'],from:830,to:1350}
             ]}}],timeline:{cues:{load:0,square:620},tracks:[...load,
-              {target:['sum-9','which-op'],from:810,to:1310,label:'One lane sum'}]},
+              {target:['sum-9','which-op'],from:1090,to:1390,label:'One lane sum'}]},
             expect:[{target:'value-0',contains:'x_{9}'},{target:'value-3',contains:'x_{105}'},{target:'sum-9',contains:'x_{73}^2'},
               {target:'focus',at:.5,equals:[320.53125,581.75]},
               {target:'pointer-3',anchor:'end',distanceTo:'packet-3',equals:0,at:[.60,.65,.69]}]},
-          {title:registerTitle,...step(register(1),L('Each lane can now finish without rereading the row from global memory.','모든 lane이 전역 메모리에서 입력을 다시 읽지 않고 계산을 마칠 수 있습니다.'),2890),captionAt:.86,
-            timeline:{cues:{sum:1210,scale:1640,read:2320},tracks:[
+          {title:registerTitle,...step(register(1),L('Each lane can now finish without rereading the row from global memory.','모든 lane이 전역 메모리에서 입력을 다시 읽지 않고 계산을 마칠 수 있습니다.'),3580),captionAt:.91,
+            timeline:{cues:{sum:1650,scale:2090,read:3090},tracks:[
+              {target:'lane-9',to:260},
+              {target:['focus',...seq(4,i=>'pointer-'+i)],to:475,label:'Clear the old load paths'},
+              {target:'partial-label',channel:'terms',terms:'partial',from:65,to:700,via:[308,628],label:'Carry lane 9 into the tree'},
               {target:['$row','row-label'],from:0,to:580,label:'Keep the originals in registers'},
-              ...seq(6,i=>({target:'$reduce'+i,from:175+i*171,to:420+i*171,label:'Reduction level '+i})),
+              ...seq(6,i=>({target:'$reduce'+i,from:555+i*164,to:805+i*164,label:'Reduction level '+i})),
               {target:'r-value',from:'sum',to:'scale',label:'Shared reciprocal RMS'},
-              {target:['sum-9',...seq(4,i=>'square-'+i)],from:'sum-220',to:'sum+90',label:'Release squares'},
-              {target:seq(4,i=>'fan-'+i),from:'scale',to:1980,stagger:34,label:'Distribute r'},
-              {target:seq(4,i=>'coefficient-'+i),from:1840,to:2120,stagger:34,label:'Use the same scale'},
-              {target:seq(4,i=>'scaled-'+i),from:2060,to:'read',stagger:35,label:'Write outputs'},
-              {target:['which-op','finish-9'],from:1690,to:'read+100',label:'Explain reuse'}
-            ]},expect:[{target:'value-3',at:.6,contains:'105'},{target:'r-value',at:.6,contains:'scale'},
+              {target:'sum-9',from:0,to:530,label:'Carry the partial sum'},
+              {target:seq(4,i=>'square-'+i),from:670,to:1190,label:'Release squares'},
+              {target:seq(4,i=>'fan-'+i),from:'scale',to:2480,stagger:34,label:'Distribute r'},
+              {target:seq(4,i=>'coefficient-'+i),from:2400,to:2730,stagger:34,label:'Use the same scale'},
+              {target:seq(4,i=>'scaled-'+i),from:2730,to:'read',stagger:35,label:'Write outputs'},
+              {target:['which-op','finish-9'],from:2990,to:'read+145',label:'Explain reuse'}
+            ]},expect:[{target:'partial-label',at:.25,term:'partial',equals:[320.53,315],tolerance:2},
+              {target:'partial-label',contains:'s_{9}'},{target:'sum-5-0',at:.25,visible:false},
+              {target:'r-value',after:'sum-5-0'},{target:'finish-9',contains:'y_{105}',after:'scaled-3'},
+              {target:'value-3',at:.6,contains:'105'},{target:'r-value',at:.6,contains:'scale'},
               {target:'scaled-3',at:.6,visible:false},{target:'scaled-3',contains:'y_{105}',after:'r-value'},
               {target:'@caption',after:'scaled-3'}]},
           {...step(trace(4),L('One input read and one output write. No temporary row or second input read.','입력 한 번, 출력 한 번. 임시 행도, 입력을 다시 읽는 과정도 사라졌습니다.'),2650),
@@ -399,26 +418,31 @@ export default function ({rect, text, numberText, math:equation, tex, line, circ
       {id:'ledger',eyebrow:'06    /    THE LEDGER', title:finalTitle,
         subtitle:L('Logical global-memory traffic for one row of 128 FP32 values.','FP32 값 128개로 이루어진 한 행의 논리적 전역 메모리 이동량입니다.'),
         steps:[{...step(totals(false),L('Only one row separates the two fused versions. That extra read is 512 bytes.',
-          '커널을 합친 두 구현은 한 행만큼 차이 납니다. 다시 읽는 데 512바이트가 듭니다.'),2250),captionAt:.84,
+          '커널을 합친 두 구현은 한 행만큼 차이 납니다. 다시 읽는 데 512바이트가 듭니다.'),2580),captionAt:.88,
           timeline:{cues:{rows:820,compare:1200,saved:1620},tracks:[
             {target:['@title','@eyebrow','@subtitle'],from:0,to:'rows'},
             {target:['$row',...seq(16,i=>'write-y-stripe-'+i)],to:'rows',label:'Place the two surviving transfers'},
             {target:['sum-caption','sum-label0','sum-label1','sum-label2'],from:580,to:'rows+200'},
             {target:['count-0','count-1','count-2'],from:'rows',to:1140},
-            {target:['difference','comparison'],from:'compare-220',to:'compare+300'},
-            {target:['avoided','saving-caption','cut'],from:'saved-100',to:'saved+250'}
+            {target:['removed-read','comparison'],from:'compare-170',to:'compare+180',label:'Isolate the second read'},
+            {target:'difference',from:'compare+130',to:'saved+15'},
+            {target:'per-move',from:'saved',to:'saved+300',label:'Convert one row to bytes'},
+            {target:['avoided','saving-caption','cut'],from:'saved+310',to:'saved+650'}
           ]},expect:[{target:'count-1',equals:'1,536 B'},{target:'count-2',equals:'1,024 B'},
             {target:'count-2',visible:false,at:.36},{target:'difference',after:'count-2'},
-            {target:'avoided',contains:'512 B',after:'difference'},{target:'@caption',after:'avoided'}]},
+            {target:'per-move',after:'difference',contains:'512'},{target:'avoided',contains:'512 B',after:'per-move'},{target:'@caption',after:'avoided'}]},
           {...step(totals(true),L('These are logical bytes. Cache hits, register spills and occupancy all affect actual runtime.',
-            '논리적 전송량을 센 결과입니다. 실제 시간에는 캐시 적중, 레지스터 스필, 점유율도 영향을 줍니다.'),2100),captionAt:.8,
+            '논리적 전송량을 센 결과입니다. 실제 시간에는 캐시 적중, 레지스터 스필, 점유율도 영향을 줍니다.'),2450),captionAt:.88,
             title:L('What do fusion and register reuse save together?', '커널 융합과 재사용을 합치면 얼마나 줄었을까?'),
             timeline:{tracks:[
-              {target:'avoided',from:0,to:510,label:'Release the previous result'},
-              {target:['@title','comparison','difference','saving-caption'],from:120,to:1160,label:'Compare five transfers with two'},
-              {target:['saving','cut'],from:1160,to:1640,label:'Three out of five'}]},
+              {target:['avoided','per-move','removed-read'],from:0,to:390,label:'Release the previous result'},
+              {target:'removed-all',from:395,to:770,label:'Locate the three avoided transfers'},
+              {target:['@title','comparison','saving-caption'],from:120,to:1050,label:'Change the baseline'},
+              {target:'difference',from:710,to:1320,label:'Compare five transfers with two'},
+              {target:'fraction',from:1320,to:1680,label:'Divide by the original count'},
+              {target:['saving','cut'],from:1680,to:2050,label:'Three out of five'}]},
             expect:[{target:'count-0',equals:'2,560 B'},{target:'count-2',equals:'1,024 B'},
-              {target:'saving',at:.45,visible:false},{target:'saving',contains:'60%'},
+              {target:'fraction',after:'difference'},{target:'saving',at:.65,visible:false},{target:'saving',contains:'60%',after:'fraction'},
               {target:'@caption',after:'saving'}]}
         ]}
     ]

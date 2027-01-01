@@ -2,6 +2,7 @@
 // zero-based scene and step, plus an optional playhead position for the sharing card.
 export const studies={
   first:['Double a circle’s radius and follow the change in its area.',0,1],
+  qem:['Choose an edge to collapse. Zoom in on the error planes, then compare both midpoint costs.',0,2],
   'named-terms':['Track two copies of the same variable as they trade places in an equation.',0,2],
   bf16:['Compare the exponents and fractions of eight BF16 values to see which field repeats.',1,0],
   'bf16-together':['Compare two fields of a BF16 value with both results revealed at once.',2,1],

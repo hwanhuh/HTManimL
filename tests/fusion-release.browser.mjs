@@ -70,36 +70,84 @@ test('fusion has presenter stops, intact transfer counts and three ordered Q/K s
   }
 });
 
-test('benchmark and takeaway transitions blend full drawings without morphing unrelated numbers',async t=>{
+test('the measured A100 workload dissolves in without morphing unrelated numbers',async t=>{
   const browser=await chromium.launch();
   t.after(()=>browser.close());
-  for(const [name,indices] of [['flash-attention',[6,7]]]){
-    const deck=await readDeck('examples/'+name+'.mjs');
-    const page=await browser.newPage();
-    await page.setContent(await bundle(deck));
-    await page.evaluate(()=>window.motionDeckReady);
-    for(const i of indices){
-      const step=deck.scenes[i].steps[0];
-      assert.ok(step.duration>=900);
-      assert.equal(step.transition,'dissolve');
-      const weights=await page.evaluate(i=>{
-        const d=motionDeck;
-        d.go(i,0);
-        return [.2,.5,.8,.5,.2].map(at=>{
-          d.seek(at);
-          return [...document.querySelectorAll('#stage .dissolve-layer')].map(layer=>
-            [Number(layer.dataset.weight),layer.querySelectorAll('[data-id]').length]);
-        });
-      },i);
-      for(const [a,b] of weights){
-        assert.ok(a[1]>0&&b[1]>0);
-        assert.ok(a[0]>0&&b[0]>0&&Math.abs(a[0]+b[0]-1)<1e-6);
+  const deck=await readDeck('examples/flash-attention.mjs');
+  const page=await browser.newPage();
+  await page.setContent(await bundle(deck));
+  await page.evaluate(()=>window.motionDeckReady);
+  const i=6;
+  const step=deck.scenes[i].steps[0];
+  assert.ok(step.duration>=900);
+  assert.equal(step.transition,'dissolve');
+  const weights=await page.evaluate(i=>{
+    const d=motionDeck;
+    d.go(i,0);
+    return [.2,.5,.8,.5,.2].map(at=>{
+      d.seek(at);
+      return [...document.querySelectorAll('#stage .dissolve-layer')].map(layer=>
+        [Number(layer.dataset.weight),layer.querySelectorAll('[data-id]').length]);
+    });
+  },i);
+  for(const [a,b] of weights){
+    assert.ok(a[1]>0&&b[1]>0);
+    assert.ok(a[0]>0&&b[0]>0&&Math.abs(a[0]+b[0]-1)<1e-6);
+  }
+  assert.ok(weights[0][0][0]>.8&&weights[2][0][0]<.2);
+  assert.deepEqual(weights[1],weights[3]);
+  assert.deepEqual(weights[0],weights[4]);
+  await page.close();
+});
+
+test('the HBM row opens into the earlier round trips before the tiles stay on chip',async t=>{
+  const browser=await chromium.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.setContent(await bundle(await readDeck('examples/flash-attention.mjs')));
+  await page.evaluate(()=>motionDeckReady);
+  for(const [lang,mode] of [['en','dark'],['ko','light']]){
+    const report=await page.evaluate(([lang,mode])=>{
+      const d=motionDeck;
+      d.setLanguage(lang);d.setTheme(mode);
+      const mark=id=>document.querySelector('[data-id="'+id+'"]');
+      const attr=(id,k)=>Number(mark(id)?.getAttribute(k));
+      const visible=id=>attr(id,'opacity')>0;
+      const layout=()=>{
+        const boundary=attr('memline','y1');
+        const paths=Array.from({length:4},(_,i)=>['x1','y1','x2','y2'].map(k=>attr('path'+i,k)));
+        const blocks=['shadow-s-','shadow-p-','tile-s-','tile-p-'].map(prefix=>
+          Array.from({length:64},(_,i)=>visible(prefix+i)?mark(prefix+i).getAttribute('d'):null));
+        return {boundary,paths,blocks};
+      };
+      d.go(2,2);const baseline=layout();
+      d.go(3,0);const fused=layout();
+      d.go(7,0,0);
+      const samples=[];
+      for(let i=0;i<=50;i++){
+        d.seek(i/50);
+        const width=attr('memground','width');
+        if(!visible('memname')||attr('memground','opacity')!==1)throw Error('Lost HBM at '+i);
+        if(visible('measure1-0')&&visible('path0'))throw Error('Mixed benchmark and transfers at '+i);
+        if(visible('io')&&['speed','val1-0','unit1'].some(visible))throw Error('Mixed units at '+i);
+        if(visible('shadow-s-0')&&visible('tile-s-0'))throw Error('Matrix reused as a tile at '+i);
+        samples.push(width);
       }
-      assert.ok(weights[0][0][0]>.8&&weights[2][0][0]<.2);
-      assert.deepEqual(weights[1],weights[3]);
-      assert.deepEqual(weights[0],weights[4]);
-    }
-    await page.close();
+      const frames=[1,.4,.22,.4,1].map(at=>{d.seek(at);return layout()});
+      return {frames,baseline,fused,samples};
+    },[lang,mode]);
+    const {frames,baseline,fused,samples}=report;
+    const crossings=({paths,boundary})=>paths.filter(([,y1,,y2])=>(y1-boundary)*(y2-boundary)<0).length;
+    assert.equal(crossings(baseline),4);
+    assert.equal(crossings(fused),0);
+    assert.ok(baseline.blocks[0].every(Boolean)&&baseline.blocks[1].every(Boolean));
+    assert.ok(fused.blocks[2].every(Boolean)&&fused.blocks[3].every(Boolean));
+    assert.deepEqual(frames[0],fused);
+    assert.deepEqual(frames[1],baseline);
+    assert.deepEqual(frames[3],baseline);
+    assert.deepEqual(frames[4],fused);
+    assert.ok(samples[0]<samples[6]&&samples[6]<samples[15]);
+    assert.ok(samples.slice(15).every(w=>w===samples[15]));
   }
 });
 

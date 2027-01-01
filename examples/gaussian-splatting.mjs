@@ -437,19 +437,45 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
       {target:'shareLabel'+j,at:(land-50)/duration,visible:false}
     ]};
   }
-  const finished=(compare=false)=>[
-    label('correct',100,247,tr('FRONT TO BACK','앞에서 뒤로'),blue),
-    M('plus',100,333,tex`C=\sum_i w_i\,c_i+T_{\rm end}\,c_{\rm bg}`,40),
-    box('answer',1056,232,427,170,result.hex,{rx:10}),
-    T('finalHex',1269,317,result.hex.toUpperCase(),39,'#07182c',{...mid,...mono,...strong,delay:.51}),
-    !compare?bars(4):[
+  const swatch=(other=false)=>[
+    box(other?'otherResult':'answer',1056,other?512:232,427,170,other?reverse.hex:result.hex,{rx:10}),
+    T(other?'otherHex':'finalHex',1269,other?597:317,(other?reverse.hex:result.hex).toUpperCase(),39,
+      '#07182c',{...mid,...mono,...strong})
+  ];
+  const correct=label('correct',100,247,tr('FRONT TO BACK','앞에서 뒤로'),blue);
+  const finished=()=>[
+    correct,M('plus',100,333,tex`C=\sum_i w_i\,c_i+T_{\rm end}\,c_{\rm bg}`,40),
+    swatch(),bars(4)
+  ];
+  // The top bar is the actual forward pass. The counterfactual gets its
+  // own empty track, and spends the same unit of light in reverse order.
+  const span=885,backwards=[...visible].reverse();
+  const allocations=(back,k=4)=>{
+    const y=back?585:305,order=back?backwards:visible;
+    const weights=(back?reverse:result).shares;
+    return [
+      box(back?'reverseBudget':'budget',X,y,span,82,surface,{rx:4,stroke:guide}),
+      weights.map((w,j)=>{
+        const x=X+span*total(weights.slice(0,j)),id=back?'rev':'share',i=order[j]?.i??3;
+        return [
+          box(id+j,x,y,j<k?span*w:0,82,rgb[i],{opacity:j<k?1:0}),
+          j<k&&T(id+'Label'+j,x+span*w/2,y+41,(100*w).toFixed(1)+'%',23,
+            i===3?'#ffffff':'#07182c',{...strong,...mid,...(back?late:{})})
+        ];
+      })
+    ];
+  };
+  const compare=(k,done=false)=>[
+    correct,swatch(),allocations(false),
+    M('goodOrder',985,247,tex`A\rightarrow B\rightarrow C\rightarrow \mathrm{bg}`,28,ink,{align:'end'}),
+    k>=0&&[
       L('comparisonLine',[100,460],[1480,460]),
-      label('wrong',100,531,tr('REVERSED ORDER','순서를 뒤집으면'),coral),
-      M('badOrder',100,616,tex`C\;\rightarrow\;B\;\rightarrow\;A\;\rightarrow\;\mathrm{bg}`,38),
-      box('otherResult',1056,512,427,170,reverse.hex,{rx:10}),
-      T('otherHex',1269,597,reverse.hex.toUpperCase(),39,'#07182c',{...mid,...mono,...strong,delay:.51}),
-      T('unchanged',100,725,tr('Same transmittance, different color','최종 투과율은 같지만 색은 다릅니다.'),29,muted)
-    ]
+      label('wrong',100,527,tr('REVERSED ORDER','순서를 뒤집으면'),coral),
+      M('badOrder',985,527,tex`C\rightarrow B\rightarrow A\rightarrow \mathrm{bg}`,28,ink,{align:'end'}),
+      allocations(true,k)
+    ],
+    done&&[swatch(true),T('unchanged',100,739,tr('Same background share, different pixel color',
+      '배경의 몫은 같지만 픽셀의 색은 다릅니다.'),29,muted)]
   ];
   const compositing={id:'blend',eyebrow:sub(6,'ALPHA COMPOSITING','알파 합성'),title:tr('How much light is left?','빛이 얼마나 남았을까요?'),steps:[
     stop(accumulation(0),tr('Begin with transmittance 1. Each splat takes its opacity times the fraction still available.',
@@ -465,8 +491,8 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
       'B의 불투명도는 60%입니다. A가 남긴 몫의 60%이므로 전체의 30.9%입니다.'),1610,{...H('B takes 60% of the remainder','B는 남은 몫의 60%를 차지합니다'),...allocate(1,1610)}),
     stop(accumulation(3),tr('C takes 40% of the remaining light. The background still contributes 12.4%.',
       'C는 남은 빛의 40%를 차지합니다. 배경의 몫은 여전히 12.4%입니다.'),1500,{...H('C gets a smaller share','C의 몫은 더 작습니다'),...allocate(2,1500)}),
-    stop(finished(),tr('Add the background and sum the weighted RGB values. This is the color of our pixel.',
-      '배경까지 포함해 각 RGB 값에 가중치를 곱하고 더합니다. 이 픽셀의 최종 색입니다.'),1750,{
+    stop(finished(),tr('Add the background to get the pixel color. If C went first, would its share still be 8.2%?',
+      '배경까지 더하면 픽셀의 색이 나옵니다. C가 먼저라면 여전히 8.2%를 차지할까요?'),1750,{
         ...H('All four contributions make one color','네 가지 기여분을 합쳐 색 하나를 얻습니다'),
         timeline:{tracks:[
           {target:'share3',to:650,label:'Fill the background share'},
@@ -474,8 +500,21 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
           {target:['answer','finalHex'],from:960,to:1450,stagger:200}
         ]},captionAt:.8,expect:[{target:'finalHex',after:'shareLabel3',equals:result.hex.toUpperCase()}]
       }),
-    stop(finished(true),tr('Reversing the list lets the violet splat take 40% of the whole pixel. This is why depth order matters.',
-      '순서를 뒤집으면 보라색 가우시안이 픽셀 전체의 40%를 차지합니다. 그래서 깊이순으로 정렬합니다.'),1580,H('What if we reverse the order?','깊이 순서를 뒤집으면?'))
+    stop(compare(4,true),tr('C now takes 40% of the whole pixel. The same 12.4% reaches the background, but the pixel changes color.',
+      '이제 C가 전체의 40%를 차지합니다. 배경에 남는 몫은 12.4%로 같아도 픽셀의 색은 달라집니다.'),4150,{
+      ...H('What if we reverse the order?','깊이 순서를 뒤집으면?'),captionAt:.91,
+      beats:[
+        {at:.09,nodes:[correct,swatch(),bars(4).filter(n=>!['transmittance','light'].includes(n.id))]},
+        {at:.32,nodes:compare(-1)},{at:.43,nodes:compare(0)},
+        ...[.59,.7,.8,.88].map((at,i)=>({at,nodes:compare(i+1)}))
+      ],expect:[
+        {target:'revLabel0',at:.59,equals:'40.0%'},
+        {target:'rev0',anchor:'right',at:[.59,.8,1],equals:[X+span*.4,626]},
+        {target:'rev3',anchor:'left',equals:[X+span*(1-.6*.4*(1-.8*exp(-.5))),626]},
+        {target:'revLabel3',equals:'12.4%'},{target:'shareLabel3',equals:'12.4%'},
+        {target:'otherHex',at:.88,visible:false},{target:'otherHex',after:'revLabel3',equals:reverse.hex.toUpperCase()},
+        {target:'@caption',after:'revLabel3'}
+      ]})
   ]};
   const layers=()=>[
     seq(3).map(i=>[art(i,105+(2-i)*478,201,452),label('slabLabel'+i,331+(2-i)*478,715,

@@ -2,6 +2,10 @@
 
 Pick a picture the audience can use to reason about a new case. For example, keep three operations in view and trace each intermediate value out to global memory and back. Fuse the kernels. Before showing the total, can the viewer point to the two round trips that disappeared? If a fourth operation joined the chain, could they predict the extra saving under the same assumptions?
 
+Start with a view the audience can already read. A keyboard reveals octave and interval, a mesh shows adjacency, and a memory diagram shows where a value lives. Keep that view when changing examples. Add a graph or a formula where it lets the audience measure something new.
+
+In the [edge-collapse study](recipes/qem.mjs), hold on two highlighted edges until the viewer has made a prediction. Follow one midpoint into its neighborhood. Establish the plane before drawing the perpendicular, square its length, then sum the contributions. Return to the same camera and show both costs beside the mesh. The click controls the thinking time. The beats inside it control the order of discovery.
+
 Try the same pause with the answer covered. If the viewer would have to guess, make the missing relationship visible. A stable reference, a different viewpoint or a single well-chosen still may do the job. Compute and test the worked example. Avoid inventing performance claims.
 
 | Conceptual difficulty | What stays fixed | What visibly changes |

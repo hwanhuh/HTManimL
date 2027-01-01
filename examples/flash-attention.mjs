@@ -161,7 +161,7 @@ export default function flashAttention({rect, text, numberText, path, line, circ
       !fused&&C('p-store',xs[3],742,copy('Probs P','확률 P'),24,progress>=3?lilac:muted,bold),
       !fused&&progress<=2&&cell(S,0,progress),
       !fused&&progress>=3&&cell(P,1,progress),
-      fused&&[cell('shadow-s-',0,1,86,1),cell('shadow-p-',1,3,86,1),
+      fused&&[cell('tile-s-',0,1,86,1),cell('tile-p-',1,3,86,1),
         rim([[-49,-49],[49,-49],[49,49],[-49,49]].map(([u,v])=>[xs[1]+u,upper+v])),
         C('fused-label',765,527,copy('One GPU kernel','하나의 GPU 커널'),24,mint,bold),
         C('no-copy',760,644,copy('Neither full matrix goes to HBM.','전체 S와 P를 HBM에 저장하지 않습니다.'),33,ink,bold),
@@ -187,14 +187,22 @@ export default function flashAttention({rect, text, numberText, path, line, circ
           expect:[{target:'io',at:.6,equals:'96 MiB'},{target:'io',equals:'128 MiB'}]})
     ]
   };
+  // The routes change, but a full matrix stored in HBM is never a tile in
+  // registers. Retire the copies before introducing fresh on-chip instances.
+  const cells=prefix=>many(64,i=>prefix+i);
+  const closeTrips=land=>[
+    {target:[...cells('shadow-s-'),...cells('shadow-p-'),...cells(P),
+      's-store','p-store',...many(4,i=>'rw'+i)],to:land*.42,label:'Release the full matrices'},
+    {target:many(4,i=>'path'+i),from:land*.08,to:land,label:'Keep both routes above HBM'},
+    {target:[...cells('tile-s-'),...cells('tile-p-')],from:land*.52,to:land,label:'Compute fresh tiles on chip'}
+  ];
   const fusion={
     id:'fusion',eyebrow:'04    /    FLASHATTENTION',title:copy('Use each tile where you compute it','타일을 만든 자리에서 바로 사용합니다'),
     subtitle:copy('We fuse the three operations into one kernel. Each small matrix block, or tile, fits in shared memory and registers.','타일은 행렬의 작은 조각입니다. 공유 메모리와 레지스터에 들어가는 크기로 나누고 세 계산을 한 커널에 합칩니다.'),
     steps:[step(route(4,true),copy('Softmax needs the whole row. How can we get the same answer with one tile at a time?','그런데 소프트맥스는 한 행 전체가 필요합니다. 타일만 보고 어떻게 정확한 값을 구할까요?'),2420,{
       captionAt:.86,timeline:{cues:{inside:1220,zero:1740},tracks:[
         {target:'kernel',from:170,to:1050,label:'Combine the operations'},
-        {target:[...many(64,i=>'shadow-s-'+i),...many(64,i=>'shadow-p-'+i),...many(4,i=>'path'+i)],
-          from:105,to:'inside',label:'Keep both tiles on chip'},
+        ...closeTrips(1220),
         {target:'fused-label',from:795,to:'inside'},
         {target:['io','no-copy'],from:'inside',to:'zero',label:'Count the remaining matrix traffic'},
         {target:'still-copy',from:'zero-160',to:2010,label:'Keep input and output traffic separate'},
@@ -479,11 +487,15 @@ export default function flashAttention({rect, text, numberText, path, line, circ
 
   const measurements=[
     [copy('Compute','연산량'),'GFLOPs',66.6,75.2,80],
-    [copy('HBM traffic','HBM 읽기 · 쓰기'),'GB',40.3,4.4,45],
+    [copy('traffic','읽기 · 쓰기'),'GB',40.3,4.4,45],
     [copy('Runtime','실행 시간'),'ms',41.7,7.3,45]
   ];
   function benchmark(show){
     return [
+      // Mark this row before leaving the chart. Its frame, never a bar
+      // length, opens into the HBM lane of the earlier schematic.
+      show&&R('memground',72,440,1090,125,'#121f32',{rx:10}),
+      show&&L('memline',72,440,1162,440,'#455672'),
       [0,1].map(i=>[
         R('leg-chip'+i,87+i*269,244,20,20,i?mint:'#778dab'),
         T('leg-name'+i,121+i*269,255,i?'FlashAttention':copy('Baseline','기본 구현'),24,i?mint:muted,bold)
@@ -491,7 +503,8 @@ export default function flashAttention({rect, text, numberText, path, line, circ
       measurements.map(([name,unit,a0,b0,limit],i)=>{
         const base=337+138*i,x=370,w=718;
         return [
-          T('metric'+i,87,base+16,name,27,ink,bold),
+          i===1&&T('memname',87,base+16,'HBM',27,ink,bold),
+          T('metric'+i,i===1?159:87,base+16,name,27,ink,bold),
           M('unit'+i,89,base+54,unit,21,muted),
           L('measure-start'+i,x,base-24,x,base+70,rule),
           [a0,b0].map((v,j)=>[
@@ -519,31 +532,12 @@ export default function flashAttention({rect, text, numberText, path, line, circ
         {captionAt:.87,timeline:{cues:{land:1230,read:1550},tracks:[
           {target:many(3,i=>'measure'+i+'-1'),from:100,to:'land',label:'Compare on the same three scales'},
           {target:many(3,i=>'val'+i+'-1'),from:'land-80',to:'read',label:'Read the three measurements'},
+          {target:['memground','memline'],from:'land',to:'read+240',label:'Locate HBM traffic'},
           {target:['speed-label','speed','speed-suffix'],from:'read',to:2030,label:'Divide the measured times'},
           {target:'@title',from:'read-100',to:2300}
         ]},title:copy('Less traffic cuts runtime from 41.7 ms to 7.3 ms','메모리 이동량이 줄면서 41.7 ms가 7.3 ms로 단축됐습니다')})
     ]
   };
-  function finale(){
-    const left=907;
-    return [
-      M('final-label',87,92,'FLASHATTENTION     /     TAKEAWAY',21,mint,{tracking:1.5}),
-      T('final-top',80,249,copy('Every token pair.','모든 쌍을 계산해도'),72,ink,{...bold,tracking:-3,maxWidth:778}),
-      T('final-bottom',80,353,copy('Fewer round trips.','왕복은 줄어듭니다.'),72,mint,{...bold,tracking:-3,maxWidth:778}),
-      T('final-why',86,506,copy('Update the weighted sum one tile at a time.\nThe large intermediates never leave the chip.','타일별로 가중합을 갱신하면 큰 중간 행렬을\nHBM에 썼다가 다시 읽을 필요가 없습니다.'),31,ink,{lineHeight:49}),
-      T('limit',87,636,copy('Dense attention still takes $O(N^2d)$ work.','밀집 어텐션의 연산량은 여전히 $O(N^2d)$입니다.'),25,muted),
-      T('limit-hardware',87,678,copy('Speedup depends on the GPU and input size.','실제 속도 향상은 GPU와 입력 크기에 따라 달라집니다.'),25,muted),
-      C('f-label',1208,152,copy('S + P traffic per head','한 헤드의 S · P 전송량'),29,muted,bold),
-      many(4,i=>flat('final-'+i+'-',i<2?0:1,left+76+i*147,283,125)),
-      C('f-before',1206,401,copy('Baseline    '+count(4),'기본 구현    '+count(4)),33,ink,bold),
-      L('f-drop',1208,450,1208,523,mint,3,{arrow:true}),
-      C('f-total',1207,604,count(0),84,mint,{...bold,tracking:-3}),
-      C('f-after',1207,685,'FlashAttention',28,mint,bold),
-      L('bottom',86,763,1514,763),
-      T('f-facts',87,817,copy('$N=4{,}096$, FP16 forward pass   ·   Excludes Q, K, V and output traffic','계산 예시   $N=4{,}096$, FP16 순전파   ·   Q, K, V와 출력 전송은 제외'),21,muted),
-      T('f-cite',1512,817,copy('Tile order   Dao, FlashAttention-2 (2023), Algorithm 1','타일 처리 순서   Dao, FlashAttention-2 (2023), 알고리즘 1'),21,muted,end)
-    ];
-  }
   // The row we lift from the tile becomes the first row of the toy example.
   // Its two scores illustrate the update, not values read from a real kernel.
   const close=workingSet(2)[0];
@@ -597,9 +591,51 @@ export default function flashAttention({rect, text, numberText, path, line, circ
   // Independent checks for the hand-worked row and its final quotient.
   onlineScene.steps[3].expect=[{target:'result-eq',contains:'{10}'},
     {target:'result-eq',contains:'{2.5}'},{target:'result',equals:4,after:'result-eq'}];
-  const takeaway=step(finale(),'',1240,{
-    transition:'dissolve',transitionReason:'Return to the original analytical example and its units.'
-  });
+  // Return to the same single-head example after the independent A100 run.
+  // The HBM label and its frame survive the switch of scope. Restore the old
+  // lanes and both copies at their original positions before closing the trips.
+  const recall=route(4).flat(Infinity).filter(Boolean);
+  const frame=['memname','memground','memline'];
+  const body=nodes=>nodes.flat(Infinity).filter(n=>n&&!frame.includes(n.id)&&n.id!=='io').map(n=>n.id);
+  const context=copy('One FP16 head, forward pass, $N=4{,}096$. Count only the transfers of S and P.',
+    'FP16 헤드 하나로 토큰 4,096개를 처리하는 순전파 예시입니다. S와 P의 전송량만 셉니다.');
+  const question=copy('Which transfers can we remove?','어떤 전송을 없앨 수 있을까요?');
+  const saved=copy('Skipping four '+count(1)+' transfers saves '+count(4)+'.',
+    count(1)+'씩 네 번, 총 '+count(4)+'를 절약합니다.');
+  const conclusion=route(4,true).flat(Infinity).filter(n=>n&&!['tile-rim','no-copy'].includes(n.id));
+  const takeaway=step([...conclusion,
+      C('saved',760,644,saved,33,ink,bold),
+      L('bottom',86,799,1514,799),
+      T('limit',87,844,copy('Dense attention still takes $O(N^2d)$ work. Speedup depends on the GPU and input size.',
+        '밀집 어텐션의 연산량은 여전히 $O(N^2d)$입니다. 속도 향상은 GPU와 입력 크기에 따라 달라집니다.'),22,muted,{maxWidth:914}),
+      T('f-cite',1512,844,copy('Tile order   Dao, FlashAttention-2 (2023), Algorithm 1','타일 처리 순서   Dao, FlashAttention-2 (2023), 알고리즘 1'),21,muted,end)
+    ],'',3060,{
+      subtitle:context,
+      beats:[{at:1300/3060,title:question,nodes:recall,timeline:{tracks:[
+        {target:[...body(benchmark(true)),'@caption'],to:300,label:'Clear A100 values and scales'},
+        {target:['@eyebrow','@title','@subtitle'],to:770,label:'Return to one head'},
+        {target:frame,from:70,to:720,label:'Open the HBM row into the lower lane'},
+        {target:body(recall),from:325,to:825,label:'Restore the two round trips'},
+        {target:'io',from:745,to:990,label:'Recall the four transfers'}
+      ]}}],
+      timeline:{tracks:[
+        ...closeTrips(875),
+        {target:['kernel','kernel0','kernel1','kernel2'],to:740,label:'Fuse the kernels'},
+        {target:['fused-label','op0','op1','op2','op-symbol0','op-symbol1','op-symbol2'],to:875},
+        {target:'io',from:900,to:1280,label:'Count the crossings left'},
+        {target:['saved','still-copy'],from:1060,to:1480,label:'Separate the saved transfers from the remaining work'},
+        {target:['bottom','limit','f-cite','@title'],from:1290,to:1760,label:'State the scope and conclusion'}
+      ]},
+      expect:[
+        {target:'memname',at:[.08,.24,.4,.6,.8,1],equals:'HBM'},
+        {target:'io',at:.18,visible:false},
+        {target:'io',at:[.4,.7],equals:'128 MiB'},
+        {target:'path0',anchor:'end',at:.4,equals:[482.1,587.5]},
+        {target:'path0',anchor:'end',at:[.72,1],equals:[xs[1]-65,upper]},
+        {target:'io',equals:'0 MiB',after:'tile-s-0'},
+        {target:'saved',equals:saved,after:'io'},{target:'@title',after:'saved'}
+      ]
+    });
 
   // The maximum, both old sums and both new contributions are distinct
   // events. A presenter can stop on any of them with the cue keys.
@@ -644,6 +680,6 @@ export default function flashAttention({rect, text, numberText, path, line, circ
   ]);
   return {title:head,appearance,inlineMath:true,lang:'en',languages:['en','ko'],theme,scenes:[
     {id:'cover',bare:true,title:head,steps:[step(cover())]},matrScene,baseline,fusion,onlineScene,sweepScene,benchScene,
-    {id:'takeaway',bare:true,title:copy('Every pair, fewer trips to memory','모든 쌍을 계산해도 왕복은 줄어듭니다'),steps:[takeaway]}
+    {id:'takeaway',eyebrow:'08    /    FLASHATTENTION',title:copy('Every token pair, two fewer round trips to HBM','모든 토큰 쌍을 계산하면서 HBM 왕복 두 번을 줄입니다'),steps:[takeaway]}
   ]};
 }

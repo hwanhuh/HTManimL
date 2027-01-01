@@ -11,6 +11,17 @@ Write one line per adjacent pair before splitting the talk into chapters. Includ
 | Two highlighted exception bytes | Each literal, its original column and its rank among exceptions | Move the literals down before packing left. Their outlines stay behind to receive an escape code. | Three streams can now be compared on a bit scale. |
 | An unrelated measurement with no useful common reference | Neither the old data nor its scale | Dissolve and let the new scope settle. | A separately labeled benchmark |
 
+## Which identity should survive?
+
+First reselect the subject if the last highlighted item is a distraction. Highlight the row you will expand while the other rows still give it context. Then try these checks before dissolving.
+
+- **Revisit.** If the next argument resumes an older case, recover the earlier layout, values and scale first. After a benchmark, bring back the small worked example in its original arrangement. Let the viewer recognize it before changing the data path. Do not morph measured timings into a toy matrix.
+- **Common reference.** Name what remains true across different cases. A piano key can stay lit when the same pitch takes a different harmonic role. Keep the key, retire the first role label and give the next role its own ID. If the register also changes, retain only the pitch class and show the two distinct keys.
+
+Check with the titles covered. Can someone identify what came back and what is new? If even a restored view would suggest false continuity, let the previous case finish and introduce the next one separately.
+
+## Carry a visual reference
+
 Look for two kinds of continuity. If the object is still the same sample, preserve its identity and check its coordinates. If only a shape is useful, carry the frame while the contents change. For example, a focus ring can become a circular axis after its old label clears. Start a fresh measurement from the new origin. If both options would mislead, a deliberate cut or dissolve is clearer. The [worked examples](direction.md#give-the-highlight-a-job) show when to split the two roles.
 
 Scrub just before and after every beat as well as in the middle. Check whether an outline jumps in front of a filled surface, or all the equations disappear together. Keep the layer order stable where marks overlap. When changing both halves of a worked example, replace one half while the other stays readable. A shared ID on a nearly invisible mark can pass a structural check and still look like a cut.

@@ -19,9 +19,9 @@ Start new talks with `appearance:'auto'` for paired light and dark palettes and 
 
 ## Direct the explanation
 
-1. Identify the question someone could answer **after** watching. Choose a picture that lets them reason about it. Before revealing the answer, check what they could predict from the picture and why. Find a tiny example where the answer is surprising, then compute its ground truth in code. Explain assumptions. Distinguish counted operations, illustrative timings and measured data.
+1. Identify the question someone could answer **after** watching. Which familiar view lets them see the relationship directly? Keep that view as a reference across scenes. Add an abstraction when it reveals something the familiar view hides. Before revealing the answer, check what they could predict from the picture and why. Find a tiny example where the answer is surprising, then compute its ground truth in code. Explain assumptions. Distinguish counted operations, illustrative timings and measured data.
 2. Plan the motion across each pair of clicks, including scene changes. Start with the last thing the viewer was asked to look at. What will that exact point, edge or word **do** next? Put the emphasis on the departing frame so the eye is already there when motion starts. Read [continuity.md](references/continuity.md) for a multi-scene deck. Give a continuing subject a stable ID.
-3. Design the pivotal transition first. Examples in [direction.md](references/direction.md) show how to turn verbal reasoning into a sequence of motion cues. A data point takes an actual path, a quantity splits, an edge follows a moving endpoint, or a constraint fills up. If removing the motion costs no understanding, rethink that step. Preserve reading time with click stops.
+3. Design the pivotal transition first. Examples in [direction.md](references/direction.md) show how to turn verbal reasoning into a sequence of motion cues. A data point takes an actual path, a quantity splits, an edge follows a moving endpoint, or a constraint fills up. If removing the motion costs no understanding, rethink that step. For a prediction, stop before giving away the answer. Within the next click, follow a highlighted detail into a close-up, reveal the evidence in order, then return to the original view for comparison. See the [QEM example](references/quickstart.md#predict-zoom-and-compare).
 4. Compose for projection. Start with a distinctive drawing that poses the question. Allocate much of the frame to the mechanism. Establish a quiet base color, a stable accent for the tracked item and a second for its consequence. Keep a clear hierarchy, short local labels and room for movement. Vary the composition when the reasoning changes. Let the final state answer the opening question with the same object or a derived number. Avoid unnecessary app chrome, generic card grids, speaker notes and marketing copy.
 5. Read [authoring.md](references/authoring.md) for the exact API. Consult [primitives.md](references/primitives.md) for arrays, voxels and plots. Use data-driven loops and small domain functions in the source for novel visuals. Match shape IDs across steps. Give every step its complete final state. For multiple actions in one click, see the complete [three-move example](examples/hanoi.mjs). Use the same pivot and angle on all marks attached to a rotating object. For dense technical sequences, [kernel-fusion.mjs](examples/kernel-fusion.mjs) follows four values from an array into registers, a reduction tree and a byte count. Consult it after planning your own narrative. Keep deck content out of player code.
 
@@ -43,7 +43,12 @@ Use one caption schedule per click. For a delayed conclusion, put `captionAt` on
 
 ## Connect the scenes
 
-Before choosing a dissolve, compare the two drawings with their titles covered. Look for a useful common contour, alignment or direction. A highlighted border can open into empty chart tracks. An exception can leave its slot and move into a side stream while a code stays in its place. If only the shape carries over, clear the old units and establish the new scale before displaying a value. See [the latency and compression walkthroughs](references/direction.md#give-the-highlight-a-job). A visual resemblance alone cannot establish a data relationship.
+Before choosing a dissolve, ask two questions.
+
+- **Returning to an earlier example?** Restore its recognizable arrangement before extending it, even if another example intervened.
+- **Same idea, different objects?** Isolate the shared quantity or reference. Keep it visible and give the new instance its own ID. A shared label does not establish identity.
+
+Compare the drawings with their titles covered. Look for a useful common contour, alignment or direction. A highlighted border can open into empty chart tracks. An exception can leave its slot and move into a side stream while a code stays in its place. If only the shape carries over, clear the old units and establish the new scale before displaying a value. See [the latency and compression walkthroughs](references/direction.md#give-the-highlight-a-job). A visual resemblance alone cannot establish a data relationship.
 
 Test the move from one click **before** the change through one click **after** it. At normal speed, can you point to the departure, follow the motion and predict where to look next? If the answer appears first, move its reveal later. If the eye has to search, fix the departure and the path before adjusting the easing.
 
@@ -69,6 +74,8 @@ Use `view3d` when depth or viewpoint explains a relationship. [Bind the camera t
 
 For many particles or arrows, use [packed batches](references/science.md#animate-point-clouds-and-vector-fields) with consistent row order. For a colored patch moving across a deformation, start with the [UV sheet](references/recipes/texture.mjs).
 
+When sound or a simulation supplies evidence, [follow the player events](references/events.md). Unlock sound on a user gesture, stop the previous effect when leaving or pausing, and keep visual cues working on mute. Seeking and scrubbing should preview state silently.
+
 ## Build and critique
 
 Use Node.js 20 or later. Set `SKILL` to the absolute path of the directory containing this `SKILL.md`. A project installation via skills.sh normally uses `.agents/skills/htmaniml`. Resolve the actual location for global installs and agent-specific links. Run the following commands from the output directory. Source modules execute JavaScript, so inspect unfamiliar code first.
@@ -85,7 +92,7 @@ For an important claim, attach a [step expectation](references/review.md#author-
 
 Read [review.md](references/review.md) for the sampling limits, phone and theme options, and adding expectations to an existing HTML. Open `report.json`, `bridges-*.png` and any `attention-*.png`. Check the start, middle and end of each scene change, the shortest track and the frame before a claim. Scrub the hardest cases at full size with T. Follow one mark forward and back, including any moving label or arrow. Watch at normal speed and quarter speed. Fix persistent overlaps, tiny text, misleading scales and unplanned jumps at their source. A shared ID alone cannot prove continuity.
 
-Check each language and, when supported, the hardest frames in both themes. Use separate review folders for each combination. Inspect a phone viewport. Test next, previous, seek and direct entry. For 3D verify orbit, reset and an actual WebKit screenshot where available. Rebuild and review after fixes. Return the files with the central visual idea and relevant limitations. Keep publishing separate unless requested.
+Check each language and, when supported, the hardest frames in both themes. Use separate review folders for each combination. For moving labels, try `review --scan-labels` on the busiest click. Inspect a phone viewport. Test next, previous, seek and direct entry. For 3D verify orbit, reset and an actual WebKit screenshot where available. Rebuild and review after fixes. Return the files with the central visual idea and relevant limitations. Keep publishing separate unless requested.
 
 ## When the user wants video
 

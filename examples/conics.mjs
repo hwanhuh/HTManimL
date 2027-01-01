@@ -82,7 +82,7 @@ export default ({line,polyline,circle,text,math,tex,rect,group,bridge})=>{
     const L=Object.fromEntries(Object.entries(base).map(([k,p])=>[k,at(...p)]));
     return {...L,at,u,x,y};
   }
-  const original=layout(161,337,42.8), zoom=layout(135,470,61), geo=layout(133,299,49.7);
+  const original=layout(161,337,42.8), zoom=layout(135,470,61), geo=layout(133,299,49.7), summary=layout(178,264,32.5);
   const chapters=[copy('The parabola','문제와 포물선'),copy('The hyperbola','쌍곡선의 정의'),copy('The slope of the asymptote','점근선의 기울기'),copy('A parallel line','보조선과 평행'),copy('Distance and perimeter','거리와 둘레')];
   const heading=(j,title)=>group('header',[
     label('q-number',83,58,'29',28,teal,{weight:810}),
@@ -98,7 +98,7 @@ export default ({line,polyline,circle,text,math,tex,rect,group,bridge})=>{
   }
   const cornerPoints=(L,{showC=false,showF=true,showM=false,showH=false,showK=false,dimF=false}={})=>[
     point(L,'B',[-32,-23]),point(L,'A',[32,-14]),
-    showC&&point(L,'C',[23,-37],blue),showF&&point(L,'F',L===geo?[33,18]:[-29,33],ink,dimF?{opacity:.55}:{}),
+    showC&&point(L,'C',[23,-37],blue),showF&&point(L,'F',L===geo||L===summary?[33,18]:[-29,33],ink,dimF?{opacity:.55}:{}),
     showM&&point(L,'M',[-15,-37],blue),showH&&point(L,'H',[5,38],ink),
     showK&&point(L,'K',[-39,3],blue)
   ];
@@ -411,7 +411,7 @@ export default ({line,polyline,circle,text,math,tex,rect,group,bridge})=>{
   ],1200);
   chaptersOut.push(scene(4,'altitude',[altitude,leg,tangent,parallel]));
   // 05. Halve the triangle about B to map ABH to MBK.
-  const endFigure=(version=0)=>{
+  const endFigure=(version=0,G=geo)=>{
     const measure=version>=2, final=version===3;
     return [
       triangle('area',G.A,G.B,G.F,'#e9f3ee'),
@@ -490,7 +490,8 @@ export default ({line,polyline,circle,text,math,tex,rect,group,bridge})=>{
       {target:'heading',from:'fit-120',to:'end'}
     ]}
   });
-  const distance=stop(5,copy('Subtract $BK$ from the base to find $FK$','전체 길이에서 $BK$를 빼면 $FK$가 남는다'),[
+  const distance=stop(5,copy('How many copies of $FK$ fit around the triangle?',
+    '삼각형의 둘레는 $FK$의 몇 배일까?'),[
     endFigure(2),mark('bk-val',plus(interp(G.B,G.K),[-46,33]),'4t',32,orange),
     note('reminder',254,copy('We know $BF=16t$ and $BK=4t$.','$BF=16t$이고 $BK=4t$이다.'),32),
     formula('distance-sum',380,tex`FK=BF-BK`,45),
@@ -498,9 +499,19 @@ export default ({line,polyline,circle,text,math,tex,rect,group,bridge})=>{
     split('value-rule',596),
     note('use-data',667,copy('The given distance is $15$.','주어진 거리가 $15$이므로'),30),
     formula('distance',770,'12t=15',55,orange)
-  ],1370);
-  const result=stop(5,copy('The perimeter of $ABF$ is three times $FK$','삼각형 $ABF$의 둘레는 $FK$의 세 배다'),[
-    endFigure(3),
+  ],2050,{timeline:{tracks:[
+    {target:['reminder','distance-sum'],from:240,to:710,stagger:130},
+    {target:'distance-sub',from:840,to:1270},
+    {target:['value-rule','use-data','dist-mark-bar','dist-mark-cap0','dist-mark-cap1','dist-mark-qty'],from:1210,to:1570},
+    {target:'distance',from:1570,to:'end'}
+  ]},expect:[{target:'distance',after:'distance-sub',equals:'12t=15'}]});
+  // First unroll three actual edges, then transfer the dimension line
+  // under them. Both rows have the same origin and the same scale.
+  const rowStart=101,scale=19.5,edges=[['B','A'],['A','F'],['B','F']];
+  const edgeLengths=edges.map(e=>dist(...e));
+  const perimeter=edgeLengths.reduce((s,v)=>s+v,0),copies=perimeter/FK;
+  near(copies,3);
+  const lengths=[
     formula('distance',251,tex`FK=12t=15`,40,orange),
     split('perimeter-rule',320),
     small('perimeter-label',395,copy('Perimeter of the triangle','삼각형의 둘레')),
@@ -508,15 +519,58 @@ export default ({line,polyline,circle,text,math,tex,rect,group,bridge})=>{
     formula('add-lengths',575,tex`=${green('10t')}+${green('10t')}+${red('16t')}=36t`,42),
     formula('triple',673,tex`=3\times ${red('12t')}=3\times ${red('15')}`,45),
     formula('answer',792,tex`=45`,78,ink)
-  ],2470,{timeline:{cues:{sum:1080,triple:1530,answer:2020},tracks:[
-    {target:['reminder','distance-sum','distance-sub','use-data','value-rule'],from:0,to:250},
-    {target:'distance',from:265,to:825},
-    {target:'heading',from:'triple',to:'answer'},
-    {target:['perimeter-label','perimeter-rule','perimeter','side-ab','side-af','side-bf'],from:815,to:'sum'},
-    {target:'add-lengths',from:'sum',to:'triple'},
-    {target:'triple',from:'triple',to:'answer'},
-    {target:'answer',from:'answer',to:'end'}
-  ]},expect:[{target:'answer',at:.79,visible:false},{target:'answer',equals:'=45',after:'triple'}]});
+  ];
+  function strip(id,p,q,color,dest,width,laid){
+    const [dx,dy]=vec(p,q),origin=laid?dest:p;
+    return seg(id,origin,plus(origin,[laid?width:Math.hypot(dx,dy),0]),color,laid?10:6,
+      {pivot:origin,angle:laid?0:Math.atan2(dy,dx)/radians});
+  }
+  function sumView(stage){
+    const S=summary,offset=mul([-sin,cos],69),units=stage>=2;
+    return [
+      endFigure(3,S),lengths.slice(0,stage<2?4:stage<6?5:7),
+      edges.map(([p,q],i)=>{
+        const x=rowStart+scale*edgeLengths.slice(0,i).reduce((s,v)=>s+v,0),w=edgeLengths[i]*scale;
+        const color=i===2?orange:teal;
+        return [strip('edge-copy'+i,S[p],S[q],color,[x,708],w,stage>=1),
+          units&&mark('edge-size'+i,[x+w/2,671],Math.round(edgeLengths[i])+'t',30,color),
+          units&&i>0&&seg('edge-cut'+i,[x,695],[x,721],ink,3)];
+      }),
+      units&&Array.from({length:Math.round(copies)},(_,i)=>{
+        // All three copies start on the same dimension, then coincide
+        // again at the common zero before the second and third slide out.
+        const w=FK*scale,x=rowStart+w*Math.min(i,Math.max(0,stage-3));
+        return [strip('unit-copy'+i,plus(S.K,offset),plus(S.F,offset),orange,[x,802],w,stage>=3),
+          stage>=3+i&&mark('unit-size'+i,[x+w/2,766],String(Math.round(t*FK)),30,orange,{delay:.74}),
+          stage>=3+i&&i>0&&seg('unit-cut'+i,[x,789],[x,815],ink,3,{delay:.74})];
+      }),
+      stage>=5&&[rowStart,rowStart+perimeter*scale].map((x,i)=>
+        seg('extent'+i,[x,693],[x,816],muted,2,{dash:'5 6',delay:.82}))
+    ];
+  }
+  const result=stop(5,copy('The perimeter of $ABF$ is three times $FK$','삼각형 $ABF$의 둘레는 $FK$의 세 배다'),
+    sumView(6),6000,{
+      beats:[{at:.055,nodes:stop(5,distance.title,[endFigure(3),lengths[0]]).nodes},
+        ...[.18,.42,.51,.65,.735,.82].map((at,i)=>({at,nodes:stop(5,distance.title,sumView(i)).nodes,
+        ...(i===0?{timeline:{tracks:[
+          {target:['edge-copy0','edge-copy1','edge-copy2'],from:630,to:'end'}
+        ]}}:i===1?{timeline:{tracks:[
+          {target:['edge-copy0','edge-copy1','edge-copy2'],to:780,stagger:265}
+        ]}}:{})
+      }))],
+      timeline:{tracks:[
+        {target:'triple',to:440},{target:'heading',from:110,to:630},{target:'answer',from:570,to:'end'}
+      ]},expect:[
+        {target:'edge-copy0',anchor:'start',at:.18,distanceTo:'pt-B',equals:0},
+        {target:'edge-copy1',anchor:'end',at:.18,distanceTo:'pt-F',equals:0},
+        {target:'unit-copy0',anchor:'start',at:.51,distanceTo:{target:'dist-mark-bar',anchor:'start'},equals:0},
+        {target:'edge-copy2',anchor:'end',at:[.42,.82,1],equals:[803,708]},
+        {target:'unit-copy1',anchor:'end',at:[.735,.82,1],equals:[569,802]},
+        {target:'unit-copy2',anchor:'end',at:[.82,1],equals:[803,802]},
+        {target:'unit-copy0',anchor:'end',at:[.65,.82,1],equals:[335,802]},
+        {target:'triple',at:.82,visible:false},{target:'answer',at:.91,visible:false},
+        {target:'answer',equals:'=45',after:'triple'}
+      ]});
   chaptersOut.push(scene(5,'perimeter',[meet,mid,distance,result]));
   const font=new URL('./conics-ko.ttf',import.meta.url);
   return {

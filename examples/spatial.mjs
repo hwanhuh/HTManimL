@@ -97,8 +97,8 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
     top(chapter1,introTitle,null,gridLabel),
     rule('split',800,254,800,751),
     both.map(s=>[cubeAt(s,heroX(s),460,41),twoLabels(s,758)]),
-    mid('intro-caption',800,839,L('두 형상 모두 가로·세로·높이가 6칸인 격자에 꼭 맞습니다.',
-      'Both shapes span all six cells along each axis of the same grid.'),28,{fill:color.muted,maxWidth:1450})
+    mid('intro-caption',800,839,L('같은 격자에 놓인 두 형상의 가운데 단면을 보면 어느 쪽에 표면 칸이 더 많을까요?',
+      'Both shapes span the same grid. Which one has more surface cells in a middle slice?'),28,{fill:color.muted,maxWidth:1450})
   ];
 
   // Expose a middle slice in place before spreading the six slices out.
@@ -256,6 +256,9 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
   const sizeFrame=(x,y,s)=>rect('size-frame',x,y,s.N*pitch,s.N*pitch,
     {fill:'none',stroke:s.dark,strokeWidth:3});
   const attentionHead=full=>top(chapter4,full?allTitle:oneTitle,null,'$QK^\\top$');
+  // The query copy and its original key meet on the diagonal. The row
+  // grows linearly, so reveal the intersection only once it reaches rank.
+  const selfX=leftB+(rank+.5)*pitch, selfY=bottom(B)+(rank+.5)*pitch;
   const attended=full=>[
     attentionHead(full),
     matrix(B,leftB,full),full&&sizeFrame(leftB,bottom(B),B),
@@ -266,11 +269,15 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
         'The orange token queries every key,\nincluding its own.'),35,{weight:600,lineHeight:53,maxWidth:760}),
     math('score-eqn',79,528,tex`\textcolor{#ab4900}{\term{queries}{${full?B.N:1}}}\times\textcolor{#007967}{\term{keys}{${B.N}}}`,{size:57}),
     math(full?'score-count':'row-count',79,622,tex`= ${fmt(full?B.N**2:B.N).replaceAll(',','{,}')}`,{size:63,fill:full?B.dark:color.orangeInk,morph:false}),
-    !full&&rule('row-guide',707,bottom(B)+(rank+.5)*pitch,946,bottom(B)+(rank+.5)*pitch,color.orangeInk,2.7,{arrow:true}),
+    !full&&[
+      rule('row-guide',707,selfY,946,selfY,color.orangeInk,2.7,{arrow:true}),
+      rule('key-guide',selfX,bottom(B)-5,selfX,selfY-10,color.orangeInk,2,{dash:'6 6'}),
+      rect('self-score',selfX-8,selfY-8,16,16,{fill:'none',stroke:color.orangeInk,strokeWidth:3}),
+      mid('self-label',selfX,selfY+44,L('자기 자신과의 점수','Self-score'),23,{fill:color.orangeInk,weight:700})],
     endNote(full?L('한 헤드에서 쿼리와 키의 순서쌍은 $N^2$개입니다. 행렬의 한 칸이 점수 하나에 해당합니다.',
       'One head computes $N^2$ ordered query–key pairs. Each cell represents one score.'):
-      L('가로축은 키, 세로축은 쿼리입니다. 주황색 한 행에 점수 152개가 들어갑니다.',
-        'Keys run across the columns and queries down the rows. The orange row holds 152 scores.'))
+      L('주황색 한 행에 점수가 152개입니다. 토큰 152개가 모두 쿼리가 되면 점수는 몇 개일까요?',
+        'One row holds 152 scores. How many scores will we have when all 152 tokens act as queries?'))
   ];
 
   const matrixTitle=L('토큰 수가 늘면 행과 열이 함께 늘어난다','More tokens add both rows and columns');
@@ -323,6 +330,24 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
         'The new tokens attend to one another and interact with the first 56 tokens in both directions.'))
     ];
   })();
+  // Restore the complete score matrix before changing the unit. Each
+  // product has the same MAC count, though only QK^T produces scores.
+  const grouped=n=>fmt(n).replaceAll(',','{,}');
+  const perProduct=B.N*B.N*d;
+  const countProducts=[
+    top(chapter5,L('점수 개수에서 연산량을 어떻게 구할까?','How do scores translate into work?'),
+      L('B의 헤드 하나를 봅니다. 내적 한 번에 곱셈·누산(MAC)이 $d = 64$번 필요합니다.',
+        'Take one head of B. A dot product of length $d = 64$ takes 64 multiply-accumulates (MACs).'),'$2N^2d$'),
+    matrix(B,leftB,true,true),sizeFrame(leftB,bottom(B),B),
+    stamp('dot-name',82,309,L('점수 행렬  /  B','SCORE MATRIX  /  B'),B.dark),
+    math('matrix-count',80,377,tex`${B.N}^2=${grouped(B.N**2)}`,{size:47,fill:B.dark}),
+    math('one-product',80,473,tex`QK^\top:\quad ${grouped(B.N**2)}\times${d}=${grouped(perProduct)}`,{size:41,maxWidth:819}),
+    math('value-product',80,558,tex`PV:\quad ${B.N}\times${d}\times${B.N}=${grouped(perProduct)}`,{size:41,maxWidth:819}),
+    rule('sum-rule',81,626,879,626),
+    math('combined-products',80,700,tex`2\times${grouped(perProduct)}=${grouped(2*perProduct)}\ \mathrm{MACs}`,{size:44,fill:B.dark,maxWidth:820}),
+    endNote(L('$PV$는 출력이 $N\\times d$개이고, 출력 하나에 MAC이 $N$번 필요합니다.',
+      '$PV$ produces $N\\times d$ outputs. Each one combines $N$ values.'))
+  ];
   const summaryTitle=L('토큰은 약 '+ratio+'배, 두 행렬곱의 연산량은 약 '+factor+'배',
     'About '+ratio+'× the tokens, '+factor+'× the work in $QK^\\top$ and PV');
   const summary=[
@@ -371,11 +396,14 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
     {target:['focus-id','focus-text'],to:'query',label:'One query'},
     {target:'row-guide',from:'query-180',to:'query+50',label:'Tracked token'},
     {target:'scoresB'+rank,from:'query',to:'dot',label:'All keys',ease:'linear'},
+    {target:'key-guide',from:'query',to:'query+395',label:'Locate the original key'},
+    {target:['self-score','self-label'],from:760+Math.ceil(650*(rank+1)/B.N),to:1430,stagger:90,label:'The query meets its own key'},
     {target:'score-eqn',from:'dot',to:'dot+300',label:'Dimensions'},
     {target:'row-count',from:'dot+300',to:'read+120',label:'Scores'},
     {target:'takeaway',from:'read',label:'One row'}
   ]};
   const expand={cues:{rows:230,filled:1450,answer:1900},tracks:[
+    {target:['key-guide','self-score','self-label'],to:260,label:'Clear the diagonal construction'},
     {target:'headline',to:900,label:'Every query'},
     {target:range(B.N).filter(i=>i!==rank).map(i=>qID(B,i)),from:'rows',to:790,label:'Query column'},
     ...[0,1,2,3].map(k=>({
@@ -414,8 +442,9 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
     {target:['sum-rule','score-delta','takeaway'],from:'sum',to:3070,stagger:260,label:'Extra scores'}
   ]};
   const table={tracks:[
-    {target:'headline',from:1120,to:2080,label:'Conclusion'},
-    {target:'$restore-B',to:1250,label:'Return keys to the cube'},
+    {target:'headline',from:1530,to:2130,label:'Conclusion'},
+    {target:['matrix-count','dot-name','one-product','value-product','combined-products','sum-rule'],to:330,label:'Clear the arithmetic'},
+    {target:'$restore-B',from:240,to:1250,label:'Return keys to the cube'},
     {target:['result-A0','result-B0'],from:640,to:1050,label:'Tokens'},
     {target:['result-A1','result-B1'],from:900,to:1360,label:'Square'},
     {target:['result-A2','result-B2'],from:1160,to:1650,label:'Multiply by 2d'},
@@ -427,7 +456,12 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
     appearance,lang:'en',languages:['en','ko'],theme,
     scenes:[
       section('same-grid',introTitle,step(introTitle,intro)),
-      section('surface',L('표면 복셀 세기','Counting surface voxels'),step(cutTitle,cut,1100),step(sliceTitle,layers,2300,unfold)),
+      section('surface',L('표면 복셀 세기','Counting surface voxels'),step(cutTitle,cut,2010,{tracks:[
+        {target:['cut-arrow-A','cut-arrow-B',...cube.filter(p=>p[2]===witness[2]).flatMap(p=>both.map(s=>'cross-'+s.id+key(p)))],
+          from:680,to:1150,label:'Expose the middle slice'},
+        {target:['cut-countA','cut-detailA'],from:1150,to:1510,label:'Count the four corners'},
+        {target:['cut-countB','cut-detailB'],from:1480,to:1860,label:'Exclude the gray interior'}]},
+        [{target:'cut-countA',equals:4,after:'cut-arrow-A'},{target:'cut-countB',equals:20,after:'cut-countA'}]),step(sliceTitle,layers,2300,unfold)),
       section('sparse-sequence',tokensTitle,{
         ...step(tokensTitle,tokens,3600,pack,[{target:'A-total',contains:'{56}'},{target:'B-total',contains:'{152}'},
           {target:'extra',equals:96},{target:'takeaway',after:'A-total'}]),
@@ -439,7 +473,8 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
           {target:qID(B,rank),at:1/3,equals:[leftB+rank*pitch+(pitch-.27)/2,bottom(B)-15]},
           {target:'scoresB'+rank,anchor:'right',at:[.25,.5,.75].map(t=>(1100+760+650*t)/3300),
             equals:t=>[leftB+B.N*pitch*(3300*t-1860)/650,bottom(B)+(rank+.5)*pitch]},
-          {target:'score-eqn',at:.75,visible:false},{target:'row-count',equals:'= 152',after:'score-eqn'}]),
+          {target:'self-score',at:.67,visible:false},{target:'self-score',equals:[leftB+95.5*pitch,bottom(B)+95.5*pitch]},
+          {target:'self-label',after:'key-guide'},{target:'score-eqn',at:.75,visible:false},{target:'row-count',equals:'= 152',after:'score-eqn'}]),
         beats:[{at:1/3,nodes:placeKeys}]
       },
         step(allTitle,attended(true),2270,expand,
@@ -448,8 +483,20 @@ export default function spatial({voxelTile, rect, text, line, path, voxels, math
         step(partitionTitle,partition,3660,area,[{target:'bands-eqn',contains:'=10{,}752'},
           {target:'corner-eqn',contains:'=9{,}216',after:'bands-eqn'},
           {target:'score-delta',contains:'=19{,}968',after:'corner-eqn'},{target:'takeaway',after:'score-delta'}]),
-        step(summaryTitle,summary,2190,table,[{target:'result-A2',equals:'401,408'},
-          {target:'result-B2',equals:'2,957,312',after:'result-B1'}]))
+        {...step(summaryTitle,summary,4900,table,[
+          {target:'matrix-count',at:.2,contains:'23{,}104'},{target:'one-product',at:.3,contains:'1{,}478{,}656'},
+          {target:'value-product',at:.30,visible:false},{target:'value-product',at:.42,contains:'1{,}478{,}656'},
+          {target:'combined-products',at:.42,visible:false},{target:'combined-products',at:.54,contains:'2{,}957{,}312'},
+          {target:'result-A2',equals:'401,408'},{target:'result-B2',equals:'2,957,312',after:'result-B1'},
+          {target:'headline',after:'result-B2'}]),
+          beats:[{at:2710/4900,nodes:countProducts,timeline:{tracks:[
+            {target:['matrix-bgA','area-right','area-below','area-corner','area-label-A','area-label-right','area-label-below',
+              'area-label-corner','bands-title','bands-eqn','corner-title','corner-eqn','score-delta'],to:420,label:'Restore the full matrix'},
+            {target:['headline','subhead','folio-right'],to:690},
+            {target:['dot-name','matrix-count','size-frame'],from:415,to:870,label:'Count all scores in B'},
+            {target:'one-product',from:910,to:1370,label:'One length-64 dot product per score'},
+            {target:['value-product','takeaway'],from:1430,to:1930,label:'N contributions per output'},
+            {target:'combined-products',from:2040,to:2510,label:'Add the two product counts'}]}}]})
     ]
   };
 }

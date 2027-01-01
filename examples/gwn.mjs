@@ -401,11 +401,29 @@ export default function gwn({text, numberText, math, tex, line, rect, circle, po
 
   // Cross-section through the normal and the sight line. Only the infinitesimal
   // area is magnified. Its perpendicular projection scales by exactly cos(a).
+  // One unit tangent and its normal. Interpolating the two end poses
+  // directly would shorten the patch by 13.4% halfway through the turn.
+  const sectionGeometry={
+    eyeX:E.add(142,E.mul(261,'reach')),center:['eyeX',511],
+    tangent:[E.sin('tilt'),E.cos('tilt')],perp:[E.cos('tilt'),E.neg(E.sin('tilt'))],
+    tipA:E.sub('center',E.mul(113,'tangent')),tipB:E.add('center',E.mul(113,'tangent')),
+    shadowX:E.sub('eyeX',111),shadowA:['shadowX',E.y('tipA')],shadowB:['shadowX',E.y('tipB')],
+    relative:E.div(E.cos('tilt'),E.mul('reach','reach'))
+  };
+  const sectionInputs=k=>({tilt:k?PI/3:0,reach:k>=2?2:1});
   function density(k) {
     const p=[142,511],x=[k<2?403:664,511],a=k===0?0:PI/3;
     const n=[cos(a),-sin(a)],e=[sin(a),cos(a)],edge=113;
     const top=add(x,times(e,-edge)),bottom=add(x,times(e,edge));
     const q=[x[0]-111,x[1]],lo=add(q,[0,edge*cos(a)]),hi=add(q,[0,-edge*cos(a)]);
+    // The next chapter takes over the stationary final cross section.
+    const live=bind=>k===3?{}:{bind};
+    const at=(u,v)=>live({position:E.add(u,v)});
+    const span=(from,to)=>live({from,to});
+    const wedge=range(25).map(i=>{
+      const t=E.mul(i/24,'tilt');
+      return E.add('center',E.mul(56,[E.cos(t),E.neg(E.sin(t))]));
+    });
     const cn=color('\\cos\\alpha',blue),rr=color('r',green);
     // Follow the same differential into the integral in the next scene.
     // The two sides of the fraction change together when cos(alpha) expands.
@@ -422,30 +440,73 @@ export default function gwn({text, numberText, math, tex, line, rect, circle, po
         copy('How much smaller does a tilted face look?','비스듬히 기울어진 면은 얼마나 작게 보일까?'),copy('A 60° tilt halves the projected area','법선이 60° 기울면 투영 면적은 절반입니다'),
         copy('Double the distance and the solid angle drops to a quarter','거리가 두 배가 되면 입체각은 4분의 1로 줄어듭니다'),copy('The dot product sets the sign','법선과 시선의 내적이 부호를 정합니다')
       ][k]),
-      L('line-of-sight',p,[x[0]+181,x[1]],'#9CAECB',2.5,{dash:'7 8'}),
-      L('proj-1',top,hi,rule,2.4,{dash:'6 6'}),L('proj-2',bottom,lo,rule,2.4,{dash:'6 6'}),
-      L('area-shadow',hi,lo,blue,9),
-      M('shadow-label',q[0],hi[1]-42,tex`dA_{\perp}`,32,{fill:blue,align:'middle'}),
-      L('surface-patch',top,bottom,ink,9),M('area-label',bottom[0]+19,bottom[1]+34,'dA',31),
-      L('normal',x,add(x,times(n,172)),blue,4.5,{arrow:true}),
-      M('normal-label',x[0]+n[0]*189+10,x[1]+n[1]*189-18,tex`\mathbf n_x`,32,{fill:blue}),
-      k>0&&[P('alpha',arc(x,56,0,a),blue,3),M('alpha-label',x[0]+83,x[1]-48,tex`\alpha`,32,{fill:blue})],
-      C('sample-x',x,8.5,ink,{stroke:paper,strokeWidth:2}),M('x-label',x[0]-27,x[1]+26,'x',31),
+      L('line-of-sight',p,[x[0]+181,x[1]],'#9CAECB',2.5,{dash:'7 8',...live({to:E.add('center',[181,0])})}),
+      L('proj-1',top,hi,rule,2.4,{dash:'6 6',...span('tipA','shadowA')}),
+      L('proj-2',bottom,lo,rule,2.4,{dash:'6 6',...span('tipB','shadowB')}),
+      L('area-shadow',hi,lo,blue,9,span('shadowA','shadowB')),
+      M('shadow-label',q[0],hi[1]-42,tex`dA_{\perp}`,32,{fill:blue,align:'middle',...at('shadowA',[0,-42])}),
+      L('surface-patch',top,bottom,ink,9,span('tipA','tipB')),
+      M('area-label',bottom[0]+19,bottom[1]+34,'dA',31,at('tipB',[19,34])),
+      L('normal',x,add(x,times(n,172)),blue,4.5,{arrow:true,...span('center',E.add('center',E.mul(172,'perp')))}),
+      M('normal-label',x[0]+n[0]*189+10,x[1]+n[1]*189-18,tex`\mathbf n_x`,32,
+        {fill:blue,...at(E.add('center',E.mul(189,'perp')),[10,-18])}),
+      k>0&&[P('alpha',arc(x,56,0,a,24),blue,3,live({points:wedge})),
+        M('alpha-label',x[0]+83,x[1]-48,tex`\alpha`,32,{fill:blue,...live({position:E.add('center',[83,-48]),opacity:clip(E.mul(7,E.sub('tilt',.61)))})})],
+      C('sample-x',x,8.5,ink,{stroke:paper,strokeWidth:2,...live({position:'center'})}),
+      M('x-label',x[0]-27,x[1]+26,'x',31,at('center',[-27,26])),
       probe(p,-16,-37),
-      L('d-meter',[p[0],700],[x[0],700],green,2.6),
-      [p[0],x[0]].map((xx,i)=>L('meter-end'+i,[xx,688],[xx,712],green,2.6)),
-      M('radius-label',(p[0]+x[0])/2,669,k<2?'r_0':'2r_0',31,{fill:green,align:'middle'}),
+      L('d-meter',[p[0],700],[x[0],700],green,2.6,live({to:['eyeX',700]})),
+      L('meter-end0',[142,688],[142,712],green,2.6),
+      L('meter-end1',[x[0],688],[x[0],712],green,2.6,span(['eyeX',688],['eyeX',712])),
+      M('radius-label',(p[0]+x[0])/2,669,k<2?'r_0':'2r_0',31,
+        {fill:green,align:'middle',...live({x:E.add(142,E.mul(130.5,'reach'))})}),
+      k<3&&[
+        label('ratio-label',912,677,copy('Solid angle vs. initial value','처음 입체각에 대한 비율'),green),
+        numberText('ratio-value',1488,677,0,{size:32,fill:green,weight:700,align:'end',precision:1,suffix:'%',
+          bind:{number:E.mul(100,'relative')}}),
+        L('ratio-base',[912,723],[1488,723],pale,13),
+        L('ratio-fill',[912,723],[1488,723],green,13,{bind:{to:[E.add(912,E.mul(576,'relative')),723]}})
+      ],
       label('density-label',913,298,k===3?copy('The outward normal and the ray','바깥쪽 단위 법선과 시선의 관계'):copy('Project onto a plane perpendicular to the ray','면적을 시선에 수직인 평면으로 투영')),
       M('solid-density',909,430,deriv[k],45,{maxWidth:603}),
       M('density-fact',909,594,[
         tex`${color('dA_{\\perp}')}=dA`,tex`${color('\\cos 60^\\circ')}=\tfrac12`,
-        tex`\frac{1}{(2r_0)^2}=\frac{1}{4r_0^2}`,tex`${cn}=\frac{(x-p)\cdot\mathbf n_x}{\lVert x-p\rVert}`
+        tex`\frac{d\Omega}{d\Omega_0}=\frac12\left(\frac{r_0}{2r_0}\right)^2=\frac18`,tex`${cn}=\frac{(x-p)\cdot\mathbf n_x}{\lVert x-p\rVert}`
       ][k],37,{maxWidth:601,morph:false}),
       foot(k===3?copy('A face contributes positively when its outward normal points along the ray from p, negatively when it points back.','점 p에서 바라본 방향과 바깥쪽 법선이 같은 쪽을 향하면 양수, 반대쪽을 향하면 음수입니다.'):
         copy('A cross section through the ray and the normal. We enlarge the tiny patch dA and its projection for clarity.','시선과 법선을 지나는 단면도입니다. 미소 면적 dA와 투영 면적은 비교하기 쉽도록 확대했습니다.'))
     ];
   }
-  slides.push(scene('differential',copy('Why distance appears cubed','입체각에 거리의 세제곱이 등장하는 이유'),[0,1,2,3].map(k=>step(density(k),k?1280:0))));
+  function measureSection(k){
+    if(k===0||k===3)return step(density(k),k?1280:0,{params:sectionInputs(k)});
+    const at=[.24,.43,.63,.72],phase=t=>(t-.12)/.6;
+    const angle=t=>(k===1?phase(t):1)*PI/3,reach=t=>k===1?1:1+phase(t);
+    const during=density(k).flat(Infinity).filter(n=>n&&!['claim','density-fact',k===2&&'radius-label'].includes(n.id));
+    const ask=k===1?density(0).flat(Infinity).find(n=>n.id==='claim'):
+      heading('claim',78,152,copy('What if the same tilted face moves twice as far away?',
+        '기울기는 그대로 두고 거리를 두 배로 늘리면 어떨까요?'),52,{maxWidth:1446});
+    const moving=[during,ask,k===2&&[
+      L('ruler-ref',[403,688],[403,712],green,2.6),
+      M('ruler-ref-label',403,744,'r_0',28,{fill:green,align:'middle'}),
+      numberText('reach-reading',0,667,1,{size:29,fill:green,weight:700,precision:2,suffix:'×',
+        align:'middle',bind:{x:E.add(142,E.mul(130.5,'reach')),number:'reach'}})
+    ]];
+    return step(density(k),2450,{params:sectionInputs(k),beats:[
+      {at:.12,nodes:moving,params:sectionInputs(k-1)},
+      {at:.72,nodes:moving,ease:'linear'}
+    ],expect:[
+      {target:'surface-patch',anchor:'start',at,distanceTo:{target:'surface-patch',anchor:'end'},equals:226},
+      {target:'surface-patch',anchor:'start',at,equals:t=>[142+261*reach(t)-113*sin(angle(t)),511-113*cos(angle(t))]},
+      {target:'area-shadow',anchor:'end',at,equals:t=>[31+261*reach(t),511+113*cos(angle(t))]},
+      {target:'normal',anchor:'start',at,distanceTo:'sample-x',equals:0},
+      {target:'ratio-value',at,equals:t=>100*cos(angle(t))/reach(t)**2,tolerance:.0501},
+      {target:'ratio-fill',anchor:'end',at,equals:t=>[912+576*cos(angle(t))/reach(t)**2,723]},
+      ...(k===2?[{target:'reach-reading',at,equals:reach,tolerance:.0051}]:[]),
+      {target:'density-fact',at:.7,visible:false},{target:'ratio-value',equals:k===1?50:12.5}
+    ]});
+  }
+  slides.push({...scene('differential',copy('Why distance appears cubed','입체각에 거리의 세제곱이 등장하는 이유'),
+    [0,1,2,3].map(measureSection)),derive:sectionGeometry});
 
   // Count the patches as the camera moves above the opening. The outer
   // rays are not part of the measured surface, so the planet can be orbited.
@@ -469,7 +530,7 @@ export default function gwn({text, numberText, math, tex, line, rect, circle, po
     return [
       mast(6,copy('At the center of the cube','정육면체의 중심'),[
         copy('One triangle covers a twelfth of the sphere','정육면체의 삼각형 하나는 구의 12분의 1입니다'),
-        copy('A closed cube covers every direction once','닫힌 상자는 중심에서 모든 방향을 한 번씩 덮습니다'),
+        copy('How much would removing the orange lid change the total?','주황색 윗면을 빼면 감김수는 얼마나 달라질까요?'),
         copy('Remove the lid and five sixths remain','윗면의 삼각형 두 개가 빠지면 6분의 5가 남습니다')
       ][k],true),
       k===0&&ring('limb',[416.5,482.5],silhouette,'#ADC0DF',2,{fill:'#EFF4FF'}),
@@ -480,7 +541,7 @@ export default function gwn({text, numberText, math, tex, line, rect, circle, po
         {rx:3,fill:i<n?patchColors[i]:paper,stroke:i<n?'none':rule,strokeWidth:1.7})),
       note('count-note',829,670,[
         copy('The six faces give twelve congruent triangles.\nEach subtends the same solid angle.','합동인 삼각형 12개가 생깁니다.\n중심에서는 모두 같은 입체각을 차지합니다.'),
-        copy('Every normal points outward.\nAll twelve solid angles are positive.','모든 면의 법선이 바깥쪽을 향하므로\n중심에서 본 입체각은 모두 양수입니다.'),
+        copy('All twelve normals point outward.\nEvery direction is covered once.','열두 삼각형의 법선은 모두 바깥쪽을 향합니다.\n모든 방향이 한 번씩 덮입니다.'),
         copy('The winding number is about '+wind(0).toFixed(3)+'.\nAt a threshold of 0.5, the center is inside.','감김수는 약 '+wind(0).toFixed(3)+'입니다.\n0.5를 기준으로 삼으면 중심은 내부입니다.')
       ][k],{maxWidth:672}),
       foot(copy('Point p stays at the center. The colored regions show where the faces project onto the unit sphere.','점 p는 정육면체의 중심에 고정했습니다. 색칠한 부분은 단위구에 투영한 면입니다.'),1010)
@@ -885,19 +946,33 @@ export default function gwn({text, numberText, math, tex, line, rect, circle, po
   ];
   // The camera settles before the lid disappears. Each disappearance is
   // registered on the same twelve-slot tally before the equation changes.
-  for(const k of [1,2]){
-    const step=slides[5].steps[k],open=k===2;
-    const sample=open?range(2).map(i=>'count-box'+(10+i)):range(11).map(i=>'count-box'+(1+i));
-    Object.assign(step,{duration:open?2870:3270,timeline:{
-      cues:{inspect:820,surface:open?1450:1820,total:open?1790:2170},
-      tracks:[
-        {target:'sphere-view',channel:'camera',from:0,to:'inspect',label:'Find the lid'},
-        {target:'sphere-view',channel:'objects',from:'inspect',to:'surface',label:open?'Remove lid':'Complete sphere'},
-        {target:sample,from:'inspect+80',to:'inspect+350',stagger:open?265:84,label:'Count triangles'},
-        {target:'count-eq',from:'surface',to:'total+380',label:'Solid angle'},
-        {target:'count-note',from:'total+80',to:'end-20',label:'Classification'},
-        {target:'claim',to:550,label:'Question'}
-      ]}});
-  }
+  const whole=slides[5].steps[1],openTally=slides[5].steps[2];
+  Object.assign(whole,{duration:3270,timeline:{
+    cues:{inspect:820,surface:1820,total:2170},tracks:[
+      {target:'sphere-view',channel:'camera',to:'inspect',label:'Find the lid'},
+      {target:'sphere-view',channel:'objects',from:'inspect',to:'surface',label:'Complete sphere'},
+      {target:range(11).map(i=>'count-box'+(1+i)),from:'inspect+80',to:'inspect+350',stagger:84,label:'Count triangles'},
+      {target:'count-eq',from:'surface',to:'total+380',label:'Solid angle'},
+      {target:'count-label',from:'surface',to:'total+190',label:'Read the tally'},
+      {target:'count-note',from:'total+80',to:'end-20',label:'Coverage'},
+      {target:'claim',to:620,label:'Predict the loss'}
+    ]}});
+  // Retire the full-sphere reading before the lid leaves the tally. A
+  // digit morph from 12 to 10 would transiently look like a single face.
+  const inspectLid=whole.nodes.filter(n=>!['count-label','count-eq','count-note'].includes(n.id))
+    .map(n=>n.id==='sphere-view'?{...n,camera:get(openTally,'sphere-view').camera}:n);
+  Object.assign(openTally,{duration:3120,beats:[{at:820/3120,nodes:inspectLid}],timeline:{
+    cues:{surface:660,total:990},tracks:[
+      {target:'sphere-view',channel:'objects',to:'surface',label:'Remove the lid'},
+      {target:['count-box10','count-box11'],from:80,to:350,stagger:265,label:'Remove two triangles'},
+      {target:'count-label',from:'surface',to:'total+80',label:'Read the tally'},
+      {target:'count-eq',from:'total',to:1480,label:'Solid angle'},
+      {target:'claim',from:1460,to:2180,label:'Answer after counting'},
+      {target:'count-note',from:1650,to:'end',label:'Classification'}
+    ]},expect:[
+      {target:'count-eq',at:[.31,.47],visible:false},
+      {target:'count-eq',contains:tex`=\frac56`,after:'count-label'},
+      {target:'claim',after:'count-eq'},{target:'count-note',after:'count-eq'}
+    ]});
   return {title:copy('Generalized winding numbers · Inside an open box','Generalized Winding Number — 한 면이 빠진 상자의 안팎'),appearance,inlineMath:true,lang:'en',languages:['en','ko'],theme,scenes:slides};
 }

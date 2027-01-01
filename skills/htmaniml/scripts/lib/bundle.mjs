@@ -12,7 +12,11 @@ const withFonts=`window.motionDeckReady=Promise.all(data.fonts.map(async f=>{
   }catch(e){console.error('Cannot load local font '+f.family,e.message)}
 })).then(()=>{${start}return window.motionDeck});`;
 
-export async function bundle(deck) {
+export async function bundle(deck,{extension}={}) {
+  // Keep the extension a separate browser module. Reject HTML delimiters
+  // rather than silently rewriting authored JS literals or tagged templates.
+  if(extension!==undefined&&(!extension.trim()||/<\/script|<!--/i.test(extension)))
+    throw Error('Use nonempty browser JavaScript without raw </script or <!-- delimiters in the extension');
   const license=await asset('../LICENSE');
   const [markup,css,renderer,player]=await Promise.all(
     ['player.html','player.css','render.js','player.js'].map(asset));
@@ -67,7 +71,7 @@ const data=JSON.parse(document.getElementById('motion-data').textContent);
 const appearance=appearanceFor(data);
 ${deck.fonts?.length?withFonts:start}
 })();
-</script>
+</script>${extension?'\n<script type="module">\n'+extension+'\n</script>':''}
 </body></html>
 `;
 }

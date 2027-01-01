@@ -423,24 +423,24 @@ function createRenderer(stage, deck, shared, prefix='') {
     const p=[cx+px*Math.cos(rad)-py*Math.sin(rad),cy+px*Math.sin(rad)+py*Math.cos(rad)];
     return node._pose?layout.point(node._pose,p):p;
   }
-  function termNode(n,name,lang,other,peer){
+  function termNode(n,name,lang,other,peer,arrival){
     if(!n||name==null)return n;
     // Both poses of a retargeted wire or pin must use the travelling
     // occurrence, even when the source stays on screen as a separate copy.
     const handoff=peer&&peer.id!==n.id&&
       (terms.transfer(n,name,peer.id,other)||terms.transfer(peer,other,n.id,name));
-    const box=handoff||terms.locate(n,name,lang,peer&&peer.id!==n.id?null:other);
+    const box=handoff||terms.locate(n,name,lang,peer&&peer.id!==n.id?null:other,arrival);
     if(!box)return null;
     const [x,y,w,h,angle]=box;
     return {type:'rect',_pose:angle==null?n._pose:null,x:x-w/2,y:y-h/2,w,h,angle:angle??n.angle,pivot:angle==null?n.pivot??anchor(n,lang):[x,y]};
   }
-  function termPoint(n,name,lang,other,peer){
-    const mark=termNode(n,name,lang,other,peer);
+  function termPoint(n,name,lang,other,peer,arrival){
+    const mark=termNode(n,name,lang,other,peer,arrival);
     return mark&&port(mark,'center',0,lang);
   }
-  function route(n,get,lang,other){
+  function route(n,get,lang,other,arrival){
     const endpointMark=key=>termNode(get(n[key]),n[key+'Term'],lang,other?.[key+'Term'],
-      other?.[key+'Term']&&other[key]!==n[key]?get(other[key]):null);
+      other?.[key+'Term']&&other[key]!==n[key]?get(other[key]):null,arrival);
     const a=endpointMark('source'),b=endpointMark('target');
     if(!a||!b)return null;
     const start=port(a,n.sourceSide,n.gap,lang,n.sourceAt),end=port(b,n.targetSide,n.gap,lang,n.targetAt);
@@ -455,7 +455,7 @@ function createRenderer(stage, deck, shared, prefix='') {
       return points&&tracing(points,n.draw??1);
     }
     const poses=n._routes;
-    const routes=poses.flatMap(([p,w],i)=>w>0?[[route(p,get,lang,poses[1-i]?.[0]),w]]:[]);
+    const routes=poses.flatMap(([p,w],i)=>w>0?[[route(p,get,lang,poses[1-i]?.[0],i===1),w]]:[]);
     let points=routes[0][0];
     if(routes.length===2&&points&&routes[1][0]){
       const [a,b]=alignPaths(points,routes[1][0]);
@@ -829,7 +829,7 @@ function createRenderer(stage, deck, shared, prefix='') {
             const parent=resolve(pin.math);
             const other=bindings.find(([mark])=>mark!==pose&&mark.pin?.math)?.[0].pin;
             const peer=other&&other.math!==pin.math?resolve(other.math):null;
-            if(parent?.opacity>0||peer?.opacity>0)point=termPoint(parent,pin.term,lang,other?.term,peer);
+            if(parent?.opacity>0||peer?.opacity>0)point=termPoint(parent,pin.term,lang,other?.term,peer,pose===bindings[1]?.[0]);
           }else if(pin){
             const panel=raw.get(pin.view);
             const subject=pointObject(pin.point);

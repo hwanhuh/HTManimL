@@ -1,6 +1,6 @@
 // Each page samples its own clock. Only the encoder sees presentation order.
 import {spawn,spawnSync} from 'node:child_process';
-import {createRequire} from 'node:module';
+import {launchChromium} from './browser.mjs';
 import {availableParallelism} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {mkdir,mkdtemp,rename,rm} from 'node:fs/promises';
@@ -8,13 +8,6 @@ import {pipeline} from 'node:stream/promises';
 import {renderCache} from './render-cache.mjs';
 
 export const defaultJobs=Math.min(6,Math.max(1,Math.floor(availableParallelism()/2)));
-
-function chromium(){
-  for(const req of [createRequire(import.meta.url),createRequire(resolve('package.json'))]){
-    try{return req('playwright').chromium}catch{}
-  }
-  throw Error('Install Playwright in the working project and run npx playwright install chromium.');
-}
 
 function encoder(){
   const bin=process.env.FFMPEG||'ffmpeg';
@@ -82,10 +75,9 @@ export async function writeMovie(output,options,plan,prepare){
     // Chromium shares one GPU process between tabs. Split costly software
     // 3D draws across processes only on machines with spare CPU cores.
     const groups=webgl?Math.min(count,Math.ceil(availableParallelism()/16)):1;
-    const engine=chromium();
     const launched=await Promise.allSettled(Array.from({length:groups},async()=>{
-      const browser=await engine.launch({args:['--use-gl=angle','--use-angle=swiftshader',
-        '--enable-unsafe-swiftshader','--disable-gpu-compositing','--disable-gpu-rasterization']});
+      const browser=await launchChromium(['--use-gl=angle','--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader','--disable-gpu-compositing','--disable-gpu-rasterization']);
       browsers.push(browser);
     }));
     for(const result of launched)if(result.status==='rejected')throw result.reason;

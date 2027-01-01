@@ -96,6 +96,24 @@ test('the GitHub project URL loads assets, posters, install prompt and slide lin
   assert.deepEqual(await state(),[2,0,'light']);
   await toggle.click();
   assert.deepEqual(await state(),[1,3,'light']);
+  await p.goto(base+'?theme=dark#examples');
+  await p.locator('.explain a[href*="docs/jazz.html"]').click();
+  assert.equal(p.url(),base+'docs/jazz.html?theme=dark');
+  const figure=p.frameLocator('iframe');
+  const solo=figure.locator('[data-voice=color]'),full=figure.locator('[data-voice=full]');
+  await solo.waitFor();
+  await p.locator('iframe').scrollIntoViewIfNeeded();
+  assert.deepEqual(await state(),[5,2,'dark']);
+  const pianoKeys=()=>p.frames()[1].evaluate(()=>Array.from(document.querySelectorAll('rect.jazz-sounding'),el=>el.dataset.id).sort());
+  assert.deepEqual(await pianoKeys(),[]);
+  await solo.click();
+  await figure.locator('rect.jazz-sounding').first().waitFor();
+  assert.deepEqual(await pianoKeys(),['piano-key-68']);
+  await full.click();
+  await figure.locator('rect.jazz-sounding').nth(3).waitFor();
+  assert.deepEqual(await pianoKeys(),[50,60,65,68].map(n=>'piano-key-'+n));
+  await full.click();
+  assert.deepEqual(await pianoKeys(),[]);
   await p.goto(base+'?theme=light');
   await p.waitForSelector('.playhead[aria-valuetext]');
   if(await p.locator('.feature').count()){

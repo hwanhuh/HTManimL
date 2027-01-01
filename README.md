@@ -44,12 +44,13 @@ For a smaller example, [follow two copies of *x* into a single term](https://hwa
 
 ## One source, three formats
 
-Each row starts with one editable file. Open `index.html` after cloning to try both examples offline.
+Each row follows one editable talk into an article and a video. Open `index.html` after cloning to try all three examples offline.
 
 | Ask your agent | Slides | Interactive article | Video |
 | --- | --- | --- | --- |
 | [“Show me why a rainbow is a circle.”](examples/rainbow.mjs) | [Trace a ray](https://hwanhuh.github.io/HTManimL/rainbow.html) | [Rotate the line of sight](https://hwanhuh.github.io/HTManimL/docs/rainbow.html) | [MP4 ↗](https://hwanhuh.github.io/HTManimL/docs/rainbow.mp4) |
 | [“Show me why kernel fusion reduces memory traffic.”](examples/fusion-story.mjs) | [Follow the data](https://hwanhuh.github.io/HTManimL/fusion-story.html#scene=2&step=4) | [Fuse three kernels](https://hwanhuh.github.io/HTManimL/docs/fusion.html) | [MP4 ↗](https://hwanhuh.github.io/HTManimL/docs/fusion.mp4) |
+| [“Let me hear how jazz borrows a chord from C minor.”](examples/jazz-modes.mjs) | [Follow the top note](https://hwanhuh.github.io/HTManimL/jazz-modes.html#scene=6&step=3) | [Listen with and without the chords](https://hwanhuh.github.io/HTManimL/docs/jazz.html) | [MP4 ↗](https://hwanhuh.github.io/HTManimL/docs/jazz.mp4) |
 
 ## Share the motion
 
@@ -72,6 +73,8 @@ Want to show how you rotate a model or pause on an equation? Press **T → Recor
 
 How do [spinning arrows draw a hummingbird](https://hwanhuh.github.io/HTManimL/fourier-drawing.html)? Why does [light leaving a raindrop bunch up near 42°](https://hwanhuh.github.io/HTManimL/rainbow.html)?
 
+What changes when the chord moves but the top note stays put? In [Modal interchange in jazz](https://hwanhuh.github.io/HTManimL/jazz-modes.html#scene=6&step=3), try **Top voice only** in scene 6, step 3. Listen for A♭, A♭, G. Then switch to **All voices** and listen again.
+
 Each talk in [`examples/`](examples/) is a complete HTML file. On GitHub, select a talk and click **Download raw file**. Open it in your browser. If you cloned the repository, open **`index.html`** for the whole gallery. No build step.
 
 **← / →** step through a talk &nbsp; · &nbsp; **R** replay &nbsp; · &nbsp; **T** scrub the timeline &nbsp; · &nbsp; **L** language &nbsp; · &nbsp; **D** theme
@@ -88,7 +91,7 @@ That talk won **first prize at the 2026 NC AI Dev Conference**. I built HTManimL
 
 ## Build a talk yourself
 
-The [quick start](skills/htmaniml/references/quickstart.md) takes you from a [single editable file](skills/htmaniml/references/recipes/first.mjs) to a checked animation. Double the radius of a circle and watch two measurements change together. The same page covers caption timing and browser setup.
+The [quick start](skills/htmaniml/references/quickstart.md) takes you from a [single editable file](skills/htmaniml/references/recipes/first.mjs) to a checked animation. Double the radius of a circle and watch two measurements change together. Then [predict which edge collapses](skills/htmaniml/references/quickstart.md#predict-zoom-and-compare) and follow its midpoint from the full mesh to a single error term and back.
 
 With Node.js 20 or newer, the bundled compiler can build a talk directly from this checkout.
 
@@ -100,6 +103,7 @@ Open `dolly.html` and advance one step. Drag the scene to orbit, then double-cli
 
 - [Animate LaTeX terms](skills/htmaniml/references/terms.md) and keep a wire attached when two identical symbols swap places.
 - [Direct a 3D scene](skills/htmaniml/references/science.md) with Three.js geometry, a moving camera and live measurements.
+- [Follow player events](skills/htmaniml/references/events.md) to keep a simulation or a sound cue in sync with each click.
 - [Check a claim on screen](skills/htmaniml/references/review.md) at a specific moment, in either language or theme.
 
 [Build and test the gallery](GUIDE.md#verify) · [Prepare GitHub Pages](docs/pages.md) · [Licenses and credits](GUIDE.md#license)

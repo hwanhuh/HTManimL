@@ -2,7 +2,7 @@
 
 [Overview](README.md) · [Examples](#examples) · [Author a talk](#author-directly) · [Present](#present-and-inspect) · [Verify](#verify) · [Pages](docs/pages.md)
 
-New here? [Build and check one click](skills/htmaniml/references/quickstart.md) with a circle, a TeX equation and live measurements. The [whole example](skills/htmaniml/references/recipes/first.mjs) fits in a single file.
+New here? [Build and check one click](skills/htmaniml/references/quickstart.md) with a circle, a TeX equation and live measurements. The [whole example](skills/htmaniml/references/recipes/first.mjs) fits in a single file. Then try the [QEM prediction and close-up](skills/htmaniml/references/quickstart.md#predict-zoom-and-compare). Use [player events](skills/htmaniml/references/events.md) to synchronize an external simulation with the steps and beats.
 
 ## Open the gallery
 
@@ -78,6 +78,12 @@ To see one prompt directly, open [the FlashAttention prompt](https://hwanhuh.git
 
 Three short studies each isolate one idea. [Adding fractions](examples/fractions.html) brings two numerators into the same fraction. [Tracking a moving subject](examples/tracking.html) shows what happens when a ball finishes its move a second before the camera. [A moving tangent](examples/tangency.html) follows a point on a growing semicircle, then fixes the radius to derive the right angle.
 
+In [Modal interchange in jazz](examples/jazz-modes.html), the keyboard and the [listening controls](examples/jazz-modes/listen.mjs) read the same notes. Press **Listen** to hear the current step. Muting keeps the keys moving. Scrubbing stops playback so you can inspect a chord in silence. To rebuild the offline talk with its controls, run this from the project root.
+
+```sh
+node skills/htmaniml/scripts/deck.mjs build examples/jazz-modes.mjs jazz.html --extension examples/jazz-modes/listen.mjs --strict
+```
+
 Earlier examples remain available directly. Open [Towers of Hanoi](examples/hanoi.html) for staged moves, [the wagon-wheel effect](examples/wheel.html) for discrete sampling and [softmax invariance](examples/shift.html) for matching repeated symbols.
 
 [Drawing with Fourier series](examples/fourier-drawing.mjs) samples a continuous pen stroke at 4,096 evenly spaced positions along its length. The mean fixes the origin. Each pair of frequencies adds two rotating vectors. Change the cutoff to compare the error across the whole drawing with the error at the tip of one feather.
@@ -113,6 +119,7 @@ Open `parabola.html#scene=1&step=2&at=.5`. The height should be 1 and the slope 
 
 Use the same build and review commands with a different source to try these studies.
 
+- [Which edge costs less to collapse?](skills/htmaniml/references/recipes/qem.mjs) Start with two choices. Follow one midpoint down to its error plane and return to the full mesh to compare the two costs. [Play the study](https://hwanhuh.github.io/HTManimL/recipes/qem.html)
 - [Crossing a scene boundary](skills/htmaniml/references/recipes/carry-params.mjs) moves from 0 to 2 in two seconds. At the midpoint the height is 1. Remove `carryParams:['u']` to see why interpolating endpoint heights gives 2. Only carry inputs whose meaning and units stay the same. [Play the study](https://hwanhuh.github.io/HTManimL/recipes/carry-params.html?replay=1#scene=2&step=1)
 - [A thousand temperature readings](skills/htmaniml/references/recipes/sensor.mjs) uses a table prepared at build time. At reading 599 the displayed mean rounds up to 27.00 °C. The label and line use the same rounded value. The unrounded mean reaches 27 °C one reading later. [Play the study](https://hwanhuh.github.io/HTManimL/recipes/sensor.html?replay=1#scene=1&step=3)
 - [Six cards](skills/htmaniml/references/recipes/layout.mjs) switch from a row to two columns. Change languages or reverse the move. [Measured layout](skills/htmaniml/references/layout.md) keeps the frames and arrows attached. [Play the study](https://hwanhuh.github.io/HTManimL/recipes/layout.html?replay=1#scene=1&step=2)
@@ -255,11 +262,12 @@ For a narrated MP4, [map a local recording and captions to each step](skills/htm
 npm run render -- talk.html talk-ko.mp4 --lang ko --narration cues.json --cache .htmaniml-frames
 ```
 
-The [rainbow article](docs/rainbow.html) embeds the last scene of the talk. In the [kernel fusion article](docs/fusion.html), one click joins three kernels. Render the matching clip after editing either sequence.
+The [rainbow article](docs/rainbow.html) embeds the last scene of the talk. In the [kernel fusion article](docs/fusion.html), one click joins three kernels. The [jazz article](docs/jazz.html) lets you isolate one voice, then hear the surrounding chords. Its clip uses the same notes and Web Audio instrument as the slides. The dedicated script renders those notes offline and synchronizes the key presses to the audio. Run the corresponding command after changing a sequence.
 
 ```sh
 npm run render -- examples/rainbow.html docs/rainbow.mp4 --from 5.1 --to 5.4 --hold 650 --theme dark --lang en --fps 60 --size 1080p --crf 16
 npm run render -- examples/fusion-story.html docs/fusion.mp4 --from 2.4 --to 3.1 --hold 1250 --theme dark --fps 60
+node scripts/render-jazz.mjs
 ```
 
 The 39.6-second hero follows the full gallery loop. The 30-second promo carries the jellyfish straight into the torus area proof and finishes on the HTManimL wordmark. Both films use the gallery’s own playhead, a scripted drag and the same offline renderer as the talks. [Choose timing, resolution and quality](skills/htmaniml/references/video.md).

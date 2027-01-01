@@ -1,8 +1,9 @@
-import {createRequire} from 'node:module';
+import {launchChromium} from './browser.mjs';
 import {pathToFileURL} from 'node:url';
 import {resolve,join} from 'node:path';
 import {addExpectations,observeExpectations} from './review-expect.mjs';
 import {mathRisks,reviewGaps} from './review-risk.mjs';
+import {inspectStage} from './stage-checks.mjs';
 import {screenChecks} from './screen-checks.mjs';
 import {audit,printAudit,subject} from './continuity.mjs';
 import {mkdir,mkdtemp,writeFile,readFile,readdir,rename,rm,unlink} from 'node:fs/promises';
@@ -78,25 +79,8 @@ function peaks(checks){
 
 // Probe the actual headless browser. The package can exist without its
 // matching shell or the libraries required to capture a frame.
-async function launchReviewBrowser(){
-  let chromium;
-  for(const req of [createRequire(resolve('package.json')),createRequire(import.meta.url)]){
-    try { ({chromium}=req('playwright'));break; }
-    catch(error){if(error.code!=='MODULE_NOT_FOUND')throw error}
-  }
-  if(!chromium)throw Error('Automated review needs Playwright. In your working project run:\n  npm install -D playwright\n  npx playwright install chromium\nBuilding an offline HTML only needs Node.js.');
-  try{
-    return await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
-  }catch(error){
-    const hint=/executable doesn't exist|not found at/i.test(error.message)
-      ? 'Install the matching browser in the same project with npx playwright install chromium.'
-      : 'Check the host dependencies and the browser launch log below.';
-    throw Error('Chromium could not start. '+hint+'\n'+error.message,{cause:error});
-  }
-}
-
 export async function checkReviewEnvironment(){
-  const browser=await launchReviewBrowser();
+  const browser=await launchChromium();
   try{
     const page=await browser.newPage({offline:true,viewport:{width:320,height:180}});
     await page.setContent('<svg width="160" height="90"><circle cx="80" cy="45" r="36"/></svg>');
@@ -106,7 +90,7 @@ export async function checkReviewEnvironment(){
   }finally{await browser.close()}
 }
 
-async function capture(filename,root,{lang,midpoints=false,theme,viewport={width:1280,height:820},expect,only,compare}) {
+async function capture(filename,root,{lang,midpoints=false,scanLabels=false,theme,viewport={width:1280,height:820},expect,only,compare}) {
   if(theme!==undefined&&!['dark','light'].includes(theme))throw Error('choose --theme light or dark');
   if(![viewport.width,viewport.height].every(v=>Number.isInteger(v)&&v>=1&&v<=8192))
     throw Error('viewport dimensions must be integers between 1 and 8192 pixels');
@@ -122,7 +106,8 @@ async function capture(filename,root,{lang,midpoints=false,theme,viewport={width
   const url=pathToFileURL(resolve(filename));
   if(lang)url.searchParams.set('lang',lang);
   if(theme)url.searchParams.set('theme',theme);
-  const browser=await launchReviewBrowser();
+  const browser=await launchChromium();
+  const labelSpans=[];
   const errors=[],frames=[],sheets=[],pairs=[],checks=[],risks=[];
   try {
     const p=await browser.newPage({viewport,reducedMotion:'reduce'});
@@ -188,6 +173,14 @@ async function capture(filename,root,{lang,midpoints=false,theme,viewport={width
       const addSample=t=>{if(t!=null&&!samples.some(v=>Math.abs(v-t)<1e-8))samples.push(t)};
       if((only||baseline)&&step.duration&&(i||j))addSample(0);
       for(const gap of gaps)addSample(gap.at);
+      let spans;
+      if(scanLabels&&step.duration&&(i||j)){
+        spans=await p.evaluate(inspectStage,{i,j,duration:step.duration});
+        for(const span of spans){
+          labelSpans.push({scene:i+1,step:j+1,...span});
+          addSample(span.at);
+        }
+      }
       let observed=[];
       if(step.expect?.length){
         for(const rule of step.expect)addSample(rule.at??1);
@@ -210,69 +203,7 @@ async function capture(filename,root,{lang,midpoints=false,theme,viewport={width
         const file=String(i+1).padStart(2,'0')+'-'+String(j+1).padStart(2,'0')+(t===1?'':'-t'+String(k+1).padStart(2,'0'))+'.png';
         const seg=stops.findIndex(x=>x>=t);
         const subjects=poses.slice(seg,seg+2).flatMap(p=>p?.nodes.filter(subject).map(n=>n.id)??[]);
-        const flags=await p.evaluate(({i,j,t,subjects})=>{
-          const api=window.motionDeck;
-          api.go(i,j);
-          if(t!==1) api.seek(t);
-          if(api.sceneIndex!==i||api.stepIndex!==j||api.progress!==t)throw Error('Unexpected playback position');
-          const root=document.getElementById('stage'),stage=root.getBoundingClientRect();
-          const clip=root._visibleBox??((el,box)=>box);
-          const warnings=[], labels=[];
-          let visible=0,content=0,extent=0;
-          const empty=new Set();
-          const alpha=el=>+(el.style.opacity||el.getAttribute('opacity')||'1')*
-            +(el.closest('.dissolve-layer')?.dataset.weight??1);
-          for(const canvas of document.querySelectorAll('#stage canvas')){
-            const parent=canvas.parentNode;
-            if(alpha(parent)<.45||!clip(parent,parent.getBoundingClientRect()))continue;
-            const thumb=document.createElement('canvas');
-            thumb.width=96;thumb.height=64;
-            const ctx=thumb.getContext('2d');
-            ctx.drawImage(canvas,0,0,96,64);
-            const pixels=ctx.getImageData(0,0,96,64).data;
-            if(!pixels.some((v,i)=>i%4===3&&v>0)){
-              empty.add(parent);warnings.push('empty 3D view: '+parent.dataset.id);
-            }
-            if(canvas.dataset.renderer!=='webgl2')warnings.push('software 3D fallback: '+parent.dataset.id);
-          }
-          const overlaps=(a,b)=>{
-            const dx=Math.min(a.right,b.right)-Math.max(a.left,b.left);
-            const dy=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
-            return dx>3&&dy>4&&dx*dy>Math.min(a.width*a.height,b.width*b.height)*.08;
-          };
-          for(const el of document.querySelectorAll('#stage [data-id]')){
-            if(alpha(el)<.45||empty.has(el))continue;
-            const name=el.dataset.id, bounds=el.getBoundingClientRect();
-            const stroke=el.getAttribute('stroke');
-            const pad=stroke&&stroke!=='none'?+el.getAttribute('stroke-width')*Math.hypot(el.getScreenCTM().a,el.getScreenCTM().b)/2:0;
-            if(!pad&&el.localName!=='image'&&(el.getAttribute('fill')==='none'||el.localName==='line'))continue;
-            const box=clip(el,new DOMRect(bounds.x-pad,bounds.y-pad,bounds.width+2*pad,bounds.height+2*pad));
-            if(!box)continue;
-            const w=Math.min(stage.right,box.right)-Math.max(stage.left,box.left);
-            const h=Math.min(stage.bottom,box.bottom)-Math.max(stage.top,box.top);
-            if(w>0&&h>0){
-              visible++;
-              if(subjects.includes(name)){content++;extent+=Math.hypot(w,h)}
-            }
-            if(box.x<stage.x-1||box.y<stage.y-1||box.right>stage.right+1||box.bottom>stage.bottom+1)
-              warnings.push('past edge: '+name);
-            if(el.tagName==='text'||el.hasAttribute('data-inline')||el.hasAttribute('data-formula')){
-              // A flying term and its fraction can bracket another label.
-              // Test the visible groups, including operators and rules, so
-              // the empty space between them does not count as ink.
-              const pieces=el.dataset.formula==='transition'&&el.querySelector('[data-term-id]')
-                ?[...el.children].filter(mark=>alpha(mark)*alpha(el)>=.45).map(mark=>clip(mark,mark.getBoundingClientRect())).filter(Boolean)
-                :[box];
-              for(const [id,previous] of labels)
-                if(pieces.some(a=>previous.some(b=>overlaps(a,b))))warnings.push('check text overlap: '+id+' / '+name);
-              labels.push([name,pieces]);
-            }
-          }
-          if(!visible)warnings.push('empty frame');
-          else if(t<1&&!content&&subjects.length)warnings.push('no visible subject');
-          else if(i&&j===0&&t<1&&content&&extent<stage.width*.045)warnings.push('only small marks visible');
-          return warnings;
-        },{i,j,t,subjects});
+        const flags=await p.evaluate(inspectStage,{i,j,t,subjects,scanLabels});
         flags.push(...await p.evaluate(screenChecks,{t,probe:midpoints&&[...probes].some(v=>Math.abs(v-t)<1e-6)}));
         const concerns=gaps.filter(g=>Math.abs(g.at-t)<1e-8);
         if(t>0&&t<1&&deck.formulas?.length)concerns.push(...await p.evaluate(mathRisks));
@@ -286,6 +217,12 @@ async function capture(filename,root,{lang,midpoints=false,theme,viewport={width
         // Only crossings inside a moving phrase or equation can be incidental.
         // Keep the evidence and recheck both sides, bounded by the nearest stops.
         const notes=[];
+        // A passing label may cross another in flight. Never relax a rest,
+        // an authored beat or a collision that persists across probes.
+        if(spans&&t>0&&!stops.includes(t)){
+          for(const msg of flags)if(/^(check text overlap:|label covered: .* by line )/.test(msg)&&
+            !spans.some(s=>s.name===msg&&t>=s.from-40/step.duration&&t<=s.to+40/step.duration))notes.push(msg);
+        }
         const crossings=flags.filter(msg=>/^(overlapping words|crossing terms):/.test(msg));
         if(crossings.length&&midpoints&&step.duration&&!stops.includes(t)){
           const nearby=new Set(),delta=140/step.duration;
@@ -342,6 +279,6 @@ async function capture(filename,root,{lang,midpoints=false,theme,viewport={width
         subset.map(([file,b])=>'<figure><img src="data:image/png;base64,'+b.toString('base64')+'">'+file+'</figure>').join(''));
       await page.screenshot({path:join(root,name+'-'+(1+k/(cols*3))+'.png')});
     }
-    return {...data,viewport,midpoints,only,compare,checks,measurements:peaks(checks),risks,errors,boundaries,frames};
+    return {...data,viewport,midpoints,...(scanLabels?{labelSpans}:{}),only,compare,checks,measurements:peaks(checks),risks,errors,boundaries,frames};
   }finally{await browser.close()}
 }

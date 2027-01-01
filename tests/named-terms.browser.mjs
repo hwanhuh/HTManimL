@@ -121,3 +121,33 @@ test('a changed named factor retires its old ink and keeps its live edge',async 
     close(edge[1],term.y);
   }
 });
+
+test('opposite swaps keep both pins and both link endpoints on their own occurrence',async t=>{
+  const pose=swap=>({title:'Swap',bare:true,steps:[{duration:1200,ease:'linear',nodes:[
+    math('pair',800,365,tex`\term{a}{x_1}+\term{b}{x_1}`,{
+      size:128,align:'middle',...swap?{termFrom:{a:'b',b:'a'}}:{}
+    }),
+    ...['a','b'].flatMap((id,i)=>{
+      const term=swap?['b','a'][i]:id;
+      return [
+        circle('base-'+id,450+700*i,700,20),
+        circle('pin-'+id,0,0,9,{pin:{math:'pair',term}}),
+        i?link('wire-b','base-b','pair',{targetTerm:term,targetSide:'center',gap:0}):
+          link('wire-a','pair','base-a',{sourceTerm:term,sourceSide:'center',gap:0})
+      ];
+    })
+  ]}]});
+  const page=await session(t,normalize({title:'Swap',scenes:[pose(false),pose(true)]}),'#scene=2&step=1');
+  const errors=await page.evaluate(()=>[0,.001,.25,.5,.75,.999,1,.25].flatMap(at=>{
+    motionDeck.seek(at);
+    return ['a','b'].flatMap((id,i)=>{
+      const to=i?'a':'b';
+      const mark=motionDeck.terms.find(m=>at===0?m.id===id:at===1?m.id===to:m.from===id&&m.to===to);
+      const node=prefix=>document.querySelector('[data-id="'+prefix+'-'+id+'"]');
+      const pin=node('pin'),wire=node('wire'),end=wire.getPointAtLength(i?wire.getTotalLength():0);
+      return [Math.hypot(+pin.getAttribute('cx')-mark.x,+pin.getAttribute('cy')-mark.y),
+        Math.hypot(end.x-mark.x,end.y-mark.y)];
+    });
+  }));
+  for(const error of errors)close(error,0);
+});

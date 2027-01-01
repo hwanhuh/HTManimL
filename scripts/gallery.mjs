@@ -14,13 +14,14 @@ const entries=[
   ['gaussian-splatting','3D Gaussian splatting','Geometry',0,0,1118,429,1430,/^slab\d$/],
   ['fourier-drawing','Drawing with Fourier series','Math',0,0,585,450,1550,/^(plumage|orbit|arm|pivot|origin|haze|ink|nib)/],
   ['rainbow','Why 42°? The primary rainbow','Optics',0,0,1031,433,1134,/^(sky-(base|haze|dawn|cloud|inner)|bow-|land-)/],
+  ['jazz-modes','Modal interchange in jazz','Music',5,2,800,502,1530,/^(piano-(case|key-|note-)|v-|voice-|prog-\d-symbol)/],
   ['quad-remesh','Quad remeshing','Geometry',0,1,1124,287,988,/^(quadPhoto|armGuide|armTip|armFocus)$/],
   ['flow-matching','Flow matching','Math',0,0,1103,442,1515,/^(source|goal|stream|phase|sampleRoute|bead)/],
   ['fusion-story','From three kernels to one','Systems',2,0,558,491,1085,/^(op-|load-|store-|bypass-|envelope|dispatch-|launch-|memory|formula|register|read-|write-)/],
   ['bf16-triton','BF16 packing and Triton decode','Systems',2,2,901,460,1250,/^(tag|lo\d|hi\d|return\d)/],
   ['flash-attention','FlashAttention','Systems',0,0,1155,402,1275,/^(s-cell|p-cell|drop)/],
   ['gwn','Generalized winding numbers','Geometry',5,2,418,479,1110,/^sphere-view/],
-  ['wave-field','A vector field on water','Geometry',0,0,800,449,1250,/^water$/],
+  ['wave-field','A vector field on water','Geometry',0,0,582,449,1150,/^water$/],
   ['fractions','Adding fractions','Math',0,1,800,470,1230,/^(left|plus|right|result|arrow-.*)$/,.75],
   ['tracking','Tracking a moving subject','Optics',0,1,800,507,1550,/^(live-|poses-|live$|poses$|divider$)(?!label)/,.50],
   ['tangency','A moving tangent','Geometry',0,2,555,475,1000,/^(diameter|arc|spoke|center|origin|square|rim-|label)/,.25],
@@ -158,8 +159,8 @@ await writeFile('dist/index.html',repo?gallery
 
 // Keep the article and clip available both in a checkout and under a Pages base path.
 await mkdir('dist/docs',{recursive:true});
-for(const name of ['fusion.js','fusion.mp4','rainbow.js','rainbow.mp4'])await copyFile('docs/'+name,'dist/docs/'+name);
-for(const slug of ['fusion','rainbow']){
+for(const slug of ['fusion','rainbow','jazz']){
+  for(const ext of ['js','mp4'])await copyFile('docs/'+slug+'.'+ext,'dist/docs/'+slug+'.'+ext);
   const article=await readFile('docs/'+slug+'.html','utf8');
   await writeFile('dist/docs/'+slug+'.html',article.replaceAll('../examples/','../')
     .replaceAll('../scripts/gallery/','../').replaceAll('../skills/htmaniml/assets/','../'));

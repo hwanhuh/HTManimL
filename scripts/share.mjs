@@ -86,6 +86,7 @@ async function renderCards(){
 }
 
 const descriptions={
+  'jazz-modes':'Listen to the upper voices of a ii–V–I and follow A♭ across chords on a three-octave keyboard.',
   'wave-field':'Orbit a surface made of 50,000 points. Watch 2,000 arrows tilt as the slope of each wave changes.',
   'gaussian-splatting':'Orbit a jellyfish made of Gaussian splats and see how projected ellipses blend into an image.',
   'fourier-drawing':'Draw a hummingbird with rotating vectors. Why can a better drawing leave the tip of its tail farther off?',
@@ -154,6 +155,8 @@ await publish('docs/rainbow.html','Rotate one sight line around the antisolar ax
   'posters/rainbow-dark.png',{type:'article'});
 await publish('docs/fusion.html','Trace four GPU memory transfers before and after kernel fusion in an interactive example.',
   'posters/fusion-story-dark.png',{type:'article'});
+await publish('docs/jazz.html','Hear A♭ on its own, then hear it against two different jazz chords before it resolves to G.',
+  'posters/jazz-modes-dark.png',{type:'article'});
 for(const [name,[description]] of Object.entries(studies)){
   await publish('recipes/'+name+'.html',description,'share/'+name+'.png');
 }

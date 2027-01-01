@@ -1,4 +1,4 @@
-import {readdir, mkdir, writeFile} from 'node:fs/promises';
+import {readFile, readdir, mkdir, writeFile} from 'node:fs/promises';
 import {studies} from './studies.mjs';
 import {fileURLToPath} from 'node:url';
 import {readDeck} from '../skills/htmaniml/scripts/lib/compile.mjs';
@@ -17,7 +17,9 @@ for(const folder of ['examples','skills/htmaniml/examples']){
     const slug=name.slice(0,-4);
     const deck=await readDeck(folder+'/'+name);
     const target='dist/'+slug+'.html';
-    await writeFile(target,await bundle(deck));
+    // Include the same listening module used by the score at author time.
+    const extension=slug==='jazz-modes'?await readFile(folder+'/jazz-modes/listen.mjs','utf8'):undefined;
+    await writeFile(target,await bundle(deck,{extension}));
     const total=deck.scenes.reduce((n,s)=>n+s.steps.length,0);
     console.log(target,deck.scenes.length+' scenes',total+' steps',deck.languages.join('/'));
     if(process.argv.includes('--review')){

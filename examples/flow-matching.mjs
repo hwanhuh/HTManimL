@@ -226,30 +226,66 @@ export default function({text,numberText,math,tex,line,polyline,circle,group,exp
     ],
     ring('meeting',[176,525],23,ink),focus('meetDot',[176,525],10,ink)
   ];
-  const fit=[head(tr('Two equally likely labels','확률이 같은 두 속도')),
-    eq('meetingEq',334,tex`t=\tfrac12,\qquad X_t=1.5`,38),
-    eq('risk',438,tex`L(w)=\frac{(w+1)^2+(w-3)^2}{2}`,34),rule(537)];
+  const crossing=[head(tr('Two equally likely labels','확률이 같은 두 속도')),
+    eq('meetingEq',334,tex`t=\tfrac12,\qquad X_t=1.5`,38)];
+  const fit=[crossing,eq('risk',438,tex`L(w)=\frac{(w+1)^2+(w-3)^2}{2}`,34),rule(537)];
+  const twoPredictions=(low,high)=>[
+    L('meanArrow',[176,525],tip(low),blue,6.5,{arrow:true}),
+    L('meanCopy',[176,525],tip(high),blue,6.5,{arrow:true})
+  ];
+  // Keep both predicted slopes symmetric about their optimum as they move.
+  // With equal time intervals their tips must meet at the gap's midpoint.
   const avg=scene('regression',2,tr('CONDITIONAL FLOW MATCHING','조건부 플로우 매칭'),tr('One input, two velocity labels','입력 하나에 속도가 두 개라면?'),[
     stop([closeUp(),fit,
       body(tr('Use one prediction for both.\nHow can we minimize the error?','두 속도에 같은 예측값을 씁니다.\n오차를 어떻게 줄일 수 있을까요?'),638)],
       tr('Zoom in on two arrows at the crossing. For now, give each velocity equal weight.','교점의 두 화살표를 확대해 봅시다. 우선 두 속도에 같은 가중치를 줍니다.'),2180,
-      {beats:[{at:.32,nodes:[base(),clock(.5,ink),twins(),point(),fit]}]}),
+      {beats:[{at:.32,nodes:[base(),clock(.5,ink),twins(),point(),crossing]}],
+       timeline:{tracks:[
+         {target:['down','up','meeting','meetDot'],to:965,label:'Magnify the two slopes together'},
+         {target:['low','high','timespan','dt0','dt1','drop','zeroRay','equalTime'],from:755,to:1110,label:'Compare equal time spans'},
+         {target:['risk','separator','explain'],from:1020,label:'Predict one slope for both'}
+       ]},expect:[
+         {target:'risk',at:.6,visible:false},{target:'risk',after:'equalTime'},
+         {target:'meetDot',at:.32,equals:meet},
+         ...['up','down'].map(target=>({target,anchor:'start',at:[.34,.56,.81],distanceTo:'meetDot',equals:0}))
+       ]}),
     stop([closeUp(true),head(tr('Two equally likely labels','확률이 같은 두 속도')),
       eq('meetingEq',334,tex`t=\tfrac12,\qquad X_t=1.5`,38),
       eq('risk',438,tex`L(w)=(w-1)^2+4`,38,ink,{morph:'groups'}),
       rule(537),eq('optimum',630,tex`w^*=\frac{-1+3}{2}=1`,40,blue)],
       tr('The blue arrow bisects the gap. Its slope minimizes the mean squared error.','파란 화살표는 두 끝점의 한가운데를 가리킵니다. 이 기울기에서 평균 제곱 오차가 최소가 됩니다.'),2020,
-      {beats:[{at:.20,nodes:[closeUp(),fit,
-          L('meanArrow',[176,525],tip(-1),blue,6.5,{arrow:true}),
-          L('meanCopy',[176,525],tip(3),blue,6.5,{arrow:true})]},
-        {at:.69,nodes:[closeUp(true),fit,L('meanCopy',[176,525],tip(1),blue,6.5,{arrow:true})]}]}),
+      {captionAt:.84,beats:[
+         {at:.17,nodes:[closeUp(),fit,twoPredictions(-1,3)]},
+         {at:.61,nodes:[closeUp(),fit,twoPredictions(1,1)]}
+       ],timeline:{tracks:[
+         {target:['midMark0','midMark1','midLabel'],to:295,label:'Mark the midpoint'},
+         {target:'risk',from:85,to:525,label:'Complete the square'},
+         {target:'optimum',from:325,to:608,label:'Read the minimizing slope'}
+       ]},expect:[
+         {target:'meanArrow',anchor:'end',at:.39,equals:tip(0)},
+         {target:'meanCopy',anchor:'end',at:.39,equals:tip(2)},
+         {target:'meanArrow',anchor:'end',at:.61,distanceTo:{target:'meanCopy',anchor:'end'},equals:0},
+         {target:'midLabel',at:.61,visible:false},{target:'optimum',after:'midLabel'},
+         {target:'@caption',after:'optimum'}
+       ]}),
     stop([avgFrame(true),head(tr('All pairs through this point','이 점을 지나는 모든 쌍')),
       eq('distribution',348,tex`V\mid X_{1/2}=1.5\ \sim\ \mathcal N(1,2)`,35),
       eq('mean',447,tex`u_{1/2}(1.5)=1`,42,blue),
       rule(533),body(tr('At halfway, swapping the two\nnoise draws reflects the velocity\nabout 1. The mean stays at 1.','중간 시각에 두 잡음을 맞바꾸면\n속도가 1을 중심으로 대칭이 됩니다.\n평균은 여전히 1입니다.'),640)],
-      tr('The full Gaussian example gives a continuum of slopes. The highlighted pair is symmetric around the mean.','가우스 예제에는 무수히 많은 기울기가 있습니다. 강조한 두 기울기는 평균을 중심으로 대칭입니다.'),2150,
-      {beats:[{at:.64,nodes:[avgFrame(),head(tr('Two equally likely labels','확률이 같은 두 속도')),
-        eq('optimum',630,tex`w^*=\frac{-1+3}{2}=1`,40,blue)]}]}),
+      tr('The full Gaussian example gives a continuum of slopes. The highlighted pair is symmetric around the mean.','가우스 예제에는 무수히 많은 기울기가 있습니다. 강조한 두 기울기는 평균을 중심으로 대칭입니다.'),2480,
+      {captionAt:.82,beats:[{at:.52,nodes:[avgFrame(),crossing,
+        eq('optimum',630,tex`w^*=\frac{-1+3}{2}=1`,40,blue)]}],
+       timeline:{tracks:[
+         // Reveal equal quantiles on opposite sides of the same blue arrow.
+         ...range(10).map(j=>({target:j?['candidate'+(9-j),'candidate'+(9+j)]:'candidate9',
+           from:48*j,duration:300,label:'Symmetric conditional slopes'})),
+         {target:['distribution','separator'],from:330,to:805,label:'Conditional law'},
+         {target:['mean','explain'],from:730,label:'Recover the same mean'}
+       ]},expect:[
+         {target:'meetDot',at:[.52,1],equals:meet},
+         {target:'meanArrow',anchor:'start',at:[.18,.32,.45,.52],distanceTo:'meetDot',equals:0},
+         {target:'candidate0',at:.52,visible:false},{target:'mean',after:'distribution'}
+       ]}),
     stop([avgFrame(true),head(tr('Population regression','모집단에서의 회귀')),
       eq('objective',345,tex`\min_\theta\ \mathbb E\!\left[(v_\theta(X_t,t)-V)^2\right]`,35),
       eq('mean',465,vEq,38,blue,{morph:false}),rule(551),
@@ -530,20 +566,36 @@ export default function({text,numberText,math,tex,line,polyline,circle,group,exp
       tr('Jensen’s inequality gives a lower bound. The average displacement is always one unit, regardless of the pairing.','옌센 부등식으로 하한을 구합니다. 두 분포의 평균 차이가 1이므로 어떻게 짝지어도 평균 변위는 1입니다.'),1600,
       {title:tr('Can any flow do better?','비용을 더 줄일 수 있을까요?')})
   ]);
+  // Keep a copy of the original curve before the path straightens.
+  // The two marks refer to the same z=2 at the same time t=1/2.
+  const halfway=path=>at(.5,path(.5,2));
+  const midpoints=path=>[
+    ring('formerMid',halfway(flow),12,blue),
+    focus('pairedMid',halfway(path),8,sea)
+  ];
   const optimal=scene('optimal',7,tr('OPTIMAL TRANSPORT','최적 수송'),tr('Pair each start with its ODE endpoint','시작점과 ODE의 도착점을 짝지으면'),[
-    stop([base(),bundle('flow'),head(tr('A new coupling','새로운 결합 분포')),
-      eq('newpair',343,tex`(Y_0,Y_1)=(\term{start}{Z},\term{end}{Z+1})`,37),
+    stop([base(),bundle('flow',true),midpoints(flow),head(tr('A new coupling','새로운 결합 분포')),
+      eq('newpair',343,tex`\term{coupling}{(Y_0,Y_1)=(}\term{start}{Z}\term{comma}{,}\term{end}{Z+1}\term{close}{)}`,37),
       eq('paired',444,tex`2\ \longrightarrow\ 3`,45,hot),
       rule(484),bars(2),bar(2,0),eq('floor',733,tex`\mathcal A\geq\tfrac12\cdot1^2=0.5`,33,sea)],
-      tr('Reflow uses the solved endpoint pairs as new training data. Here each endpoint is one unit above its start.','리플로우는 ODE로 구한 양 끝점을 새 학습 쌍으로 씁니다. 이 예제에서는 도착점이 시작점보다 한 칸 높습니다.'),1440),
-    stop([base(),bundle('ot',true),head(tr('Displacement interpolation','변위 보간'),226),
-      eq('newpair',316,tex`B_t=(1-t)\term{start}{Z}+t(\term{end}{Z+1})`,36),
+      tr('Reflow uses the solved endpoint pairs as new training data. Here each endpoint is one unit above its start.','리플로우는 ODE로 구한 양 끝점을 새 학습 쌍으로 씁니다. 이 예제에서는 도착점이 시작점보다 한 칸 높습니다.'),1440,
+      {timeline:{tracks:[
+        {target:['energy','bound'],to:340,label:'Keep the bound on the chart'},
+        {target:'newpair',from:255,to:755,label:'Pair the solved endpoints'},
+        {target:'paired',from:590,to:1040,label:'Read the selected pair'},
+        {target:['formerMid','pairedMid'],from:895,label:'Locate the sample halfway through'}
+      ]},expect:[{target:'paired',after:'newpair'},{target:'pairedMid',after:'paired'},
+        {target:'pairedMid',distanceTo:'formerMid',equals:0}]}),
+    stop([base(),bundle('ot',true),midpoints(ot),head(tr('Displacement interpolation','변위 보간'),226),
+      eq('newpair',316,tex`\term{firstWeight}{B_t=(1-t)}\term{start}{Z}\term{lastWeight}{+t(}\term{end}{Z+1}\term{closeWeight}{)}`,36),
       eq('straight',416,tex`B_t=Z+t,\quad \dot B_t=1`,37,sea),
       rule(484),bars(3)],
       tr('Every sample now moves at velocity 1. This achieves the lower bound and solves the quadratic transport problem.','모든 샘플의 속도가 1입니다. 하한을 달성하므로 제곱 거리 비용의 최적 수송이 됩니다.'),2700,
       {captionAt:.88,title:tr('A constant velocity reaches the lower bound','일정한 속도로 하한에 도달합니다'),
        timeline:{cues:{arrive:1520},tracks:[
          {target:'newpair',from:0,to:1070,label:'Reuse both endpoints'},
+         {target:['sampleRoute','pairedMid',...qs.map((_,j)=>'stream'+j)],
+           from:260,to:'arrive',label:'Straighten each path with both ends fixed'},
          {target:'straight',from:780,to:'arrive',label:'Simplify the new path'},
          {target:'floor',from:740,to:'arrive'},
          {target:['barName2','barBack2'],from:1250,to:1650},
@@ -551,15 +603,30 @@ export default function({text,numberText,math,tex,line,polyline,circle,group,exp
          {target:'barVal2',from:2110,to:2400,label:'Match the lower bound'},
          {target:'@title',from:1450,to:2470}]},
        expect:[{target:'barVal2',equals:.5,afterDraw:'bar2'},{target:'@caption',after:'barVal2'},
-         {target:'origin',at:[.25,.5,.75],equals:[178,327]},{target:'bead0',at:[.25,.5,.75],equals:[900,234]}]}),
+         {target:'origin',at:[.25,.5,.75],equals:[178,327]},{target:'bead0',at:[.25,.5,.75],equals:[900,234]},
+         {target:'formerMid',at:[.2,.4,.6,1],equals:at(.5,.5+Math.SQRT2)},
+         {target:'pairedMid',at:890/2700,equals:at(.5,1.5+Math.SQRT2/2)},
+         {target:'pairedMid',at:[.6,1],equals:at(.5,2.5)}]}),
     stop([base(),bundle('ot',true),bell(.5,1,plot,1,'optimalBell',sea),
-      bell(.5,s(.5),plot,-1,'formerBell',blue),
+      bell(.5,s(.5),plot,-1,'formerBell',blue),midpoints(ot),
       head(tr('The midpoint tells them apart','중간 분포가 보여 주는 차이')),
       eq('checkLaw',344,tex`Y_{1/2}\sim\mathcal N(\tfrac12,\tfrac12)`,36,blue),
       eq('newLaw',438,tex`B_{1/2}\sim\mathcal N(\tfrac12,1)`,36,sea),
       rule(519),body(tr('The endpoint laws agree.\nOnly the earlier flow squeezes\nthe cloud in the middle.','양 끝의 분포는 같습니다.\n처음 흐름에서만 중간에\n분포가 좁아집니다.'),632)],
-      tr('This exact reflow works in one pass for the Gaussian shift. It need not solve optimal transport in general.','이 가우스 이동 예제에서는 한 번의 리플로우로 최적 수송을 얻습니다. 일반적으로 보장되는 결과는 아닙니다.'),1550,
-      {title:tr('Same endpoints, different distributions midway','양 끝은 같아도 중간 분포는 다릅니다')}),
+      tr('This exact reflow works in one pass for the Gaussian shift. It need not solve optimal transport in general.','이 가우스 이동 예제에서는 한 번의 리플로우로 최적 수송을 얻습니다. 일반적으로 보장되는 결과는 아닙니다.'),2310,
+      {title:tr('Same endpoints, different distributions midway','양 끝은 같아도 중간 분포는 다릅니다'),
+       captionAt:.8,timeline:{tracks:[
+         {target:['newpair','straight',...bars(3).flat(Infinity).map(n=>n.id)],to:405,label:'Clear the action comparison'},
+         {target:['formerBell','formerBellSpine','formerBellShade'],from:185,to:760,label:'Recover the original distribution'},
+         {target:'checkLaw',from:605,to:970,label:'Read the ODE variance'},
+         {target:['optimalBell','optimalBellSpine','optimalBellShade'],from:900,to:1410,label:'Compare the straight paths'},
+         {target:'newLaw',from:1300,to:1680,label:'Read the new variance'},
+         {target:['@title','explain'],from:1540,label:'Compare the same time slice'}
+       ]},expect:[
+         {target:'checkLaw',after:'formerBell'},{target:'newLaw',after:'optimalBell'},
+         {target:'optimalBell',at:.36,visible:false},{target:'@caption',after:'newLaw'},
+         {target:'pairedMid',distanceTo:'formerMid',at:[.2,.55,1],equals:93*(2-Math.SQRT2)}
+       ]}),
     {bare:true,duration:2140,nodes:cover(false,true),title:tr('Why the path bends','경로가 휘는 이유')}
   ]);
   return {

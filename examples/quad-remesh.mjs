@@ -391,7 +391,7 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
         L('bar'+i,[A(i)[0],671],A(i),t&&i===10?coral:old,3,{dash:'6 6'}),
         marker(i===n?'atLast':'sample'+i,A(i),t&&i===10?12:8,t&&i===10?coral:teal),
         T('tick'+i,A(i)[0],710,String(i),27,ink,{...mid,weight:750}),
-        T('E'+i,A(i)[0]+(i===9?24:0),A(i)[1]-(i===9?34:89),energy(i).toFixed(4),25,
+        t&&T('E'+i,A(i)[0]+(i===9?24:0),A(i)[1]-(i===9?34:89),energy(i).toFixed(4),25,
           t&&i===10?coral:muted,{align:i===9?'start':'middle',weight:660})
       ]),
       L('freeLine',[A(W)[0],566],A(W),coral,2,{dash:'7 7'}),
@@ -455,6 +455,39 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
       M('seamCheck',930,553,tex`\mathbf t\in\mathbb Z^2`,39,teal,{...mid,morph:false})
     ];
   };
+  // Magnify only the spare strip, then put its ten equal pieces back
+  // on the physical ruler. The seam remains fixed as the pitch changes.
+  const spare=length-target*n,gain=spare/n,extraWidth=screen*gain/target;
+  const shareY=548,shareTop=shareY-62,shareBottom=shareY+62;
+  const splitRemainder=phase=>{
+    const expanded=phase===1||phase===2,closed=phase===3;
+    const h=closed?spacing:target;
+    const piece=expanded?(right-left)/n:extraWidth;
+    const start=expanded?left:xU(n);
+    const y=expanded?280:shareTop;
+    return [
+      rect('chart',left,shareTop,right-left,124,{fill:'$surface'}),
+      P('border',[[left,shareTop],[right,shareTop],[right,shareBottom],[left,shareBottom],[left,shareTop]],old,2.4),
+      !closed&&rect('sliver',xU(n),shareTop,right-xU(n),124,{fill:coral,opacity:.22}),
+      expanded&&[L('zoomStart',[left,355],[xU(n),shareTop],old,2,{dash:'6 6'}),
+        L('zoomEnd',[right,355],[right,shareTop],old,2,{dash:'6 6'})],
+      range(n).map(i=>rect('portion'+i,closed?xU(i+1,h)-piece:start+i*piece,y,piece,expanded?75:124,
+        {fill:coral,opacity:phase===1?.72:i%2?.9:.64})),
+      expanded&&phase===2&&range(n-1).map(i=>L('cut'+i,[left+(i+1)*piece,280],[left+(i+1)*piece,355],paper,3)),
+      expanded&&M('splitMeasure',phase===1?cx:cx-148,217,tex`${spare}\,\mathrm{mm}`,40,coral,mid),
+      phase===2&&M('splitQuotient',cx-78,217,tex`\div${n}=${gain}\,\mathrm{mm}`,40,coral,{delay:.44}),
+      range(n+1).map(i=>[
+        P('col'+i,[[xU(i,h),shareBottom],[xU(i,h),shareTop]],teal,3.2),
+        T('tick'+i,xU(i,h),shareBottom+39,String(i),24,muted,{...mid,weight:700})
+      ]),
+      P('row2',[[left,shareY],[right,shareY]],coral,5),
+      L('seam1',[right,shareTop],[right,shareBottom],coral,4),
+      marker('seamDot0',[left,shareY],10),marker('seamDot1',[right,shareY],10),
+      marker('atLast',[xU(n,h),shareY],8,teal)
+    ];
+  };
+  const distributionAt=[.55,.67,.76,.82];
+  const sharePhase=t=>(t-.5)/.32;
   const solve={id:'period',eyebrow:heading(8,'INTEGER PERIOD','정수 주기'),
     title:tr('Which shifts preserve a square lattice?','격자를 그대로 보존하는 이동은 무엇일까요?'),steps:[
       stop(seamRotation(-90),tr('A quarter-turn sends every lattice point to another lattice point. We can also shift by whole cells.',
@@ -463,14 +496,23 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
           beats:[{at:.24,nodes:seamRotation(0)},{at:.36,nodes:seamRotation(0)},{at:.82,nodes:seamRotation(-90)}]}),
       stop(seamCondition(),tr('The axes on this sleeve already agree. A shift by 10.4 cells leaves every vertical grid line 0.4 cells off.',
         '원통에서는 양쪽 축이 이미 일치합니다. 10.4칸만큼 옮기면 세로 격자선이 모두 0.4칸씩 어긋납니다.'),1150),
-      stop(graph(false),tr('Let each strip contribute a real increment. Their sum must be an integer around the sleeve.',
-        '각 구간의 좌표 증가량은 실수여도 됩니다. 한 바퀴 돌았을 때의 합은 정수여야 합니다.'),1800,
+      stop(graph(false),tr('The increments must sum to an integer. Which lies closer to 10.4, ten or eleven?',
+        '각 구간의 증가량은 실수여도 합은 정수여야 합니다. 10과 11 중 어느 쪽이 10.4에 더 가까울까요?'),2150,
         {title:tr('How many cells fit best?','몇 칸으로 나누면 오차가 가장 작을까요?'),
          beats:[{at:.37,nodes:periodRuler()}],timeline:rulerToGraph,captionAt:.78}),
       stop(graph(true),tr('For a fixed total, equal increments minimize the squared error. Ten cells cost less than eleven.',
-        '합이 정해지면 증가량을 똑같이 나눌 때 제곱 오차가 가장 작습니다. 열 칸이 열한 칸보다 유리합니다.'),1650,
+        '합이 정해지면 증가량을 똑같이 나눌 때 제곱 오차가 가장 작습니다. 열 칸이 열한 칸보다 유리합니다.'),2220,
         {title:tr('Ten cells minimize the error','열 칸에서 오차가 가장 작습니다'),
-          timeline:{tracks:[{target:'choiceArc',channel:'draw',from:140,to:1150},{target:['problem','constraint','solveText'],from:380,to:'end'}]}}),
+          captionAt:.80,timeline:{tracks:[
+            {target:'problem',to:550},{target:['E10','E11','E9'],from:420,to:760,stagger:110},
+            {target:'choiceArc',channel:'draw',from:970,to:1590},
+            {target:['atLast','bar10'],from:1440,to:1640},
+            {target:['constraint','solveText','@title'],from:1600,to:'end'}
+          ]},expect:[
+            {target:'E10',equals:.01},{target:'E11',equals:.0225},
+            {target:'choiceTip',at:[.52,.68,1],distanceTo:{target:'choiceArc',anchor:'end'},equals:0},
+            {target:'@caption',afterDraw:'choiceArc'}
+          ]}),
       stop(equalGrid(target),tr('Keep the seam fixed and distribute the remaining 2 mm over all ten cells.',
         '이음매는 고정하고 남은 2 mm를 열 칸에 똑같이 나눕니다.'),1750,
         {title:tr('Where do the extra 2 mm go?','남은 2 mm를 어떻게 나눌까요?'),
@@ -483,12 +525,21 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
            {target:['graphYAxis','parabola','energyLetter','periodLetter'],to:590}
          ]}}],captionAt:.80}),
       stop(equalGrid(spacing),tr('Each cell gains 0.2 mm in width. The tenth interval now ends exactly at the seam.',
-        '모든 칸의 폭이 0.2 mm씩 늘어납니다. 이제 열 번째 칸이 이음매에서 정확히 끝납니다.'),2550,
-        {captionAt:.83,title:tr('The grid reaches the seam','격자가 이음매에 맞아떨어집니다'),
-         timeline:{cues:{shift:150,closed:2040},tracks:[
-          {target:[...range(n+1).flatMap(i=>['col'+i,'tick'+i]),'unit','unitMark1','pitchValue','sliver','atLast','residual'],from:'shift',to:'closed',ease:[.3,.05,.54,1]},
-          {target:'@title',from:1350,to:'end'}
-         ]}}),
+        '모든 칸의 폭이 0.2 mm씩 늘어납니다. 이제 열 번째 칸이 이음매에서 정확히 끝납니다.'),4680,
+        {captionAt:.86,title:tr('The grid reaches the seam','격자가 이음매에 맞아떨어집니다'),
+          beats:[.16,.35,.5,.82].map((at,k)=>({at,nodes:splitRemainder(k),
+            ...(k===3?{ease:'linear'}:{}),
+            title:tr('Where do the extra 2 mm go?','남은 2 mm를 어떻게 나눌까요?')})),
+          expect:[
+            {target:'splitMeasure',at:[.35,.5],contains:'2'},
+            {target:'splitQuotient',at:.35,visible:false},{target:'splitQuotient',at:.5,contains:'=0.2'},
+            {target:'atLast',at:distributionAt,equals:t=>[1376+48*sharePhase(t),548]},
+            {target:'seamDot1',at:distributionAt,equals:[1424,548]},
+            {target:'portion4',anchor:'right',at:distributionAt,equals:t=>[800,317.5+230.5*sharePhase(t)]},
+            ...[1,5,10].map(i=>({target:'portion'+(i-1),anchor:'right',at:.82,equals:[176+124.8*i,548]})),
+            {target:'pitchValue',equals:5.2},{target:'residual',equals:0},
+            {target:'atLast',distanceTo:'seamDot1',equals:0}
+          ]}),
       stop(seamCondition(true),tr('This translation identifies the two copies. Interior triangle vertices still keep real-valued coordinates.',
         '이 평행이동으로 이음매의 두 복사본을 연결합니다. 내부 삼각형 정점의 좌표는 여전히 실수입니다.'),1050,
         {title:tr('A period of ten closes the loop','주기 10으로 닫히는 고리')})

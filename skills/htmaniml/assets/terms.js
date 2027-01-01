@@ -359,14 +359,16 @@ function createTermMotion(deck,element,attrs,mathShape,formulaBox,mix,palette,la
     const p=n?._motion?.tracks.find(p=>p.origin?.id===source&&p.a?.term===name&&p.b?.term===id);
     return p&&sample(p,n);
   }
-  function locate(n,id,lang,other){
+  function locate(n,id,lang,other,arrival){
     if(!n._motion){
       const mark=flatten(n.formulas[lang]).named.get(id);
       return mark&&boxAt(product(place(n,lang),mark.m),mark.box);
     }
     const rows=n._motion.tracks;
-    // A link that changes name at a split should travel with its own copy.
-    const p=other&&rows.find(p=>p.a?.term===id&&p.b?.term===other||p.b?.term===id&&p.a?.term===other)
+    // A swap has two tracks between the same names. Both poses of a pin
+    // or link must follow the same directed track, even while seeking back.
+    const from=arrival?other:id,to=arrival?id:other;
+    const p=other&&rows.find(p=>p.a?.term===from&&p.b?.term===to)
       ||rows.find(p=>p.b?.term===id)||rows.find(p=>p.a?.term===id);
     return p&&sample(p,n);
   }

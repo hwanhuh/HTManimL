@@ -64,6 +64,14 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
           progress>=0&&hot===i&&!fused&&flow('trace-'+i,[[X-48,673],[X-48,488],[X+48,488],[X+48,673]],progress)
         ];
       }),
+      // Label the payload between each store and the next load. When the
+      // kernels merge, those same two payloads travel up to the bypasses.
+      (showCost||fused)&&row(2,i=>{
+        const a=x[i]+48,b=x[i+1]-48;
+        return [!fused&&polyline('round-'+i,[[a+10,632],[a+10,652],[b-10,652],[b-10,632]],
+          {stroke:gold,strokeWidth:2.5,fill:'none'}),
+          eq('intermediate-'+i,(a+b)/2,fused?418:625,tex`t_{${i+1}}`,32,fused?teal:gold)];
+      }),
       fused&&[label('register',558,594,L('Keep both intermediates in registers.','두 중간값을 레지스터에 보관합니다.'),26,teal),
         progress>=0&&flow('fused-flow',[
           [195,674],[195,488],[343,488],[371,455],[430,455],[458,488],
@@ -76,7 +84,7 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
   }
   const toyTitle=L('Three operations, three kernels','연산 세 개, 커널 세 개');
   const fusedTitle=L('Three operations, one kernel','연산 세 개, 커널 한 개');
-  const eSub=L('Each kernel reads and writes the entire activation of size $S$.','커널마다 크기가 $S$인 활성값 전체를 읽고 씁니다.');
+  const eSub=L('Each kernel reads and writes the entire $S$-byte activation.','커널마다 $S$바이트인 활성값 전체를 읽고 씁니다.');
   const fSub=L('Which values still have to cross the global memory boundary?','어떤 값이 여전히 전역 메모리를 오갈까요?');
   const eager={title:toyTitle,subtitle:eSub,caption:count};
   const fused={title:fusedTitle,subtitle:fSub,caption:L('The arithmetic stays the same. Two round trips disappear.',
@@ -86,8 +94,8 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
       '$x$를 읽고 $s$를 곱한 다음 $t_1$을 메모리에 씁니다.'),
     L('Read back $t_1$, add the bias $b$, then write $t_2$.',
       '메모리에서 $t_1$을 읽고 편향 $b$를 더한 다음 $t_2$를 씁니다.'),
-    L('Read $t_2$, multiply by the gate $g$, then write $y$. That makes six transfers.',
-      '$t_2$를 읽고 게이트 $g$를 곱한 다음 $y$를 씁니다. 데이터를 총 여섯 번 옮겼습니다.')
+    L('If $t_1$ and $t_2$ stay inside one kernel, how many of these six transfers remain?',
+      '$t_1$과 $t_2$를 커널 안에 두면 여섯 번의 전송 중 몇 번이 남을까요?')
   ];
   const explain=[
     {title:heading,bare:true,steps:[{nodes:intro}]},
@@ -96,21 +104,27 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
         {target:['@title','@subtitle'],from:130,to:1200,label:'Count the launches'}
       ]}},
       ...operations.map((caption,i)=>({
-        duration:i===2?2450:1750,caption,captionAt:i===2?.87:.78,beats:[phase(.28,toy(i,false,0))],
+        duration:i===2?2670:1750,caption,captionAt:i===2?.87:.78,beats:[phase(.28,toy(i,false,0))],
         nodes:toy(i,false,1),timeline:{tracks:[
           {target:'trace-'+i,channel:'draw',ease:'linear',to:1260,label:'Read and write '+(i+1)},
-          ...(i===2?[{target:'ledger',from:1270,to:1610,label:'Count the three completed round trips'}]:[])
+          ...(i===2?[{target:['round-0','round-1','intermediate-0','intermediate-1'],from:1260,to:1570,label:'Locate both temporary values'},
+            {target:'ledger',from:1540,to:1830,label:'Count the three completed round trips'}]:[])
         ]},expect:[
           {target:'trace-'+i,anchor:'end',distanceTo:'trace-'+i+'-datum',equals:0,at:[.39,.56,.76]},
           ...(i===2?[{target:'ledger',contains:'6S',afterDraw:'trace-2'},{target:'@caption',after:'ledger'}]:[])
         ]
       }))]},
     {...fused,eyebrow:section,steps:[{
-      duration:3800,expect:[{target:'fused-ledger',afterDraw:'fused-flow'}],beats:[
+      duration:3800,expect:[{target:'fused-ledger',afterDraw:'fused-flow'},
+        {target:'intermediate-0',at:.53,contains:'t_{1}'},{target:'intermediate-1',at:.53,contains:'t_{2}'},
+        {target:'fused-flow',anchor:'end',distanceTo:'fused-flow-datum',equals:0,at:[.59,.69,.8]}],beats:[
         phase(.12,toy(-1,false,-1,true),{...eager,caption:''}),
         phase(.53,toy(-1,true,0),{...fused,caption:'',timeline:{tracks:[
           {target:'ledger',to:365,label:'Clear the three-kernel cost'},
-          {target:['store-0','load-1','store-1','load-2'],to:730,label:'Remove two round trips'},
+          {target:['round-0','round-1'],to:290},
+          {target:['intermediate-0','intermediate-1'],from:80,to:1080,stagger:155,label:'Move each intermediate inside the kernel'},
+          {target:['store-0','load-1','store-1','load-2','write-0','read-1','write-1','read-2'],to:730,label:'Remove two round trips'},
+          {target:'register',from:1220,to:1550},
           {target:'envelope',from:320,to:1120,label:'One kernel boundary'},
           {target:['bypass-0','bypass-1'],from:700,to:1320,stagger:145,label:'Stay in registers'}
         ]}}),
@@ -172,13 +186,13 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
   }
   // Times are local to the segment after Q and K have reached the left.
   // Each definition travels with its operation and its incoming edge.
-  const stageTracks=row(3,i=>({
-    target:['op-name-'+i,'stage-'+i,'stage-math-'+i,'definition-'+i,'explain-'+i,
+  const stageTracks=row(3,i=>[{
+    target:['op-name-'+i,'stage-'+i,'stage-math-'+i,
       ...(i?['next-'+(i-1)]:['branch-0','branch-1','domain','dim'])],
     from:470*i,to:710+470*i,label:opNames[i]
-  }));
-  const qkCaption=L('Each stage reads and writes memory. The full path also launches reductions and type conversions.',
-    '각 단계가 메모리를 읽고 씁니다. 실제로는 축약과 자료형 변환 커널도 실행합니다.');
+  },{target:['definition-'+i,'explain-'+i],from:335+470*i,to:825+470*i,label:'Define '+opNames[i]}]).flat();
+  const qkCaption=L('If all three stages share one launch, must the input be read just once?',
+    '세 단계를 한 번에 실행하면 입력도 꼭 한 번만 읽게 될까요?');
   function qk(one){
     return [strip(277),one&&box('registers',800,515,1230,153,'none',teal),
       memory('qk-memory',800,744,1250),
@@ -196,10 +210,14 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
           (!one||i===2)&&[arrow('q-store-'+i,[x+65,577],[x+65,706],gold),
             label('q-writer-'+i,x+111,640,L('store','쓰기'),22,gold)]];
       }),
-      one&&eq('warning',800,654,tex`\text{one launch}\ \neq\ \text{one load}`,38,teal)
+      one&&[arrow('q-reload',[430,706],[430,602],blue,{dash:'7 6'}),
+        label('reload-note',453,644,L('may reload','다시 읽을 수 있음'),22,blue,{align:'start'}),
+        eq('warning',886,654,tex`\text{one launch}\ \not\Rightarrow\ \text{one load}`,36,teal)]
     ];
   }
-  const bench=[9.250,7.184],saved=(100*(1-bench[1]/bench[0])).toFixed(1);
+  const bench=[9.250,7.184],launchCounts=[31922,10252];
+  const elapsed=bench[0]-bench[1],saved=(100*elapsed/bench[0]).toFixed(1);
+  const barWidth=i=>835*bench[i]/bench[0];
   // Only the outline travels. Its width has no time units. Give it a
   // second, equally long track before drawing either measured quantity.
   const rail=(id,y)=>box(id,823.5,y,835,68,'none',id==='registers'?weak:teal,{rx:5});
@@ -208,15 +226,20 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
   const results=visible=>[
     rails,
     row(2,i=>{
-      const y=321+i*155,w=(!i||visible)?835*bench[i]/bench[0]:1;
+      const y=321+i*155,w=(!i||visible)?barWidth(i):1;
       return [engine(i,y),
         rect('runtime-'+i,406,y-34,w,68,{fill:i?teal:weak,rx:5}),
         (!i||visible)&&label('latency-'+i,1270,y,bench[i].toFixed(3)+' s',33,i?teal:ink,
           {align:'start',font:'mono',weight:640,delay:.75,span:.25})];
     }),
-    visible&&[line('rule',92,586,1508,586,{stroke:hair,strokeWidth:2}),
-      cap('launches',800,648,L('TOTAL KERNEL LAUNCHES','전체 커널 실행 횟수'),weak),
-      eq('totals',800,734,tex`31{,}922\ \longrightarrow\ 10{,}252`,61,teal)]
+    visible&&[
+      polyline('saved-span',[[406+barWidth(1),521],[406+barWidth(1),539],[1241,539],[1241,521]],
+        {fill:'none',stroke:teal,strokeWidth:3}),
+      eq('elapsed',810,565,tex`${bench[0].toFixed(3)}-${bench[1].toFixed(3)}=${elapsed.toFixed(3)}\ \mathrm{s}`,36,teal),
+      label('time-percent',406+(835+barWidth(1))/2,571,'−'+saved+'%',30,teal,{weight:730}),
+      line('rule',92,613,1508,613,{stroke:hair,strokeWidth:2}),
+      cap('launches',800,660,L('TOTAL KERNEL LAUNCHES','전체 커널 실행 횟수'),weak),
+      eq('totals',800,734,launchCounts.map(n=>n.toLocaleString('en-US').replace(',','{,}')).join(tex`\ \longrightarrow\ `),61,teal)]
   ];
   return {title:L('Kernel fusion in a 3D DiT','3D DiT의 커널 퓨전'),appearance,lang:'en',languages:['en','ko'],inlineMath:true,
     scenes:[...explain,
@@ -238,11 +261,13 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
       {title:L('Inside the Q/K path','Q와 K가 거치는 연산'),eyebrow:path,
         subtitle:L('Both vectors pass through normalization and a position-dependent rotation.',
           '두 벡터 모두 정규화한 다음 위치에 따라 회전합니다.'),
-        steps:[{duration:3400,beats:[phase(.455,[row(2,i=>[box('vec-'+i,175,365+i*159,175,94,face),
-          eq('letter-'+i,175,365+i*159,names[i],47,snow)])],{caption:'',timeline:{tracks:[
+        steps:[{duration:3400,captionAt:.91,beats:[phase(.455,[row(2,i=>[box('vec-'+i,175,365+i*159,175,94,face),
+          eq('letter-'+i,175,365+i*159,names[i],47,snow)])],{timeline:{tracks:[
             {target:['vec-0','letter-0','vec-1','letter-1'],label:'Carry Q and K into the pipeline'}
           ]}})],
           nodes:pipeline(),timeline:{tracks:stageTracks},
+          expect:[{target:'definition-0',after:'stage-0'},{target:'definition-1',after:'definition-0'},
+            {target:'definition-2',after:'definition-1'},{target:'@caption',after:'definition-2'}],
           caption:L('Compute the inverse RMS, apply the learned gain, then rotate the normalized vector.',
             'RMS의 역수를 구하고 학습한 배율을 적용한 다음 정규화된 벡터를 회전합니다.')}]},
       {title:L('Three stages, three memory boundaries','단계마다 반복되는 메모리 접근'),eyebrow:path,
@@ -265,15 +290,19 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
             {target:['split-0','split-2','op-name-0','op-name-2','send-0','send-2'],to:'join',label:'Retire the outer launches'},
             {target:['op-name-1','send-1','registers'],from:350,to:'local',label:'Enclose all three stages'},
             {target:['next-0','next-1'],from:'join+110',to:'local+160',label:'Pass the intermediates directly'},
-            {target:'warning',from:'read',to:2100,label:'Distinguish launches from loads'},
-            {target:'@subtitle',from:'local-240',to:2240}
-          ]},expect:[{target:'warning',at:.62,visible:false},{target:'warning',after:'next-1'},
+            {target:['q-reload','reload-note'],from:'local+80',to:1760,label:'An input can be loaded again'},
+            {target:'warning',from:1780,to:2190,label:'Distinguish launches from loads'},
+            {target:'@subtitle',from:1730,to:2310}
+          ]},expect:[{target:'warning',at:.62,visible:false},{target:'warning',after:'q-reload'},
             {target:'registers',at:.62},{target:'q-load-0'},{target:'q-store-2'}]}]},
       {title:L('The first fused baseline','첫 번째 퓨전 결과'),eyebrow:'END-TO-END  /  SPARSE 3D DiT',
         subtitle:L('Measured inference time after fusing several operations across the model.',
           '모델 전반에서 여러 연산을 합친 뒤 전체 추론 시간을 측정했습니다.'),
-        steps:[{duration:3100,beats:[
+        steps:[{duration:3100,captionAt:.88,
+          caption:L('How much time did the whole model save? The transfer count alone cannot tell us.',
+            '모델 전체에서 몇 초를 줄였을까요? 전송 횟수만으로는 알 수 없습니다.'),beats:[
           phase(.4,[rail('registers',321),rail('fused-track',321)],{timeline:{tracks:[
+            {target:['warning','q-reload','reload-note'],to:240},
             {target:'registers',from:175,to:1200,label:'Keep the enclosing stroke'},
             {target:'fused-track',from:1170,to:1240,label:'Copy the outline at rest'}
           ]}}),
@@ -288,12 +317,16 @@ export default function({rect,line,text,math,tex,polyline,circle,link}){
           {target:'registers',at:[.25,.5,.68]}, {target:'latency-0',equals:'9.250 s'},
           {target:'engine-1',at:.68,equals:'Naive CUDA'}
         ]},
-          {duration:2560,timeline:{tracks:[
+          {duration:3060,timeline:{tracks:[
             {target:'runtime-1',to:1380,label:'Time for fused CUDA'},
-            {target:'latency-1',from:1340,to:1680,label:'Read the measured time'},
-            {target:['rule','launches','totals'],from:1450,to:1960,stagger:125,label:'Compare launch counts'}
-          ]},nodes:results(true),captionAt:.87,expect:[{target:'latency-1',equals:'7.184 s'},
-            {target:'totals',after:'latency-1'},{target:'@caption',after:'totals'}],
+            {target:'latency-1',from:1380,to:1690,label:'Read the measured time'},
+            {target:'saved-span',from:1660,to:1950,label:'Measure the gap between the bars'},
+            {target:'elapsed',from:1870,to:2220,label:'Subtract the measured times'},
+            {target:'time-percent',from:2160,to:2410,label:'Divide by the PyTorch baseline'},
+            {target:['rule','launches','totals'],from:2350,to:2600,stagger:105,label:'Compare launch counts separately'}
+          ]},nodes:results(true),captionAt:.92,expect:[{target:'latency-1',equals:'7.184 s'},
+            {target:'elapsed',contains:'2.066',after:'latency-1'},{target:'time-percent',equals:'−22.3%',after:'elapsed'},
+            {target:'totals',after:'time-percent'},{target:'@caption',after:'totals'}],
           caption:L(`Inference took ${saved}% less time on the conference workload.`,
             `발표에서 측정한 전체 추론 시간이 ${saved}% 줄었습니다.`)}]}
     ]};

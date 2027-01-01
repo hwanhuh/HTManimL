@@ -39,7 +39,8 @@ const mockDecode=b=>{
 const restored=offsets.flatMap((_,b)=>mockDecode(b));
 const sampleCodes=excerpt.map((_,i)=>codeAt(i));
 const hits=sampleCodes.map((c,i)=>c===7?i:-1).filter(i=>i>=0);
-const sampleBytes=excerpt.length+excerpt.length*3/8+hits.length;
+const codeBits=sampleCodes.length*3, escapeBits=hits.length*8, lowBits=excerpt.length*8;
+const sampleBits=codeBits+escapeBits+lowBits, sampleBytes=sampleBits/8;
 if(restored.some((w,i)=>w!==words[i])||K.some(v=>count[v]<count.slice().sort((a,b)=>b-a)[6])||
   sampleCodes.join()!=='0,1,7,2,0,7,1,4'||offsets.join()!=='0,2,5'||blockSizes.join()!=='2,3,1'||sampleBytes!==13)
   throw Error('K7 byte stream, lookup or block index mismatch');
@@ -119,32 +120,32 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
     const packed=(i,n)=>left+(i+.5)*n*unit;
     const exX=j=>tally?packed(j,8):back||s===0?x(hits[j]):x(j);
     const width=n=>tally?unit*n-3:118;
-    const bitCount=(items,bits)=>items.length*bits+' bits';
+
     return [
       row(8,i=>{
         const miss=hits.includes(i),tag=miss?'tag'+i:'hi'+i;
         const cx=tally?packed(i,3):x(i);
         return [
-          !tally&&mono('index'+i,x(i),244,String(i),22,muted),
+          !tally&&mono('index'+i,x(i),done?261:244,String(i),22,muted),
           !done&&!(lookup&&miss)&&chip(tag,cx,codeY,width(3),68,bits(sampleCodes[i],3),
             miss?amber:jade,miss?warm:soft,tally?21:30),
-          chip('lo'+i,tally?packed(i,8):x(i),done?476:lowY,width(8),68,byte(i,1),blue,sky,33),
-          (done||lookup&&miss)&&chip('hi'+i,x(i),done?372:codeY,118,68,byte(i,0),miss?amber:jade,miss?warm:soft,33)];
+          chip('lo'+i,tally?packed(i,8):x(i),done?449:lowY,width(8),68,byte(i,1),blue,sky,33),
+          (done||lookup&&miss)&&chip('hi'+i,x(i),done?345:codeY,118,68,byte(i,0),miss?amber:jade,miss?warm:soft,33)];
       }),
-      label('row-low',194,done?476:lowY,tr('Low byte','하위 바이트'),blue,26),
-      label('row-high',194,done?372:codeY,done||lookup?tr('High byte','상위 바이트'):tr('3-bit code','3비트 코드'),jade,26),
+      label('row-low',194,done?449:lowY,tr('Low byte','하위 바이트'),blue,26),
+      label('row-high',194,done?345:codeY,done||lookup?tr('High byte','상위 바이트'):tr('3-bit code','3비트 코드'),jade,26),
       !done&&!lookup&&label('row-esc',194,literalY,tr('Escapes','예외 바이트'),amber,26),
       !done&&hits.map((i,j)=>[
         !back&&box('match'+i,tally?packed(i,3):x(i),codeY,width(3),68,'none',amber),
-        back&&arrow('return'+j,[x(i),365],[x(i),414],amber),
+        back&&arrow('return'+j,[x(i),414],[x(i),365],amber),
         !lookup&&chip('hi'+i,exX(j),literalY,width(8),68,hex(escapes[j]),amber,warm,33)]),
       tally&&[
-        mono('code-size',884,codeY,bitCount(sampleCodes,3),27,jade),
-        mono('esc-size',734,literalY,bitCount(hits,8),27,amber),
-        mono('low-size',1506,lowY,bitCount(excerpt,8),23,blue)],
-      s===1&&label('esc-note',932,463,tr('Keep misses in their original order.','예외는 원래 순서대로 저장합니다.'),muted,27),
-      tally&&[eq('payload',800,737,tex`\underbrace{8\times 3}_{\mathrm{codes}}+\underbrace{2\times 8}_{\mathrm{escapes}}+\underbrace{8\times 8}_{\mathrm{low}}=104\ \mathrm{bits}`,39),
-        chip('total',1314,463,260,65,sampleBytes+' / 16 B',ink,panel,30,edge)],
+        mono('code-size',884,codeY,codeBits+' bits',27,jade),
+        mono('esc-size',734,literalY,escapeBits+' bits',27,amber),
+        mono('low-size',1506,lowY,lowBits+' bits',23,blue)],
+      s===1&&label('esc-note',932,463,tr('First miss, first byte.','예외는 원래 순서대로 저장합니다.'),muted,27),
+      tally&&[eq('payload',800,737,tex`\underbrace{${sampleCodes.length}\times 3}_{${codeBits}}+\underbrace{${hits.length}\times 8}_{${escapeBits}}+\underbrace{${excerpt.length}\times 8}_{${lowBits}}=${sampleBits}\ \mathrm{bits}`,39),
+        chip('total',1314,463,260,65,sampleBytes+' / '+excerpt.length*2+' B',ink,panel,30,edge)],
       back&&!done&&label('return-note',800,737,tr('111 reads the next escape. Every other code indexes the codebook.','111은 다음 예외를 읽고, 나머지 코드는 코드북을 참조합니다.'),muted,27),
       done&&[row(8,i=>mono('decoded'+i,x(i),594,hex(restored[i]),27,ink)),
         label('word-bytes',194,594,'BF16',muted,27),
@@ -155,7 +156,7 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
   // The three examples have identical fixed-size streams but variable escapes.
   const bx=b=>342+458*b;
   const escX=(b,j)=>bx(b)+(j-(blockSizes[b]-1)/2)*86;
-  const packedX=i=>800+(i-2.5)*132;
+  const packedX=i=>800+(i-(escapes.length-1)/2)*132;
   const escapeId=k=>k<hits.length?'hi'+hits[k]:'escape'+k;
   const bn=(b,y)=>label('block'+b,bx(b),y,tr('Block '+b,'블록 '+b),ink,30);
   const denseIds=['denseA','denseB','denseC'];
@@ -178,10 +179,16 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
         const id=escapeId(k);
         return [chip(id,px,py,gathered?115:76,60,hex(escapes[k]),amber,warm,28,
           indexed&&j===0?amber:'none'),
-          mono('absolute'+k,px,py+51,String(k),22,muted)];
+          s>0&&mono('absolute'+k,px,py+51,String(k),22,s===1&&b===2?amber:muted)];
       })),
-      s===0&&label('half',800,735,tr('Every block has 256 weights. Only the escape counts vary.','블록당 가중치는 256개지만 예외 개수는 제각각입니다.'),muted,28),
-      s===1&&eq('starts',800,555,tex`o_2=${blockSizes[0]}+${blockSizes[1]}=${offsets[2]}`,41,amber)
+      s===0&&label('half',800,735,tr('Count from zero. Where does block 2 start?', '0부터 세면 블록 2는 몇 번에서 시작할까요?'),muted,28),
+      // Count the two preceding spans before identifying the next address.
+      s===1&&[row(2,b=>{
+        const a=packedX(offsets[b])-57,z=packedX(offsets[b+1]-1)+57;
+        return [polyline('span'+b,[[a,635],[a,619],[z,619],[z,635]],{stroke:amber,strokeWidth:3,fill:'none'}),
+          mono('span-count'+b,(a+z)/2,592,blockSizes[b]+' B',24,amber)];
+      }),box('target-offset',packedX(offsets[2]),682,115,60,'none',amber),
+        eq('starts',800,536,tex`o_2=${blockSizes[0]}+${blockSizes[1]}=${offsets[2]}`,41,amber)]
     ];
   }
   const layerY=k=>363+k*126;
@@ -249,8 +256,8 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
       {target:sharedBytes,from:120,to:870,label:'Gather the first two exceptions'}])
   });
   const sumCheck=[{target:'hi2-v',equals:'41'},{target:'hi5-v',equals:'40'}];
-  const pCaption=tr('K7 assigns codes to the seven most frequent high bytes in the whole tensor.',
-    'K7은 텐서 전체에서 가장 자주 나오는 상위 바이트 일곱 개에 코드를 붙입니다.');
+  const pCaption=tr('K7 codes the seven most frequent high bytes in the tensor. Which columns need ESC?',
+    '텐서 전체에서 가장 자주 나오는 상위 바이트 일곱 개입니다. 어떤 열이 예외일까요?');
   return {title:tr('Lossless BF16 on the GPU','GPU에서 BF16 무손실 압축 풀기'),
     languages:['en','ko'],lang:'en',appearance,
     theme:{font:'"K7 KR", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'},
@@ -275,7 +282,9 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
             expect:[...sumCheck,{target:'bit-v8',at:.42,equals:'1'},{target:'row-low',at:.52}]},
           {duration:1800,nodes:arrayView(1),caption:pCaption,captionAt:.74,
             timeline:lag([sliding(row(8,i=>'key-bin'+i),280,1670,98,'Assign a code')])},
-          {duration:1250,nodes:arrayView(2),caption:tr('41 and 40 have no entry. Reserve 111 for these exceptions.','41과 40은 코드북에 없습니다. 111을 이런 예외에 배정합니다.'),
+          {duration:1350,nodes:arrayView(2),captionAt:.74,
+            timeline:lag(hits.map((i,k)=>({target:['match'+i,'hi'+i,'hi'+i+'-v'],from:k*345,to:530+k*345,label:'Find the missing entry'}))),
+            caption:tr('41 and 40 have no entry. Reserve 111 for these exceptions.','41과 40은 코드북에 없습니다. 111을 이런 예외에 배정합니다.'),
             expect:[{target:'key-bin7',equals:'111'},...sumCheck]}]},
       {id:'streams',eyebrow:pack,title:tr('What does a codebook miss cost?','코드북에 없는 값은 얼마나 비쌀까?'),
         subtitle:tr('Keep every low byte. Store the original high byte only when the code is 111.','하위 바이트는 모두 보관합니다. 코드가 111일 때만 원래 상위 바이트를 따로 저장합니다.'),
@@ -294,7 +303,7 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
             timeline:lag([
               ...hits.map((i,k)=>({target:['hi'+i,'hi'+i+'-v'],from:k*145,to:865+k*145,label:'Compact in encounter order'})),
               sliding('esc-note',885,1190,0,'Read the order')]),
-            caption:tr('Two 111 codes point into the same stream. Which one reads 41?','두 코드가 같은 예외 스트림을 가리킵니다. 어느 쪽이 41을 읽을까요?'),
+            caption:tr('Eight 3-bit codes and two extra bytes. With the low bytes, will this fit in 16 bytes?', '3비트 코드 8개와 예외 2바이트입니다. 하위 바이트를 합해도 16바이트보다 작을까요?'),
             expect:[...sumCheck,{target:'tag2-v',equals:'111'},{target:'tag5-v',equals:'111'}]},
           {duration:2900,nodes:streams(2),captionAt:.89,
             timeline:lag([
@@ -304,19 +313,24 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
               }),
               ...hits.map(i=>({target:['hi'+i,'hi'+i+'-v'],from:220,to:1590,label:'Keep both escapes'})),
               ...row(8,i=>({target:['lo'+i,'lo'+i+'-v'],from:360,to:1590,label:'Keep eight bits per low byte'})),
-              {target:['code-size','esc-size','low-size'],from:1500,to:1840,stagger:88,label:'Read lengths at a common scale'},
-              {target:'payload',from:1810,to:2240,label:'Count the payload'},
-              {target:['total','total-v'],from:2130,to:2510,label:'Compare with sixteen bytes'}
+              {target:['code-size','esc-size','low-size'],from:1590,to:1880,stagger:80,label:'Read lengths at a common scale'},
+              {target:'payload',from:2040,to:2300,label:'Count the payload'},
+              {target:['total','total-v'],from:2300,to:2580,label:'Compare with sixteen bytes'}
             ]),
             caption:tr('The payload takes 13 bytes instead of 16. This excludes the shared codebook and block offsets.',
               '이 여덟 값의 데이터는 16바이트에서 13바이트로 줄었습니다. 공통 코드북과 블록 오프셋은 제외한 값입니다.'),
             expect:[{target:'total-v',equals:'13 / 16 B',after:'payload'},{target:'payload',contains:'104',after:'low-size'},
               {target:'code-size',equals:'24 bits'},{target:'esc-size',equals:'16 bits'},{target:'low-size',equals:'64 bits'}]},
           {duration:2990,nodes:streams(3),captionAt:.86,
-            beats:[{at:.49,nodes:streams(1)}],
+            beats:[{at:.49,nodes:streams(1),timeline:lag([
+              {target:['payload','total','total-v','code-size','esc-size','low-size'],to:310,label:'Clear the bit scale'},
+              {target:'esc-note',from:1070,to:1440}])}],
             timeline:lag([
-              ...hits.map((i,k)=>({target:['hi'+i,'hi'+i+'-v'],from:k*100,to:830+k*100,label:'Return the literal to its column'})),
-              sliding(['return0','return1'],880,1500,135,'Follow each escape')]),
+              ...hits.map((i,k)=>({target:['hi'+i,'hi'+i+'-v'],from:0,to:800+k*90,label:'Return the literal to its column'})),
+              sliding(['return0','return1'],825,1500,300,'Follow each escape'),
+              {target:'return-note',from:1080,to:1470}]),
+            expect:[{target:'hi2',at:.49,equals:[409,463]},{target:'hi5',at:.49,equals:[550,463]},
+              {target:'hi2',equals:[691,463]},{target:'hi5',equals:[1114,463]},{target:'return1',after:'return0'}],
             caption:tr('The first 111 takes 41. The next takes 40.','첫 번째 111이 41을 가져가고, 다음 111이 40을 가져갑니다.')},
           {duration:2180,nodes:streams(4),captionAt:.89,
             timeline:lag([
@@ -326,7 +340,7 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
               sliding(row(8,i=>'decoded'+i),950,1600,48,'Reassemble the words'),
               {target:'equality',from:1620,to:1940,label:'Verify all 128 bits'}]),
             caption:tr('Every high byte rejoins its original low byte. The first word is 3C80 again.','모든 상위 바이트가 원래 하위 바이트와 만납니다. 첫 값은 다시 3C80입니다.'),
-            expect:[{target:'decoded0',equals:'3C80'},{target:'decoded2',equals:'4100'},{target:'decoded5',equals:'4020'},
+            expect:[{target:'hi2',equals:[691,345]},{target:'lo5',equals:[1114,449]},{target:'decoded0',equals:'3C80'},{target:'decoded2',equals:'4100'},{target:'decoded5',equals:'4020'},
               {target:'equality',at:.65,visible:false},{target:'equality',after:'decoded7'},{target:'@caption',after:'equality'}]}]},
       {id:'parallel',eyebrow:decode,title:tr('Can block 2 start without blocks 0 and 1?','블록 2가 앞 블록을 기다리지 않으려면?'),
         subtitle:tr('Each 111 code reads one orange byte. The layer has three blocks of 256 weights.',
@@ -336,17 +350,27 @@ export default function({rect,line,polyline,text,math,tex,circle,bridge}){
             '코드와 하위 바이트의 크기는 고정입니다. 주황색 예외 스트림만 블록마다 길이가 다릅니다.'),
             expect:[...sumCheck,{target:'decoded2',at:.5,equals:'4100'},{target:'decoded5',at:.5,equals:'4020'},
               {target:'block0',at:.5},{target:'code-block0-v',at:.5}]},
-          {duration:1950,nodes:blocks(1),captionAt:.84,
+          {duration:2650,nodes:blocks(1),captionAt:.87,
             timeline:lag([
-              {target:escapes.flatMap((_,k)=>[escapeId(k),escapeId(k)+'-v','absolute'+k]),to:1190,label:'Gather escapes in block order'},
-              sliding('starts',1200,1780,0,'Count earlier escapes')]),
+              {target:'half',to:270},
+              {target:escapes.flatMap((_,k)=>[escapeId(k),escapeId(k)+'-v']),to:1060,label:'Gather escapes in block order'},
+              ...row(2,b=>({target:['span'+b,'span-count'+b,...row(blockSizes[b],j=>'absolute'+(offsets[b]+j))],
+                from:1080+300*b,to:1420+300*b,label:'Count block '+b})),
+              sliding('starts',1740,2060,0,'Add the two lengths'),
+              {target:['target-offset','absolute'+offsets[2]],from:2060,to:2330,label:'The next free address'}]),
             caption:tr('Blocks 0 and 1 use five escapes. Block 2 needs byte number 5, counting from zero.','앞의 두 블록이 예외 다섯 개를 씁니다. 0부터 세면 블록 2는 인덱스 5에서 시작합니다.'),
-            expect:[{target:'starts',contains:'2+3=5'}]},
+            expect:[{target:'starts',contains:'2+3=5',after:'span-count1'},{target:'absolute5',at:.69,visible:false},
+              {target:'absolute5',equals:'5',after:'starts'},{target:'@caption',after:'absolute5'}]},
           {duration:2000,nodes:blocks(2),captionAt:.85,
-            timeline:lag([sliding(row(3,i=>'start-'+i),700,1850,160,'Store each starting address')]),
+            timeline:lag([{target:['starts','span0','span1','span-count0','span-count1','target-offset'],to:320},
+              {target:row(3,b=>'offset'+b),from:345,to:870,stagger:100},
+              sliding(row(3,i=>'start-'+i),900,1850,160,'Store each starting address')]),
             caption:tr('Save these three offsets when packing. No program needs to scan an earlier block.','압축할 때 시작 위치를 기록하면 복원할 때 앞 블록을 훑지 않아도 됩니다.'),
             expect:offsets.map((o,b)=>({target:'offset'+b,equals:'offset = '+o}))},
-          {duration:1900,nodes:blocks(3),caption:tr('Each Triton program starts at its own offset and counts 111 codes locally.',
+          {duration:1900,nodes:blocks(3),captionAt:.8,
+            timeline:lag([{target:row(3,b=>'start-'+b),to:310},
+              {target:escapes.flatMap((_,k)=>[escapeId(k),escapeId(k)+'-v','absolute'+k]),from:315,to:1510,label:'Read disjoint slices'}]),
+            caption:tr('Each Triton program starts at its own offset and counts 111 codes locally.',
             '각 Triton 프로그램은 자기 오프셋에서 출발해 블록 안의 111만 셉니다.')},
           {duration:1800,nodes:blocks(4),captionAt:.87,
             timeline:lag([

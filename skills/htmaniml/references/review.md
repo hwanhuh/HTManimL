@@ -8,6 +8,12 @@ Start at the last presenter stop before the change. Play through the first actio
 
 Then seek to the release, midpoint and landing in both directions. For a split, find the frame where the copy and source coincide. For a routed item, check address, order and destination. For a change of units, find a frame where the old numbers are gone and the new frame is legible before its values arrive. Use `--only` and `--compare` to compare the same click before and after an edit. If you add or remove clicks, align the story beats manually.
 
+## Scanning moving labels
+
+If two labels might meet between the usual samples, run `node "$SKILL/scripts/deck.mjs" review talk.html review/labels --only 2.1 --midpoints --scan-labels --strict`. The scan samples visible text, inline math and equation boxes about every 40 ms, up to 240 intervals per click. It also checks whether a later SVG line covers the center of a character, such as a clock hand obscuring a numeral. It saves a representative frame for each overlap observed for at least 140 ms. See `labelSpans` in `report.json` for the pair and the sampled start, end and capture fractions.
+
+With this option a shorter crossing on a moving frame appears in `notes` if captured. The start, authored beats and final resting frame still count as reading stops. This is a sampled layout check. Inspect the screenshots for intended overlays, low contrast and near misses, especially on long transitions.
+
 ## Quick run
 
 Use `node "$SKILL/scripts/deck.mjs" doctor` to test an actual browser capture. The [quick start](quickstart.md#check-the-rendered-frames) includes setup instructions and a three-check example.

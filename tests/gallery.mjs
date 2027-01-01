@@ -97,7 +97,7 @@ test('the offline gallery links to the local skill, all talks and both sets of p
       assert.ok(url.endsWith('-'+theme+'.png')||url.endsWith('/conference.png'));
     }
   }
-  for(const [category,slug] of [['Math','fourier-drawing'],['Optics','rainbow']]){
+  for(const [category,slug] of [['Math','fourier-drawing'],['Optics','rainbow'],['Music','jazz-modes']]){
     await p.selectOption('select',category);
     const visible=await p.locator('article:visible a').evaluateAll(items=>items.map(a=>a.href));
     const matching=await p.locator('article[data-category="'+category+'"] a').evaluateAll(items=>items.map(a=>a.href));
@@ -108,21 +108,25 @@ test('the offline gallery links to the local skill, all talks and both sets of p
   assert.equal(await p.locator('article:visible').count(),Number(await p.locator('sup').innerText()));
 });
 
-test('both featured talks link to their own slides, interactive article and video in both galleries',async t=>{
+test('three featured talks link to their own slides, interactive article and video in both galleries',async t=>{
   const entries=[file('index.html'),pathToFileURL(resolve('index.html')).href];
   const p=await gallery(t,{},entries[0]+'?theme=dark');
   for(const entry of entries){
     if(entry===entries[1])await p.goto(entry+'?theme=dark');
     const links=await p.locator('.explain a').evaluateAll(items=>items.map(a=>a.href));
     assert.deepEqual(links.map(url=>new URL(url).pathname.split('/').pop()),[
-      'rainbow.html','rainbow.html','rainbow.mp4','fusion-story.html','fusion.html','fusion.mp4'
+      'rainbow.html','rainbow.html','rainbow.mp4','fusion-story.html','fusion.html','fusion.mp4',
+      'jazz-modes.html','jazz.html','jazz.mp4'
     ]);
     assert.equal(new URL(links[3]).hash,'#scene=2&step=4');
+    assert.equal(new URL(links[6]).hash,'#scene=6&step=3');
     for(const url of links)await access(new URL(url));
     for(const width of [320,390,768,980,1366]){
       await p.setViewportSize({width,height:900});
       await p.evaluate(()=>document.fonts.ready);
-      assert.equal(await p.locator('.format-row').count(),2);
+      assert.equal(await p.locator('.format-row').count(),3);
+      assert.ok(await p.evaluate(()=>parseFloat(getComputedStyle(document.getElementById('formats-heading')).fontSize)
+        >parseFloat(getComputedStyle(document.querySelector('.format-row p')).fontSize)));
       for(const row of await p.locator('.format-row').all()){
         assert.ok(await row.evaluate(el=>{
           const a=[...el.querySelectorAll('a')].map(l=>l.getBoundingClientRect());
@@ -130,8 +134,8 @@ test('both featured talks link to their own slides, interactive article and vide
         }),'format links must stay on one line at '+width);
       }
     }
-    for(const [slug,controls,scene,step] of [['rainbow','#play',4,1],['fusion','.controls button',2,0]]){
-      if(slug==='fusion')await p.goBack();
+    for(const [slug,controls,scene,step] of [['rainbow','#play',4,1],['fusion','.controls button',2,0],['jazz','.embedded',5,3]]){
+      if(slug!=='rainbow')await p.goBack();
       await p.waitForFunction(()=>!document.documentElement.hasAttribute('data-boot'));
       await p.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())));
       await p.locator('.explain a[href*="docs/'+slug+'.html"]').click();
