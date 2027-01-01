@@ -26,7 +26,7 @@
 <title>HTManimL — Technical Ideas in Motion</title>
 <meta name="author" content="Hwan Heo">
 <meta name="description" content="Agent-native HTML animation for technical explanations. Create interactive slides, web embeds and MP4 videos from one editable source.">
-<link rel="stylesheet" href="gallery.css?v=c2938a362bd1">
+<link rel="stylesheet" href="gallery.css?v=556b61e12d58">
 <script src="gallery.js?v=b520af316170"></script>
 </head>
 <body>
@@ -111,8 +111,8 @@
     </figure>
   </section>
   <section id="examples" aria-labelledby="examples-heading">
-    <div class="explain">
-      <small>One source, three formats</small>
+    <div class="explain" role="region" aria-labelledby="formats-heading">
+      <h2 id="formats-heading">One source, three formats</h2>
       <div class="format-row" role="group" aria-labelledby="rainbow-question">
         <p id="rainbow-question">“Show me why a rainbow is a circle.”</p>
         <div class="links">
@@ -129,10 +129,18 @@
           <a href="docs/fusion.mp4">MP4 <em>↗</em></a>
         </div>
       </div>
+      <div class="format-row" role="group" aria-labelledby="jazz-question">
+        <p id="jazz-question">“Let me hear how jazz borrows a chord from C minor.”</p>
+        <div class="links">
+          <a href="jazz-modes.html#scene=6&amp;step=3" data-talk>Slides <em>↗</em></a>
+          <a href="docs/jazz.html" data-talk>Interactive article <em>↗</em></a>
+          <a href="docs/jazz.mp4">MP4 <em>↗</em></a>
+        </div>
+      </div>
     </div>
     <div class="bar">
-      <h2 id="examples-heading">Examples <sup>20</sup></h2>
-      <label><select aria-label="Filter by topic"><option value="">All topics</option><option>Geometry</option><option>Systems</option><option>Math</option><option>Optics</option></select>
+      <h2 id="examples-heading">Examples <sup>21</sup></h2>
+      <label><select aria-label="Filter by topic"><option value="">All topics</option><option>Geometry</option><option>Systems</option><option>Math</option><option>Optics</option><option>Music</option></select>
         <svg viewBox="0 0 18 18"><path d="m5 7 4 4 4-4"/></svg></label>
     </div>
     <article class="feature" data-category="Systems">
@@ -177,6 +185,14 @@
     </a><div class="card-meta"><p>Optics<span></span>17 steps</p>
       <button id="prompt-rainbow" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Why 42°? The primary rainbow"
         data-prompt="Use HTManimL to explain why a rainbow appears at 42°. Move a ray across a raindrop and plot its return angle as it moves. Show how the turning point becomes a bright arc in the sky." data-source="examples/rainbow.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
+<article data-category="Music"><a href="jazz-modes.html" data-talk>
+      <div class="poster"><img data-poster="posters/jazz-modes-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/jazz-modes-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
+      <h3>Modal interchange in jazz</h3>
+    </a><div class="card-meta"><p>Music<span></span>27 steps</p>
+      <button id="prompt-jazz-modes" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Modal interchange in jazz"
+        data-prompt="Use HTManimL to explain modal interchange in jazz. Keep a three-octave piano on screen and let me hear the notes as the keys move. Follow A♭ through a ii–V–I, then show how the same note can be the root of a borrowed chord." data-source="examples/jazz-modes.mjs">
         <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
     </div></article>
 <article data-category="Geometry"><a href="quad-remesh.html" data-talk>
@@ -309,7 +325,7 @@
     </div></article></div>
   </section>
 </main>
-<footer><span>HTManimL &nbsp; v1.2.1 &nbsp; · &nbsp; Inspired by <a href="https://www.manim.community/">Manim</a></span><a href="#top">Back to top ↑</a></footer>
+<footer><span>HTManimL &nbsp; v1.2.2 &nbsp; · &nbsp; Inspired by <a href="https://www.manim.community/">Manim</a></span><a href="#top">Back to top ↑</a></footer>
 <dialog id="prompt" aria-labelledby="prompt-title" aria-describedby="prompt-text">
   <form method="dialog"><button class="icon" aria-label="Close prompt" autofocus>×</button></form>
   <div class="prompt-kicker"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Starter prompt</div>

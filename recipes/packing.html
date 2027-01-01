@@ -901,24 +901,24 @@ function createRenderer(stage, deck, shared, prefix='') {
     const p=[cx+px*Math.cos(rad)-py*Math.sin(rad),cy+px*Math.sin(rad)+py*Math.cos(rad)];
     return node._pose?layout.point(node._pose,p):p;
   }
-  function termNode(n,name,lang,other,peer){
+  function termNode(n,name,lang,other,peer,arrival){
     if(!n||name==null)return n;
     // Both poses of a retargeted wire or pin must use the travelling
     // occurrence, even when the source stays on screen as a separate copy.
     const handoff=peer&&peer.id!==n.id&&
       (terms.transfer(n,name,peer.id,other)||terms.transfer(peer,other,n.id,name));
-    const box=handoff||terms.locate(n,name,lang,peer&&peer.id!==n.id?null:other);
+    const box=handoff||terms.locate(n,name,lang,peer&&peer.id!==n.id?null:other,arrival);
     if(!box)return null;
     const [x,y,w,h,angle]=box;
     return {type:'rect',_pose:angle==null?n._pose:null,x:x-w/2,y:y-h/2,w,h,angle:angle??n.angle,pivot:angle==null?n.pivot??anchor(n,lang):[x,y]};
   }
-  function termPoint(n,name,lang,other,peer){
-    const mark=termNode(n,name,lang,other,peer);
+  function termPoint(n,name,lang,other,peer,arrival){
+    const mark=termNode(n,name,lang,other,peer,arrival);
     return mark&&port(mark,'center',0,lang);
   }
-  function route(n,get,lang,other){
+  function route(n,get,lang,other,arrival){
     const endpointMark=key=>termNode(get(n[key]),n[key+'Term'],lang,other?.[key+'Term'],
-      other?.[key+'Term']&&other[key]!==n[key]?get(other[key]):null);
+      other?.[key+'Term']&&other[key]!==n[key]?get(other[key]):null,arrival);
     const a=endpointMark('source'),b=endpointMark('target');
     if(!a||!b)return null;
     const start=port(a,n.sourceSide,n.gap,lang,n.sourceAt),end=port(b,n.targetSide,n.gap,lang,n.targetAt);
@@ -933,7 +933,7 @@ function createRenderer(stage, deck, shared, prefix='') {
       return points&&tracing(points,n.draw??1);
     }
     const poses=n._routes;
-    const routes=poses.flatMap(([p,w],i)=>w>0?[[route(p,get,lang,poses[1-i]?.[0]),w]]:[]);
+    const routes=poses.flatMap(([p,w],i)=>w>0?[[route(p,get,lang,poses[1-i]?.[0],i===1),w]]:[]);
     let points=routes[0][0];
     if(routes.length===2&&points&&routes[1][0]){
       const [a,b]=alignPaths(points,routes[1][0]);
@@ -1307,7 +1307,7 @@ function createRenderer(stage, deck, shared, prefix='') {
             const parent=resolve(pin.math);
             const other=bindings.find(([mark])=>mark!==pose&&mark.pin?.math)?.[0].pin;
             const peer=other&&other.math!==pin.math?resolve(other.math):null;
-            if(parent?.opacity>0||peer?.opacity>0)point=termPoint(parent,pin.term,lang,other?.term,peer);
+            if(parent?.opacity>0||peer?.opacity>0)point=termPoint(parent,pin.term,lang,other?.term,peer,pose===bindings[1]?.[0]);
           }else if(pin){
             const panel=raw.get(pin.view);
             const subject=pointObject(pin.point);
@@ -1695,6 +1695,60 @@ function installPlayer(deck, render, appearance) {
   const immersive = () => player.hasAttribute('data-immersive');
   const nativeFull = () => document.fullscreenElement || document.webkitFullscreenElement;
   const hasMotion = i => i > 0 && frames[i].step.duration > 0;
+  const blocked = () => panel.open || document.hidden;
+
+  // Publish transport actions, never redraws. Keep the owning step and its
+  // clock even when finishing in reverse switches the displayed stop.
+  const eventTypes = new Set(['stepenter','stepcomplete','beatenter','beatcomplete',
+    'replay','cancel','seek','scrub','pause','resume','progress']);
+  const listeners = new Map();
+  let playback, revision = 0, startedReduced = false;
+  function on(type, callback) {
+    if (!eventTypes.has(type)) throw new TypeError('Unknown motionDeck event: ' + type);
+    if (typeof callback !== 'function') throw new TypeError('Expected an event listener');
+    const group = listeners.get(type) ?? new Set();
+    const listener = event => callback(event);
+    listeners.set(type, group);
+    group.add(listener);
+    return () => { if (group.delete(listener) && !group.size) listeners.delete(type); };
+  }
+  function intent(action, source, silent = true) {
+    const {i, j, step} = frames[index];
+    return {action, source, silent, direction, sceneIndex:i, stepIndex:j, duration:step.duration};
+  }
+  function emit(type, info, at = progress, beatIndex = null) {
+    const group = listeners.get(type);
+    if (!group) return true;
+    const before = revision;
+    const event = Object.freeze({type, ...info, progress:at, beatIndex, rate,
+      paused:paused || (!!direction && blocked())});
+    const report = error => console.error('motionDeck ' + type + ' listener failed', error);
+    for (const listener of [...group]) {
+      if (!group.has(listener)) continue;
+      try { listener(event)?.catch?.(report); } catch (error) { report(error); }
+      // A listener may have navigated. Stop delivering the superseded run.
+      if (revision !== before) return false;
+    }
+    return true;
+  }
+  function beatsBetween(info, from, to) {
+    if (!listeners.has('beatenter') && !listeners.has('beatcomplete')) return true;
+    const {sceneIndex, stepIndex, direction:d} = info;
+    const beats = deck.scenes[sceneIndex].steps[stepIndex].beats;
+    if (!beats?.length) return true;
+    // Each authored beat owns the interval leading up to its pose. A single
+    // tick can traverse several complete intervals, in either direction.
+    const crosses = at => d*(at-from) > 0 && d*(to-at) >= 0;
+    for (let k=d>0 ? 0 : beats.length-1; k>=0 && k<beats.length; k+=d) {
+      const lo = k ? beats[k-1].at : 0, hi = beats[k].at;
+      const start = d>0 ? lo : hi, end = d>0 ? hi : lo;
+      if (from === to && d*(from-start) >= 0 && d*(end-from) > 0)
+        return emit('beatenter', info, from, k);
+      if (crosses(start) && !emit('beatenter', info, start, k)) return false;
+      if (crosses(end) && !emit('beatcomplete', info, end, k)) return false;
+    }
+    return true;
+  }
 
   function fit() {
     const scale = Math.min(viewport.clientWidth / 1600, viewport.clientHeight / 900);
@@ -1726,16 +1780,16 @@ function installPlayer(deck, render, appearance) {
     const chosen = hash.get('lang') || new URLSearchParams(location.search).get('lang');
     lang = deck.languages.includes(chosen) ? chosen : deck.lang;
     const at=hash.get('at');
-    go(Number(hash.get('scene')) - 1, Number(hash.get('step')) - 1, at?.trim()?Number(at):1);
+    go(Number(hash.get('scene')) - 1, Number(hash.get('step')) - 1, at?.trim()?Number(at):1, 'hash');
   }
 
   let rate=1;
-  function jump(sign){
+  function jump(sign, source = 'timeline'){
     if(!hasMotion(index))return;
     const s=frames[index].step;
     const points=[0,...(s.beats??[]).map(b=>b.at),...(s.score?.marks??[]).map(c=>c.ms/s.duration),1].sort((a,b)=>a-b);
     if(sign<0)points.reverse();
-    scrub(points.find(x=>sign*(x-progress)>1e-7)??(sign>0?1:0));
+    scrub(points.find(x=>sign*(x-progress)>1e-7)??(sign>0?1:0), source);
   }
   const inspector=createInspector(player,nav,{
     programs:deck.programs,values:render.inspectValues,
@@ -1812,13 +1866,22 @@ function installPlayer(deck, render, appearance) {
   }
 
   function halt() {
+    revision++;
     cancelAnimationFrame(request);
     request = lastTime = 0;
   }
   function schedule() {
-    if (!request && direction && !paused && !panel.open && !document.hidden) request = requestAnimationFrame(tick);
+    if (!request && direction && !paused && !blocked()) request = requestAnimationFrame(tick);
   }
-  function finish() {
+  function cancel(action, source) {
+    halt();
+    if (!direction) return true;
+    const info = intent(action, source);
+    direction = 0;
+    return emit('cancel', info);
+  }
+  function finish(info, from) {
+    const endpoint = direction > 0 ? 1 : 0;
     if (direction < 0) index--;
     direction = 0;
     paused = false;
@@ -1826,6 +1889,10 @@ function installPlayer(deck, render, appearance) {
     halt();
     draw();
     sync();
+    if (from != null && listeners.size) {
+      if (!beatsBetween(info, from, endpoint) || !emit('progress', info, endpoint)) return;
+    }
+    emit('stepcomplete', info, endpoint);
   }
   function tick(time) {
     request = 0;
@@ -1835,60 +1902,94 @@ function installPlayer(deck, render, appearance) {
     if (!lastTime) lastTime = Math.max(time, performance.now());
     const elapsed = Math.max(0, Math.min(time-lastTime, 80));
     lastTime = Math.max(lastTime, time);
+    const from = progress;
     progress = clamp(progress + direction * rate * elapsed / frames[index].step.duration, 1);
-    if (progress === (direction > 0 ? 1 : 0)) finish();
-    else { draw(); schedule(); }
+    if (progress === (direction > 0 ? 1 : 0)) return finish(playback, from);
+    draw();
+    schedule();
+    if (listeners.size && from !== progress && beatsBetween(playback, from, progress))
+      emit('progress', playback);
   }
-  function go(sceneIndex, stepIndex = 0, at = 1) {
+  function go(sceneIndex, stepIndex = 0, at = 1, source = 'api') {
     const i = Math.floor(clamp(sceneIndex, offsets.length - 1));
-    index = offsets[i] + Math.floor(clamp(stepIndex, deck.scenes[i].steps.length - 1));
-    direction = 0;
-    if (Number.isFinite(at) && at >= 0 && at < 1 && hasMotion(index)) return scrub(at);
-    finish();
+    const target = offsets[i] + Math.floor(clamp(stepIndex, deck.scenes[i].steps.length - 1));
+    position(target, Number.isFinite(at) && at >= 0 && at < 1 ? at : 1, 'seek', source);
   }
-  function scrub(value) {
+  function scrub(value, source = 'timeline') {
+    position(index, value, 'scrub', source);
+  }
+  function position(target, value, action, source) {
     // Consecutive scrubs update the playhead and deep link. The controls
     // and contents list only change at a stop or a navigation change.
-    const held=paused&&!direction&&syncedIndex===index&&syncedLang===lang;
-    halt();
-    direction = 0;
+    const held=paused&&!direction&&syncedIndex===target&&syncedLang===lang;
+    if (!cancel(action, source)) return;
+    index = target;
     progress = hasMotion(index) ? clamp(value,1) : 1;
     paused = progress < 1;
     draw();
     if(held&&paused)savePosition();else sync();
+    if (listeners.has(action)) emit(action, intent(action, source));
   }
-  function run(sign, explicit = false) {
-    halt();
+  function run(sign, action, source, explicit = false) {
     paused = false;
     direction = sign;
-    if (!hasMotion(index) || (reduced.matches && !explicit) || progress === (sign > 0 ? 1 : 0)) {
-      finish();
-      return;
+    startedReduced = reduced.matches;
+    const instant = !hasMotion(index) || (startedReduced && !explicit) || progress === (sign > 0 ? 1 : 0);
+    const fresh = action === 'replay' || (action === 'next' && progress === 0);
+    const silent = !fresh || instant || blocked() || source === 'hash';
+    playback = intent(action, source, silent);
+    if (!instant) {
+      draw();
+      sync();
+      schedule();
     }
-    draw();
-    sync();
-    schedule();
+    if ((action === 'replay' || action === 'resume') && !emit(action, playback)) return;
+    if (!emit('stepenter', playback)) return;
+    if (instant) return finish(playback);
+    beatsBetween(playback, progress, progress);
   }
-  function move(sign) {
-    if (direction === sign && !paused) return finish();
-    if (sign > 0 && progress === 1 && direction >= 0) {
-      if (index === last) return;
+  function move(sign, source = 'api') {
+    if (direction === sign) return paused && !reduced.matches ? resume(source) : finish(intent('skip', source));
+    const advance = sign > 0 && progress === 1 && direction >= 0;
+    if ((advance && index === last) || (sign < 0 && index === 0)) return;
+    const action = sign < 0 ? 'prev' : (advance || direction < 0) ? 'next' : 'resume';
+    if (!cancel(action, source)) return;
+    if (advance) {
       index++;
       progress = 0;
-    } else if (sign < 0 && index === 0) return;
-    run(sign);
+    }
+    run(sign, action, source);
   }
-  function pause() {
-    if (!direction) return;
+  function pause(source = 'api') {
+    if (!direction || paused || (!request && !blocked())) return;
     halt();
     paused = true;
     sync();
+    emit('pause', intent('pause', source));
   }
-  function resume() {
-    if (paused) run(direction || 1, true);
+  function resume(source = 'api') {
+    if (!paused) return;
+    halt();
+    if (!direction) return run(1, 'resume', source, true);
+    paused = false;
+    sync();
+    schedule();
+    emit('resume', intent('resume', source));
   }
-  function replay() {
-    if (hasMotion(index)) { progress = 0; run(1, true); }
+  function replay(source = 'api') {
+    if (!hasMotion(index) || !cancel('replay', source)) return;
+    progress = 0;
+    run(1, 'replay', source, true);
+  }
+  function availability(source) {
+    if (!direction || paused) return;
+    if (blocked() && request) {
+      halt();
+      emit('pause', intent('pause', source));
+    } else if (!blocked() && !request) {
+      schedule();
+      emit('resume', intent('resume', source));
+    }
   }
   function setLanguage(value) {
     if (!deck.languages.includes(value) || value === lang) return;
@@ -1905,31 +2006,32 @@ function installPlayer(deck, render, appearance) {
       num.textContent = pad(i + 1);
       button.append(num, document.createTextNode(sceneName(i)));
       if (i === frames[index].i) button.setAttribute('aria-current','page');
-      button.onclick = () => { panel.close(); go(i); };
+      button.onclick = () => { panel.close(); go(i, 0, 1, 'contents'); };
       li.append(button);
       toc.append(li);
     });
   }
   function showContents() {
-    halt();
     buildContents();
     panel.showModal();
+    availability('contents');
     id('toc').querySelector('[aria-current]')?.scrollIntoView({block:'center'});
   }
   panel.addEventListener('click',event => {
     const b = panel.getBoundingClientRect();
     if (event.target === panel && (event.clientX < b.left || event.clientX > b.right || event.clientY < b.top || event.clientY > b.bottom)) panel.close();
   });
-  panel.addEventListener('close', () => { schedule(); reveal(); });
+  panel.addEventListener('close', () => { availability('contents'); reveal(); });
   id('contents').onclick = showContents;
   id('closePanel').onclick = () => panel.close();
-  id('prev').onclick = () => move(-1);
-  id('next').onclick = () => move(1);
-  id('pause').onclick = () => paused ? resume() : pause();
-  id('replay').onclick = replay;
+  let controlSource = 'controls';
+  id('prev').onclick = () => move(-1, controlSource);
+  id('next').onclick = () => move(1, controlSource);
+  id('pause').onclick = () => paused ? resume(controlSource) : pause(controlSource);
+  id('replay').onclick = () => replay(controlSource);
   id('theme').onclick = () => setTheme(appearance.mode==='dark'?'light':'dark');
   id('deckLang').onclick = () => setLanguage(deck.languages[(deck.languages.indexOf(lang)+1) % deck.languages.length]);
-  seek.oninput = () => scrub(Number(seek.value) / 1000);
+  seek.oninput = () => scrub(Number(seek.value) / 1000, 'controls');
   seek.onpointerup = () => seek.blur();
 
   function reveal() {
@@ -1976,15 +2078,18 @@ function installPlayer(deck, render, appearance) {
     const key = e.key.toLowerCase();
     if(key==='t'||key==='['||key===']'){
       e.preventDefault();
-      if(!e.repeat)key==='t'?inspector.toggle():jump(key==='['?-1:1);
+      if(!e.repeat)key==='t'?inspector.toggle():jump(key==='['?-1:1, 'keyboard');
       return;
     }
     if (key === 'home' || key === 'end' || Object.hasOwn(keys,key)) {
       e.preventDefault();
       if (e.repeat) return;
-      if (key === 'home') go(0);
-      else if (key === 'end') go(frames[last].i, frames[last].j);
-      else id(keys[key]).click();
+      if (key === 'home') go(0, 0, 1, 'keyboard');
+      else if (key === 'end') go(frames[last].i, frames[last].j, 1, 'keyboard');
+      else {
+        controlSource = 'keyboard';
+        try { id(keys[key]).click(); } finally { controlSource = 'controls'; }
+      }
     }
   });
 
@@ -2001,33 +2106,38 @@ function installPlayer(deck, render, appearance) {
     start = null;
     if (!origin || origin.id !== e.pointerId || panel.open || window.getSelection()?.toString()) return;
     const dx = e.clientX - origin.x, dy = e.clientY - origin.y;
-    if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy)*1.45) return move(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy)*1.45) return move(dx < 0 ? 1 : -1, 'stage');
     if (Math.hypot(dx, dy) > 9) return;
     const bounds = viewport.getBoundingClientRect();
     const x = (e.clientX - bounds.left) / bounds.width;
     if (immersive() && x > .33 && x < .67) {
       if (player.hasAttribute('data-concealed')) reveal();
       else player.setAttribute('data-concealed','');
-    } else move(e.pointerType !== 'mouse' && x < .3 ? -1 : 1);
+    } else move(e.pointerType !== 'mouse' && x < .3 ? -1 : 1, 'stage');
   });
 
   window.addEventListener('hashchange', restorePosition);
-  document.addEventListener('visibilitychange', () => document.hidden ? halt() : schedule());
-  reduced.addEventListener?.('change', () => { if (direction && reduced.matches) finish(); });
+  document.addEventListener('visibilitychange', () => availability('visibility'));
+  reduced.addEventListener?.('change', () => {
+    // A queued change may arrive after an explicit replay already opted in.
+    if (!reduced.matches) startedReduced = false;
+    else if (direction && !startedReduced) finish(intent('skip', 'reduced'));
+  });
   window.motionDeck = {
-    go, seek:scrub, timeline:inspector.toggle, nextCue:()=>jump(1),prevCue:()=>jump(-1),
+    on, go:(i,j,t)=>go(i,j,t), seek:t=>position(index,t,'seek','api'), timeline:inspector.toggle,
+    nextCue:()=>jump(1,'api'), prevCue:()=>jump(-1,'api'),
     get rate(){return rate},set rate(v){if(!Number.isFinite(v)||v<=0||v>4)throw Error('Expected a rate in (0,4]');rate=v;lastTime=0;inspector.update(frames[index].step,progress,lang,hasMotion(index))},
     get theme(){return appearance.mode},setTheme,
     get terms(){return render.inspectTerms()},
     get values(){return render.inspectValues()},
     get score(){return frames[index].step.score?JSON.parse(JSON.stringify(frames[index].step.score)):null},
-    next:()=>move(1), prev:()=>move(-1), setLanguage, pause, resume, replay,
+    next:()=>move(1), prev:()=>move(-1), setLanguage, pause:()=>pause(), resume:()=>resume(), replay:()=>replay(),
     get sceneIndex() { return frames[index].i; }, get stepIndex() { return frames[index].j; },
     get progress() { return progress; }, get lang() { return lang; },
     get paused() { return paused; }, get running() { return !!request; }
   };
   restorePosition();
-  if(!paused&&new URLSearchParams(location.search).get('replay')==='1'&&!reduced.matches&&hasMotion(index))replay();
+  if(!paused&&new URLSearchParams(location.search).get('replay')==='1'&&!reduced.matches&&hasMotion(index))replay('hash');
   return window.motionDeck;
 }
 
