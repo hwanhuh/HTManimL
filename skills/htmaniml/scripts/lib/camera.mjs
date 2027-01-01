@@ -1,3 +1,5 @@
+import {worldPoint} from '../../assets/projection.mjs';
+
 // Solve framing in world space. Use a bounding sphere so rotating the
 // camera around a fitted object never reveals a clipped corner.
 const finite=Number.isFinite;
@@ -54,11 +56,21 @@ export function prepareCamera(n,meshes,fail){
     if(!vector(target))fail('invalid camera target');
     return {yaw,pitch,roll,fov,distance,target,turns};
   }
-  const raw=n.camera??{}, end=pose(raw,defaults);
+  const raw=n.camera??{}, {track}=raw;
+  if(track!==undefined&&(raw.target!==undefined||raw.fit!==undefined||Array.isArray(track)))
+    fail('camera.track needs an object point without target or fit');
+  const end=pose(raw,defaults);
+  if(track!==undefined){
+    try{end.target=worldPoint(n,track,meshes)}
+    catch(err){fail('camera.track: '+err.message)}
+    end.track=track;
+  }
   if(!Array.isArray(raw.keyframes??[]))fail('camera.keyframes must be an array');
   let t=0;
   const keyframes=(raw.keyframes??[]).map(v=>{
     if(!finite(v?.at)||v.at<=t||v.at>=1||v.keyframes!=null)fail('camera keyframes must increase strictly between 0 and 1');
+    if(v.track!==undefined||track!==undefined&&(v.target!==undefined||v.fit!==undefined))
+      fail('set camera.track on the pose and omit target and fit from its keyframes');
     t=v.at;
     return {at:t,...pose(v,end)};
   });

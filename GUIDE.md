@@ -96,6 +96,11 @@ node skills/htmaniml/scripts/deck.mjs review parabola.html review/parabola --mid
 
 Open `parabola.html#scene=1&step=2&at=.5`. The height should be 1 and the slope 2. The [geometry checks](skills/htmaniml/references/review.md#measure-moving-geometry) independently measure the point and tangent on the rendered stage. Failed checks include a link to the sampled time.
 
+Two other studies use the same build and review commands with a different source file.
+
+- [Curves](skills/htmaniml/references/recipes/curves.mjs) moves the point and tangent on a growing semicircle. At the midpoint the radius is 90. The [curve guide](skills/htmaniml/references/curves.md) also shows how to split a graph at a pole.
+- [Tracking](skills/htmaniml/references/recipes/tracking.mjs) shows two cameras watching the same ball. Look at the crosshairs when the ball stops halfway through the shot. [Camera tracking](skills/htmaniml/references/tracking.md) follows the subject through an orbit and a lens change.
+
 ## Equations and 3D
 
 Use the [math and 3D authoring guide](skills/htmaniml/references/science.md) for the full API. MathJax runs at build time and outputs vector geometry. A deck with no 3D content skips the WebGL renderer. This entire scene works offline.

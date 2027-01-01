@@ -1,6 +1,7 @@
 // Compound helpers emit ordinary scene nodes. Nothing runs on the playback clock.
 import {rect, text, line, path, polyline} from './shapes.mjs';
 import {expr} from './bindings.mjs';
+export {parametric, sampleCurve} from './curves.mjs';
 
 function check(ok, message) {
   if (!ok) throw new RangeError(message);

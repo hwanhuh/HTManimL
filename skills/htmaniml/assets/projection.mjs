@@ -35,12 +35,47 @@ export function view(c,orbit,aspect){
   const basis=mul(rotate([0,0,-(c.roll||0)]),[a,-b*q,b*p,0,p,q,-b,-a*q,a*p]);
   return {basis,target:c.target,distance:c.distance,f:[f/aspect,f]};
 }
-export function projectPoint(panel,point,orbit=[0,0]){
+export const pointObject=point=>typeof point==='string'?point:point?.object;
+// Read the same indexed vertices and morph phase as the renderer. A local
+// coordinate is fixed in the object's frame, a triangle point deforms with it.
+export function worldPoint(panel,point,meshes){
+  const triple=v=>Array.isArray(v)&&v.length===3&&[...v].every(Number.isFinite);
+  const fail=message=>{throw Error(panel.id+': '+message)};
+  if(Array.isArray(point)){
+    if(!triple(point))fail('expected a finite world point [x,y,z]');
+    return point;
+  }
+  const id=pointObject(point),o=panel.objects.find(o=>o.id===id);
+  if(!o)fail('unknown 3D point object '+id);
+  if(typeof point==='string')return o.position;
+  let {local,triangle,weights}=point;
+  if(Object.keys(point).some(k=>!['object','local','triangle','weights'].includes(k)))
+    fail('unknown point property on '+id);
+  if(local!==undefined){
+    if(!triple(local)||triangle!==undefined||weights!==undefined)
+      fail('use local:[x,y,z] alone on '+id);
+  }else{
+    const mesh=meshes[o.mesh],dest=meshes[o.meshTo];
+    if(!Number.isInteger(triangle)||triangle<0||3*triangle>=mesh.indices.length||o.field!=null)
+      fail('expected an indexed triangle in range on '+id);
+    if(!triple(weights)||weights.some(x=>x<0||x>1)||Math.abs(weights[0]+weights[1]+weights[2]-1)>1e-9)
+      fail('triangle weights on '+id+' must be three nonnegative numbers summing to one');
+    local=[0,0,0];
+    for(let j=0;j<3;j++){
+      const index=11*mesh.indices[3*triangle+j];
+      for(let k=0;k<3;k++){
+        const a=mesh.vertices[index+k];
+        local[k]+=weights[j]*(dest?a+(dest.vertices[index+k]-a)*o.phase:a);
+      }
+    }
+  }
+  const offset=mv(rotate(o.rotation),local.map((v,k)=>v*o.scale[k]));
+  return o.position.map((v,k)=>v+offset[k]);
+}
+export function projectPoint(panel,point,orbit=[0,0],meshes){
   const {x,y,w,h,camera,angle=0}=panel;
   const c=view(camera,orbit,w/h);
-  const world=typeof point==='string'?panel.objects.find(o=>o.id===point)?.position:point;
-  if(!Array.isArray(world)||world.length!==3||!world.every(Number.isFinite))
-    throw Error('Expected a world point or object ID in '+panel.id+': '+point);
+  const world=worldPoint(panel,point,meshes);
   const [a,b,z]=mv(c.basis,world.map((u,i)=>u-c.target[i]));
   const depth=c.distance-z;
   if(depth<=c.distance*.005||depth>=c.distance*100)return null;

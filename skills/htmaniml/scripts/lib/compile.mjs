@@ -253,7 +253,9 @@ export function normalize(source, langOverride) {
         }else if(n.pin){
           const panel=index.get(n.pin.view);
           if(panel?.type!=='view3d')fail(where,'unknown pin viewport '+n.pin.view);
-          const pt=projectPoint(panel,n.pin.point);
+          let pt;
+          try{pt=projectPoint(panel,n.pin.point,undefined,resources.space.meshes)}
+          catch(err){fail(where+' / '+n.id+' / pin',err.message)}
           if(!pt)fail(where,'pin outside camera depth range');
           const [dx,dy]=n.offset??[0,0];
           n.x=pt[0]+dx;n.y=pt[1]+dy;
@@ -321,6 +323,16 @@ export function normalize(source, langOverride) {
   const sets=frames.map(f=>new Set(f.nodes.map(n=>n.id)));
   frames.forEach((step,i)=>{
     const prior=new Map(frames[i-1]?.nodes.map(n=>[n.id,n]));
+    // Both ends can contribute to an in-flight pin or camera handoff. Neither
+    // can name an original triangle on a remeshed or switched surface.
+    const anchored=new Map();
+    for(const n of [...prior.values(),...step.nodes]){
+      const point=n.type==='view3d'?n.camera.track:n.pin?.point;
+      if(point?.triangle==null)continue;
+      const view=n.type==='view3d'?n.id:n.pin.view;
+      if(!anchored.has(view))anchored.set(view,new Set());
+      anchored.get(view).add(point.object);
+    }
     for(const n of step.nodes){
       if(n.termFrom!=null){
         const where='step '+(i+1)+' / '+n.id+' / termFrom',old=prior.get(n.id);
@@ -339,7 +351,10 @@ export function normalize(source, langOverride) {
         const objects=new Map(prior.get(n.id).objects.map(o=>[o.id,o]));
         for(const o of n.objects){
           const old=objects.get(o.id);
-          if(!o.morph||!old||old.mesh===o.mesh)continue;
+          if(!old||old.mesh===o.mesh)continue;
+          if(step.duration&&anchored.get(n.id)?.has(o.id)&&o.morph!==true)
+            fail(n.id+' / '+o.id,'a triangle point needs unchanged geometry or indexed morph:true');
+          if(!o.morph)continue;
           if(o.morph!==true){
             if(old.wireWidth||o.wireWidth)fail(n.id+' / '+o.id,'automatic remeshing changes wire connectivity. Use indexed morph:true or hide the wire first');
             o.correspondence=geometry.plan(old,o,n.id+' / '+o.id);

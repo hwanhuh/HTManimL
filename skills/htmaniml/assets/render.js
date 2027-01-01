@@ -113,19 +113,6 @@ function createRenderer(stage, deck, shared, prefix='') {
     else if(n.type==='polyline')g.points=n.points.map(()=>[x,y]);
     return g;
   }
-  const number=/[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
-  function pathBlend(a,b) {
-    if(a===b)return ()=>b;
-    // Arc flags and different command topologies are discrete, never fractional.
-    const x=a.split(number),y=b.split(number);
-    if(/[Aa]/.test(a+b)||x.length!==y.length||x.some((s,i)=>s!==y[i]))return t=>t<.5?a:b;
-    const u=a.match(number).map(Number),v=b.match(number).map(Number);
-    return t=>{
-      let d=x[0];
-      for(let j=0;j<u.length;j++)d+=mix(u[j],v[j],t)+(x[j+1]||(j+1<u.length?' ':''));
-      return d;
-    };
-  }
   const fields=['x','y','w','h','r','rx','x1','x2','y1','y2','size','weight','lineHeight','tracking','opacity','angle','strokeWidth','gap','maxWidth'];
   function spatialTween(a,b,clock){
     const sampleCamera=a.camera===b.camera?()=>a.camera:cameraPath(a.camera,b.camera);
@@ -133,7 +120,6 @@ function createRenderer(stage, deck, shared, prefix='') {
     const pairs=[...new Set([...first.keys(),...second.keys()])].map(id=>[first.get(id),second.get(id)]);
     const lerp=(x,y,t)=>x.map((v,i)=>mix(v,y[i],t));
     return (n,overall,time)=>{
-      n.camera=sampleCamera(clock?.('camera',time,overall)??overall);
       n.objects=pairs.map(([src,dst])=>{
         const p=src??dst,q=dst??src;
         const t=clock?.('objects',time,overall,p.id)??overall;
@@ -155,6 +141,9 @@ function createRenderer(stage, deck, shared, prefix='') {
           ...(p.wire||q.wire?{wire:palette(p.wire||q.wire,q.wire||p.wire,t),wireWidth:mix(p.wireWidth??0,q.wireWidth??0,t)}:{}),
           ...pose};
       });
+      // The lens and orbit own their clock. Aim through the current transforms
+      // and morph phase even when the camera clock is holding an endpoint.
+      n.camera=sampleCamera(clock?.('camera',time,overall)??overall,n,deck.meshes);
     };
   }
   function phrase(a,b,lang){
@@ -660,8 +649,9 @@ function createRenderer(stage, deck, shared, prefix='') {
             if(parent?.opacity>0)point=termPoint(parent,pin.term,lang,other);
           }else if(pin){
             const panel=raw.get(pin.view);
-            const present=typeof pin.point!=='string'||panel?.objects.some(o=>o.id===pin.point&&o.scale.some(s=>s>0));
-            if(panel?.opacity>0&&present)point=projectPoint(panel,pin.point,live.get(pin.view)?._orbit);
+            const subject=pointObject(pin.point);
+            const present=!subject||panel?.objects.some(o=>o.id===subject&&o.scale.some(s=>s>0));
+            if(panel?.opacity>0&&present)point=projectPoint(panel,pin.point,live.get(pin.view)?._orbit,deck.meshes);
           }else {
             const trace=resolve(follow);
             point=tip(trace);

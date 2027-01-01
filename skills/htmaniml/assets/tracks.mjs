@@ -31,6 +31,54 @@ export function tracing(points,t){
   if(i<1)return points;
   return [...points.slice(0,i),between(points[i-1],points[i],(t-stops[i-1])/(stops[i]-stops[i-1]))];
 }
+
+// Expand repeated argument groups before comparing command topology. Arc
+// flags consume exactly one digit each, even in compact forms like "0110".
+function svgSegments(d){
+  const arity={M:2,L:2,H:1,V:1,C:6,S:4,Q:4,T:2,A:7,Z:0};
+  const number=/[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
+  const out=[];
+  let pos=0,cmd;
+  function skip(){
+    while(pos<d.length&&/[\s,]/.test(d[pos]))pos++;
+  }
+  skip();
+  while(pos<d.length){
+    if(Object.hasOwn(arity,d[pos].toUpperCase()))cmd=d[pos++];
+    if(!cmd)return;
+    const kind=cmd.toUpperCase(),part=[cmd];
+    for(let j=0;j<arity[kind];j++){
+      skip();
+      if(kind==='A'&&(j===3||j===4)){
+        if(d[pos]!=='0'&&d[pos]!=='1')return;
+        part.push(+d[pos++]);
+      }else{
+        number.lastIndex=pos;
+        const value=Number(number.exec(d)?.[0]);
+        if(!Number.isFinite(value)||(kind==='A'&&j<2&&value<0))return;
+        pos=number.lastIndex;
+        part.push(value);
+      }
+    }
+    out.push(part);
+    if(kind==='Z')cmd=null;
+    if(kind==='M')cmd=cmd==='M'?'L':'l';
+    skip();
+  }
+  return out;
+}
+export function pathBlend(a,b){
+  if(a===b)return ()=>b;
+  const x=svgSegments(a),y=svgSegments(b);
+  // A different sweep or large-arc choice changes the branch. Switch the
+  // whole path at midpoint instead of sending fractional flags to SVG.
+  if(!x||!y||x.length!==y.length||x.some((part,i)=>
+    part[0]!==y[i][0]||part[0].toUpperCase()==='A'&&(part[4]!==y[i][4]||part[5]!==y[i][5])))
+    return t=>t<.5?a:b;
+  return t=>t<=0?a:t>=1?b:x.map((part,i)=>part.map((v,j)=>
+    j?v+(y[i][j]-v)*t:v).join(' ')).join(' ');
+}
+
 export function stageCamera(a={},b={},t){
   const {zoom:z=1,center:c=[800,450],anchor:d=[800,450]}=a;
   const {zoom:w=1,center:e=[800,450],anchor:f=[800,450]}=b;

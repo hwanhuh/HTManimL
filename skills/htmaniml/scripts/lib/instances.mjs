@@ -1,3 +1,5 @@
+import {pointObject} from '../../assets/projection.mjs';
+
 // Run after validation, projection, framing and timeline resolution. An ID
 // used by a pin or a per-object track always stays directly addressable.
 // Only pool stationary objects with the same lifetimes and materials.
@@ -9,8 +11,11 @@ export function poolInstances(frames){
   };
   for(const frame of frames){
     for(const n of frame.nodes){
-      if(n.type==='view3d')view(n.id).nodes.push(n);
-      if(typeof n.pin?.point==='string')view(n.pin.view).skip.add(n.pin.point);
+      if(n.type==='view3d'){
+        view(n.id).nodes.push(n);
+        if(n.camera.track)view(n.id).skip.add(pointObject(n.camera.track));
+      }
+      if(pointObject(n.pin?.point))view(n.pin.view).skip.add(pointObject(n.pin.point));
     }
     for(const rule of frame.expect??[])for(const ref of [rule,rule.distanceTo])
       if(ref?.object!=null)view(ref.target).skip.add(ref.object);

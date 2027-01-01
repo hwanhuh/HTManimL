@@ -74,6 +74,8 @@ const nodes = [
 
 `plot(id, chart, pairs, style)` joins at least two points in input order. Coordinates outside the domains extrapolate. For curve morphs keep sample counts and x positions fixed. Never imply a measured trend from schematic data.
 
+Use [`parametric` and `sampleCurve`](curves.md) for a trace ending at a live input or an adaptive plot split at explicit breaks.
+
 ## Stage the motion
 
 `stagger(i, count, spread = 0.32)` returns normalized `{delay, span}` to spread starts over the first part of a transition. Spread these properties into a destination node’s options. All nodes receive equal time, the last one ends exactly at the destination, and a singleton gets the whole transition. Grids, strips and voxels accept `spread` directly and default to moving together. Use sequential timing when order carries meaning.

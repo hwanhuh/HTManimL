@@ -167,8 +167,9 @@ export function sceneCompiler(){
 export function project3d(panel,point){
   if(panel?.type!=='view3d')throw Error('project3d needs a view3d node');
   const copy={...panel};
-  sceneCompiler().prepare(copy,panel.id,()=>'#ffffff');
-  const projected=projectPoint(copy,point);
+  const compiler=sceneCompiler();
+  compiler.prepare(copy,panel.id,()=>'#ffffff');
+  const projected=projectPoint(copy,point,undefined,compiler.meshes);
   if(!projected)throw Error('project3d point outside camera depth range');
   return projected;
 }
