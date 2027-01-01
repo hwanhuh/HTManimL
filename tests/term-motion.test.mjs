@@ -15,7 +15,7 @@ const build=(last,first=prior)=>normalize({title:'Terms',scenes:[{title:'Terms',
 const arrival=(opts={},tracks)=>build({nodes:[formula({termFrom:from,...opts})],timeline:tracks&&{tracks}})[1];
 
 test('terms use the segment clock, independent stagger, keys, term paths and inspector rows',async()=>{
-  const recipe=await readDeck('skills/htmaniml/references/recipes/fractions.mjs');
+  const recipe=await readDeck('skills/htmaniml/examples/fractions.mjs');
   const [start,end]=recipe.scenes[0].steps.map(s=>s.nodes.find(n=>n.id==='result'));
   assert.deepEqual(start.formulas,end.formulas);
   assert.deepEqual(start.hiddenTerms,['a','join','b']);

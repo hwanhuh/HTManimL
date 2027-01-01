@@ -2,6 +2,8 @@
 
 [Overview](README.md) · [Examples](#examples) · [Author a talk](#author-directly) · [Present](#present-and-inspect) · [Verify](#verify) · [Pages](docs/pages.md)
 
+New here? [Build and check one click](skills/htmaniml/references/quickstart.md) with a circle, a TeX equation and live measurements. The [whole example](skills/htmaniml/references/recipes/first.mjs) fits in a single file.
+
 ## Open the gallery
 
 Open `index.html` in the repository root to see the gallery straight after cloning. To share one talk, send its HTML file from [`examples/`](examples/). Each opens offline. Press **L** for Korean, **D** for dark or light mode and **T** for the timeline.
@@ -65,6 +67,10 @@ For a short demo open `examples/gwn.html#scene=6&step=3` and advance once. Ten s
 
 [Browse the presentations and their editable sources](examples/). Each presentation includes the English and Korean versions. Use Node.js 20 or later to rebuild a talk. The [refresh instructions](#refresh-the-examples) cover library and gallery changes.
 
+Three short studies each isolate one idea. [Adding fractions](examples/fractions.html) brings two numerators into the same fraction. [Tracking a moving subject](examples/tracking.html) shows what happens when a ball finishes its move a second before the camera. [A moving tangent](examples/tangency.html) follows a point on a growing semicircle, then fixes the radius to derive the right angle.
+
+Earlier examples remain available directly. Open [Towers of Hanoi](examples/hanoi.html) for staged moves, [the wagon-wheel effect](examples/wheel.html) for discrete sampling and [softmax invariance](examples/shift.html) for matching repeated symbols.
+
 [Drawing with Fourier series](examples/fourier-drawing.mjs) samples a continuous pen stroke at 4,096 evenly spaced positions along its length. The mean fixes the origin. Each pair of frequencies adds two rotating vectors. Change the cutoff to compare the error across the whole drawing with the error at the tip of one feather.
 
 [Why 42°?](examples/rainbow.mjs) traces two refractions and one internal reflection in a spherical drop. It uses a refractive index of 4/3 for the first ray, then [different indices for red and violet](https://org.coloradomesa.edu/~chmiddle/research/files/Rainbows.pdf#page=32). The ray spacing illustrates the concentration of light. The colors and brightness are illustrative.
@@ -99,11 +105,11 @@ Open `parabola.html#scene=1&step=2&at=.5`. The height should be 1 and the slope 
 Two other studies use the same build and review commands with a different source file.
 
 - [Curves](skills/htmaniml/references/recipes/curves.mjs) moves the point and tangent on a growing semicircle. At the midpoint the radius is 90. The [curve guide](skills/htmaniml/references/curves.md) also shows how to split a graph at a pole.
-- [Tracking](skills/htmaniml/references/recipes/tracking.mjs) shows two cameras watching the same ball. Look at the crosshairs when the ball stops halfway through the shot. [Camera tracking](skills/htmaniml/references/tracking.md) follows the subject through an orbit and a lens change.
+- [Tracking](skills/htmaniml/examples/tracking.mjs) shows two cameras watching the same ball. Look at the crosshairs when the ball stops halfway through the shot. [Camera tracking](skills/htmaniml/references/tracking.md) follows the subject through an orbit and a lens change.
 
 ## Equations and 3D
 
-The [fraction study](skills/htmaniml/references/recipes/fractions.mjs) copies two numerators into an already typeset result. Scrub the move and watch the arrows. A single formula can have [separate timing and paths for named terms](skills/htmaniml/references/terms.md), even when the sources belong to different equations.
+The [fraction study](skills/htmaniml/examples/fractions.mjs) copies two numerators into an already typeset result. Scrub the move and watch the arrows. A single formula can have [separate timing and paths for named terms](skills/htmaniml/references/terms.md), even when the sources belong to different equations.
 
 Use the [math and 3D authoring guide](skills/htmaniml/references/science.md) for the full API. MathJax runs at build time and outputs vector geometry. A deck with no 3D content skips the WebGL renderer. This entire scene works offline.
 

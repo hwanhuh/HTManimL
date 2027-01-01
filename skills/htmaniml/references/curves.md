@@ -1,5 +1,7 @@
 # Follow a point on a curve
 
+Start with [the moving tangent](../examples/tangency.mjs). The second click holds the radius fixed so the velocity of the point is tangent to the circle. Differentiating the circle equation gives the dot product of the radius and velocity.
+
 In the [runnable semicircle and reciprocal](recipes/curves.mjs), the radius grows from 60 to 120 in 2.4 seconds. The angle changes only from 0.3 to 2.1 seconds. At 1.2 seconds the radius reads 90, the point sits at the top, and the tangent is horizontal. Open `#scene=1&step=2&at=0.5` to check it. The second scene shows two separate branches of the reciprocal.
 
 ## Choose what advances

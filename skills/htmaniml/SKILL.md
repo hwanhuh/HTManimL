@@ -13,6 +13,8 @@ Deliver an editable `.mjs` source and a self-contained `.html` the user can actu
 
 ## Set up the stage
 
+For a first talk, start with the [single-file working example](references/recipes/first.mjs) and its [quick start](references/quickstart.md). They cover 2D marks, TeX, one click, timing and browser checks. Use the specialist guides only as the talk needs them.
+
 Start new talks with `appearance:'auto'` for paired light and dark palettes and the embedded Manrope face. Match the language of the request. Use English first for the packaged examples. Keep one clear question, one visual subject and a stable reference on screen. Let the player handle navigation. Reserve most of the 16∶9 stage for motion. Assign custom diagram colors a light and dark pair using the [authoring guide](references/authoring.md). Keep an existing author's palette unless they ask you to change it.
 
 ## Direct the explanation
@@ -37,6 +39,8 @@ For a calculation, draft one line before drawing. Name the sample, the quantity 
 
 For a long source, choose one question a viewer can settle by watching. Carry a concrete example through a failed prediction, a correction and a visible check. Distinguish illustrative numbers from source measurements. For surfaces, use [actual face edges](references/recipes/edges.mjs) to track the same seam through a change of coordinates.
 
+Use one caption schedule per click. For a delayed conclusion, put `captionAt` on the arriving step and leave captions off the intermediate beats. For beat captions or an `@caption` track, omit `captionAt`.
+
 ## Connect the scenes
 
 For a dense diagram, run the [Q/K focus study](references/recipes/focus.mjs) to see one selected branch expand. For dimension changes try [packing occupied cells](references/recipes/unpack.mjs). Both are standalone author sources. [Direction notes](references/direction.md#keep-a-subject-visible-while-revealing-its-mechanism) explain the timing choices and a kernel merge. Reuse the choreography with the user's own data.
@@ -47,9 +51,9 @@ Use `bridge` to reuse drawings from the outgoing and incoming steps. Use `group`
 
 ## Equations and spatial scenes
 
-To assemble an equation, give repeated symbols distinct names. Lay out the destination once with `hiddenTerms`, map each arriving term back to its source with `termFrom` and schedule it on the [terms channel](references/terms.md). In [adding fractions](references/recipes/fractions.mjs), the numerators travel at different times while the bar stays still.
+To assemble an equation, give repeated symbols distinct names. Lay out the destination once with `hiddenTerms`, map each arriving term back to its source with `termFrom` and schedule it on the [terms channel](references/terms.md). In [adding fractions](examples/fractions.mjs), the numerators travel at different times while the bar stays still.
 
-When the subject moves faster than the shot, use [camera tracking](references/tracking.md) to keep its origin, a local point or a point on a deforming triangle in view. Watch the [two cameras](references/recipes/tracking.mjs) at half time.
+When the subject moves faster than the shot, use [camera tracking](references/tracking.md) to keep its origin, a local point or a point on a deforming triangle in view. Watch the [two cameras](examples/tracking.mjs) at half time.
 
 Read [science.md](references/science.md) for TeX, WebGL or both. Use `inlineMath:true` with single-line `$...$` for symbols within prose. Use `math` for real notation, especially fractions, matrices and aligned derivations. Give successive versions of an equivalent expression one `math` ID. The player matches groups and symbols inside it. For duplicate terms, a split, a merge or a diagram attached to one factor, read [named terms](references/terms.md). For several numeric substitutions keep the definition fixed, highlight the source data and reveal the calculations on separate IDs. Keep the color of each tracked term stable. For rearranged powers try `morph:'groups'`. Typeset register indices, powers and sums in TeX, including the small ones. Reserve outline interpolation for substitutions that stay recognizable in motion. For unrelated equations use `morph:false`. Check the [softmax example](examples/shift.mjs) for a derivation with a synchronized diagram. Verify the algebra and inspect repeated symbols in the moving frame.
 
@@ -65,7 +69,7 @@ node "$SKILL/scripts/deck.mjs" build talk.mjs talk.html --strict
 node "$SKILL/scripts/deck.mjs" review talk.html review --midpoints --strict
 ```
 
-Build needs only Node. The bundled MathJax compiler and Three.js core run locally. Keep vendor code out of the author source. Automated review uses Playwright and Chromium from the working project or `NODE_PATH`. If they are unavailable, inspect the HTML in an available browser and say which checks you performed.
+Build needs only Node. The bundled MathJax compiler and Three.js core run locally. Keep vendor code out of the author source. For a new review environment run `node "$SKILL/scripts/deck.mjs" doctor` and follow the [browser setup](references/quickstart.md#check-the-rendered-frames) if needed. If review remains unavailable, inspect the HTML in an available browser and say which checks you performed.
 
 For an important claim, attach a [step expectation](references/review.md#author-expectations) such as `expect:[{target:'mean',at:.27,equals:3.54,tolerance:.005},{target:'@caption',after:'result'}]`. Compute expected values independently. Run the review command to check the rendered values and order. A strict pass without assertions leaves the actual claims untested.
 

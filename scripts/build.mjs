@@ -5,9 +5,9 @@ import {bundle} from '../skills/htmaniml/scripts/lib/bundle.mjs';
 import {review} from '../skills/htmaniml/scripts/lib/review.mjs';
 
 process.chdir(fileURLToPath(new URL('..',import.meta.url)));
-// Keep the two short studies separate from the presentation gallery.
+// Authoring studies have stable paths outside the presentation gallery.
 await mkdir('dist/recipes',{recursive:true});
-for(const name of ['named-terms','bf16','bf16-together']){
+for(const name of ['first','named-terms','bf16','bf16-together']){
   const deck=await readDeck('skills/htmaniml/references/recipes/'+name+'.mjs');
   await writeFile('dist/recipes/'+name+'.html',await bundle(deck));
 }

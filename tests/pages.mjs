@@ -22,7 +22,9 @@ test('the standalone Pages checkout opens offline and links to the skill reposit
   const urls=await p.locator('article a').evaluateAll(elements=>elements.map(a=>a.href));
   const examples=(await readdir('examples')).filter(name=>name.endsWith('.html')).sort();
   const talks=await p.locator('.grid a[data-talk]').evaluateAll(items=>items.map(a=>a.href).sort());
-  assert.deepEqual(talks,examples.map(file));
+  const unlisted=['hanoi.html','shift.html','wheel.html'];
+  assert.deepEqual(talks,examples.filter(n=>!unlisted.includes(n)).map(file));
+  for(const name of unlisted)await access(new URL(file(name)));
   for(const url of urls)await access(new URL(url));
 });
 

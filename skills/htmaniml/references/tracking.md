@@ -1,6 +1,6 @@
 # Keep a moving point in the center
 
-In the [two-camera example](recipes/tracking.mjs), the ball covers four meters in one second. The shot takes two. Pause at one second to compare the crosshairs, then watch the return trip as both cameras rotate and zoom.
+In the [two-camera example](../examples/tracking.mjs), the ball covers four meters in one second. The shot takes two. Pause at one second to compare the crosshairs, then watch the return trip as both cameras rotate and zoom.
 
 Use `camera.target:'ball'` to pan between the transformed bounding-box centers at two poses. Use `camera.track:'ball'` on **both** poses to aim at the ball’s current object origin throughout the move. For an asymmetric mesh the origin and bounds center can differ even at a stop.
 

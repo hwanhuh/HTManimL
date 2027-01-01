@@ -129,7 +129,7 @@ test('a move into a new formula consumes the source once, then local clocks can 
 test('review distinguishes the space between travelling terms from an actual collision',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'term-review-')),file=join(dir,'deck.html'),out=join(dir,'out');
   t.after(()=>rm(dir,{recursive:true,force:true}));
-  const demo=await readDeck('skills/htmaniml/references/recipes/fractions.mjs');
+  const demo=await readDeck('skills/htmaniml/examples/fractions.mjs');
   const capture=async()=>{
     await writeFile(file,await bundle(demo));
     await review(file,out,{strict:true});

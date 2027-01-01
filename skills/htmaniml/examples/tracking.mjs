@@ -1,6 +1,7 @@
-// Build with node scripts/deck.mjs build references/recipes/tracking.mjs tracking.html
+// Build with node scripts/deck.mjs build examples/tracking.mjs tracking.html
 // Both cameras see the same motion. The left one interpolates two target poses.
 export default ({view3d,sphere3d,box3d,mesh3d,circle,line,text})=>{
+  const L=(en,ko)=>({en,ko});
   const height=460,cy=498,centers=[430,1170],views=['poses','live'];
   function shot(i,k){
     const id=views[i],cx=centers[i],orbit=k===2;
@@ -18,7 +19,7 @@ export default ({view3d,sphere3d,box3d,mesh3d,circle,line,text})=>{
     const ticks=Array.from({length:15},(_,j)=>box3d('tick'+j,[(j-7)/2,-r+.005,depth-.3],
       [j===7?.045:.025,.01,j%2?.46:.18],{color:j===7?'$accent':'$muted'}));
     return [
-      text(id+'-label',cx,261,i?'Track the ball':'Aim between endpoints',
+      text(id+'-label',cx,261,i?L('Track the ball','공을 따라가기'):L('Aim between endpoints','두 위치 사이를 이동하기'),
         {size:30,weight:700,fill:i?'$accent':'$ink',align:'middle'}),
       view3d(id,cx-340,cy-height/2,680,height,{camera,interactive:true,
         label:i?'The camera follows the moving ball':'The camera moves between the start and end positions',
@@ -40,15 +41,15 @@ export default ({view3d,sphere3d,box3d,mesh3d,circle,line,text})=>{
   ]}};
   const at=[.17,.36,.5,.74,.93,1];
   const centered={target:'live',object:'ball',at,equals:[centers[1],cy],tolerance:.5};
-  return {title:'Keeping a moving subject in frame',appearance:'auto',scenes:[{
-    title:'Why does the ball drift off center?',
-    subtitle:'The ball travels four meters in one second. Each shot lasts two seconds.',
+  return {title:L('Keeping a moving subject in frame','움직이는 피사체 추적하기'),languages:['en','ko'],appearance:'auto',scenes:[{
+    title:L('Why does the ball drift off center?','공이 왜 화면 중앙에서 벗어날까?'),
+    subtitle:L('The ball travels four meters in one second. Each shot lasts two seconds.','공은 1초 동안 4 m를 움직입니다. 카메라의 이동 시간은 2초입니다.'),
     steps:[
-      {...pose(0),caption:'The crosshairs mark the center of each view. Watch the dot on the ball.'},
-      {...pose(1),...move,captionAt:.56,caption:'Halfway through the shot, the ball stops. The camera on the left is still catching up.',
+      {...pose(0),caption:L('The crosshairs mark the center of each view. Watch the dot on the ball.','십자선은 화면 중앙에 고정돼 있습니다. 공 위의 점을 눈여겨보세요.')},
+      {...pose(1),...move,captionAt:.56,caption:L('Halfway through the shot, the ball stops. The camera on the left is still catching up.','공이 멈춘 뒤에도 왼쪽 카메라는 1초 더 움직입니다.'),
         expect:[centered,{target:'poses',object:'ball',at,tolerance:.5,
           equals:t=>[centers[0]+4*Math.min(t,1-t)*height/(12*Math.tan(22*Math.PI/180)),cy]}]},
-      {...pose(2),...move,captionAt:.56,caption:'On the return trip, the right camera keeps the ball centered as it turns and zooms.',
+      {...pose(2),...move,captionAt:.56,caption:L('On the return trip, the right camera keeps the ball centered as it turns and zooms.','오른쪽 카메라는 돌아가며 확대하는 동안에도 공을 화면 중앙에 둡니다.'),
         expect:[centered,{target:'live-dot',at,equals:[centers[1],cy],tolerance:.5}]}
     ]
   }]};

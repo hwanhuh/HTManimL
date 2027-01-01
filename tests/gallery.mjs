@@ -7,6 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 
 const file=name=>pathToFileURL(resolve('dist',name)).href;
+const listed=name=>!['hanoi.html','shift.html','wheel.html'].includes(name);
 async function gallery(t,opts={},entry=file('index.html')){
   const browser=await chromium.launch({args:['--use-angle=swiftshader','--disable-gpu-compositing']});
   t.after(()=>browser.close());
@@ -40,7 +41,10 @@ test('the offline gallery links to the local skill, all talks and both sets of p
   assert.ok(await p.locator('.copy-command').isHidden());
   const talks=(await readdir('examples')).filter(name=>name.endsWith('.html')).sort();
   const links=await p.locator('.grid a[data-talk]').evaluateAll(items=>items.map(a=>a.href).sort());
-  assert.deepEqual(links,talks.map(file));
+  assert.deepEqual(links,talks.filter(listed).map(file));
+  for(const slug of ['fractions','tangency','tracking'])assert.ok(links.includes(file(slug+'.html')));
+  const topics=await p.locator('article[data-category]').evaluateAll(cards=>[...new Set(cards.map(c=>c.dataset.category))].sort());
+  assert.deepEqual(await p.locator('select option').evaluateAll(options=>options.map(o=>o.value).filter(Boolean).sort()),topics);
   for(const u of await p.locator('article a').evaluateAll(links=>links.map(l=>l.href)))await access(new URL(u));
   for(const theme of ['light','dark']){
     if(await p.locator('html').getAttribute('data-theme')!==theme)await p.click('.theme');
@@ -156,7 +160,8 @@ test('the main checkout plays every standalone example offline without a build s
   const links=await page.locator('.grid a[data-talk]').evaluateAll(items=>items.map(a=>a.href).sort());
   const sources=[...await readdir('examples'),...await readdir('skills/htmaniml/examples')];
   assert.deepEqual(examples,sources.filter(name=>name.endsWith('.mjs')).map(name=>name.slice(0,-4)+'.html').sort());
-  assert.deepEqual(links,examples.map(name=>here('examples/'+name)));
+  assert.deepEqual(links,examples.filter(listed).map(name=>here('examples/'+name)));
+  for(const legacy of ['hanoi','shift','wheel'])assert.ok(examples.includes(legacy+'.html'));
   assert.equal(await page.locator('.install-link').evaluate(a=>a.href),here('skills/htmaniml/SKILL.md'));
   assert.ok(await page.locator('.copy-command').isHidden());
   await page.click('.copy-install');
@@ -225,7 +230,7 @@ test('the Fourier pen and the rainbow ray agree with their traces between stops'
     }
     return max;
   },times);
-  assert.ok(error<.05,'Ray and graph diverged by '+error+' degrees');
+  assert.ok(error<.0001,'Ray and graph diverged by '+error+' degrees');
 });
 
 test('torus math leaves no copy one compositor tile above the equation',async t=>{

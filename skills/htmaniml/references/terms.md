@@ -27,7 +27,7 @@ const steps = [first,split,swap,collect].map(formula=>({duration:2000,nodes:[for
 
 ## Bring numerators into one fraction
 
-Run the [fraction example](recipes/fractions.mjs). At the first stop the answer already has its fraction bar and denominator. Each source numerator arrives on its own curve. The arrows end 14 stage units from the moving ink. The demo checks this gap at seven moments.
+Run the [fraction example](../examples/fractions.mjs). At the first stop the answer already has its fraction bar and denominator. Each source numerator arrives on its own curve. The arrows end 14 stage units from the moving ink. The demo checks this gap at seven moments.
 
 Use the same TeX at both stops. `hiddenTerms` reserves space for named groups without printing them. The compiled formula and its MathJax layout are shared. Keeping the formula’s position, size and alignment fixed also keeps its bar and denominator fixed.
 

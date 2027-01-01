@@ -19,16 +19,21 @@ const entries=[
   ['bf16-triton','BF16 packing and Triton decode','Systems',2,2,901,460,1250,/^(tag|lo\d|hi\d|return\d)/],
   ['flash-attention','FlashAttention','Systems',0,0,1155,402,1275,/^(s-cell|p-cell|drop)/],
   ['gwn','Generalized winding numbers','Geometry',5,2,418,479,1110,/^sphere-view/],
+  ['fractions','Adding fractions','Math',0,1,800,470,1230,/^(left|plus|right|result|arrow-.*)$/,.75],
+  ['tracking','Tracking a moving subject','Optics',0,1,800,507,1550,/^(live-|poses-|live$|poses$|divider$)(?!label)/,.50],
+  ['tangency','A moving tangent','Geometry',0,2,555,475,1000,/^(diameter|arc|spoke|center|origin|square|rim-|label)/,.25],
   ['descent','Gradient descent','Math',2,1,1094,404,1190,/^graph$/],
   ['morph','Mesh morphing','Geometry',1,0,1135,451,1300,/^(model|orbit|tick)/],
   ['conics','Conic sections','Math',3,3,435,515,1310,/^(area|half|asymptote|line-name|AB|AF|BF|AH|right-|bisect-|pt-|label-|side-|[abh][hf]-val)/],
   ['dolly','The dolly zoom','Optics',0,0,1025,444,1050,/^studio$/],
   ['spatial','Sparse 3D attention','Systems',0,0,800,449,1580,/^[AB]-?\d/],
   ['kernel-fusion','One kernel, two reads','Systems',0,0,1130,428,1280,/^(source|trace|cap|read)/],
+  // Still build the original talks and posters for bookmarks and downloads.
   ['wheel','The wagon-wheel effect','Optics',2,1,800,476,1580,/^(real-|near-|index|turn-)(?!which|value)/],
   ['shift','Softmax invariance','Math',0,2,795,456,1460,/^(?!@)/],
   ['hanoi','Towers of Hanoi','Algorithms',0,2,800,491,1640,/^(?!@)/,.53]
 ];
+const unlisted=new Set(['wheel','shift','hanoi']);
 const folder='scripts/gallery',asset='skills/htmaniml/assets';
 await mkdir('dist/posters',{recursive:true});
 const talk='dist/showcase/faster-inference-fewer-bytes.html';
@@ -105,6 +110,7 @@ try{
       },{i,j,x,y,w,layers:layers.source,time,mode});
       await p.screenshot({path:'dist/posters/'+slug+'-'+mode+'.png',clip:{x:0,y:0,width:900,height:490}});
     }
+    if(unlisted.has(slug))continue;
     cards.push(`<article data-category="${category}"><a href="${slug}.html" data-talk>
       <div class="poster"><img data-poster="posters/${slug}-light.png" decoding="async" width="900" height="490" loading="${cards.length<3?'eager':'lazy'}" alt=""><span aria-hidden="true">↗</span></div>
       <h3>${title}</h3><p>${category}<span></span>${steps} steps</p>
