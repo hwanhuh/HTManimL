@@ -1,7 +1,6 @@
 // Take clean detail views of the actual decks. No extra assets in the player.
 import {chromium} from 'playwright';
 import {withGalleryIcon} from './gallery/icon.mjs';
-import {reviewSample} from './gallery/review-sample.mjs';
 import {createHash} from 'node:crypto';
 import {copyFile,mkdir,readFile,writeFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
@@ -148,8 +147,7 @@ try{
 }finally{await browser.close()}
 const template=withGalleryIcon(await readFile(folder+'/index.html','utf8')).replace(/<!-- math (.*?) -->/g,(_,tex)=>formula(tex));
 const version=JSON.parse(await readFile('package.json','utf8')).version;
-const reviewFrames=await reviewSample();
-const gallery=template.replace('<!-- review-frames -->',()=>reviewFrames).replace('<!-- examples -->',()=>cards.join('\n'))
+const gallery=template.replace('<!-- examples -->',()=>cards.join('\n'))
   .replace('<!-- feature -->',()=>feature).replace('<!-- count -->',cards.length+Number(!!feature))
   .replace('class="install-link"',repo?'class="install-link"':'class="install-link" data-skill="../skills/htmaniml/"')
   .replaceAll('%%version%%',version)
@@ -182,7 +180,6 @@ if(process.argv.includes('--sync-examples')){
     }
   }
   if(feature)await copyFile('dist/posters/conference.png','docs/posters/conference.png');
-  for(const id of ['radius','angle'])await copyFile('dist/posters/review-'+id+'.png','docs/posters/review-'+id+'.png');
   const entry=gallery
     .replace(/href="([\w-]+\.html)" download=/g,'href="examples/$1" download=')
     .replaceAll('"mark.svg"','"scripts/gallery/mark.svg"')

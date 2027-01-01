@@ -4,7 +4,9 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {access, readFile, readdir} from 'node:fs/promises';
+import {access, mkdtemp, readFile, readdir, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {review} from '../skills/htmaniml/scripts/lib/review.mjs';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {exampleSources} from '../scripts/example-files.mjs';
@@ -392,23 +394,27 @@ test('the promo matches the torus at the edit and resolves to the expanded name'
   assert.equal(await visibleLetters(),'HTManimL');
 });
 
-test('the gallery exposes a real review and downloads the same standalone talk', async t => {
-  const p = await gallery(t, {acceptDownloads:true}, file('index.html')+'#review');
-  assert.ok(await p.locator('#review').evaluate(el => {
-    const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
-    return el.open && Math.abs(el.getBoundingClientRect().top - padding) < 2;
-  }), 'the review deep link should open the panel and respect the gallery scroll padding');
+test('the rainbow draws its radius before showing the 42° label', async t => {
+  const dir = await mkdtemp(resolve(tmpdir(), 'htmaniml-rainbow-'));
+  t.after(() => rm(dir, {recursive:true, force:true}));
+  await review('dist/rainbow.html', dir, {
+    lang:'en', theme:'light', only:'1.2', midpoints:true, scanLabels:true, strict:true
+  });
+  const {checks, frames} = JSON.parse(await readFile(resolve(dir, 'report.json'), 'utf8'));
+  const check = checks.find(({rule}) => rule.target === 'sky-radius-label');
+  assert.equal(check.measurement.actual, 42);
+  assert.equal(check.order.after, 'sky-radius');
+  assert.ok(check.order.passed);
+  const {evidenceAt, targetAt} = check.order;
+  assert.ok(frames.some(frame => frame.t >= evidenceAt && frame.t < targetAt));
+  assert.ok(frames.some(frame => frame.t === 1));
+});
+
+test('the examples follow the three prompts and offer standalone downloads', async t => {
+  const p = await gallery(t, {acceptDownloads:true}, file('index.html')+'#examples');
+  assert.equal(await p.locator('#examples > .explain + .bar').count(), 1);
   for (const width of [320, 390, 768, 1366]) {
     await p.setViewportSize({width, height:860});
-    const proof = p.locator('.review-sample');
-    if (!await proof.evaluate(el => el.open)) await proof.locator('summary').click();
-    const frames = proof.locator('img');
-    assert.equal(await frames.count(), 2);
-    await frames.last().scrollIntoViewIfNeeded();
-    await frames.evaluateAll(images => Promise.all(images.map(img => img.decode())));
-    const [before,after] = (await proof.locator('time').allTextContents()).map(parseFloat);
-    assert.ok(before>0 && before<after, 'the review must show two ordered frames');
-    assert.ok(await proof.evaluate(el => el.scrollWidth <= el.clientWidth));
     assert.ok(await p.locator('.card-meta').evaluateAll(items => items.every(el => el.scrollWidth <= el.clientWidth+1)));
   }
   const links = p.locator('.grid .save-talk');

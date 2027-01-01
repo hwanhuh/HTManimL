@@ -104,7 +104,7 @@ Open `dolly.html` and advance one step. Drag the scene to orbit, then double-cli
 - [Animate LaTeX terms](skills/htmaniml/references/terms.md) and keep a wire attached when two identical symbols swap places.
 - [Direct a 3D scene](skills/htmaniml/references/science.md) with Three.js geometry, a moving camera and live measurements.
 - [Follow player events](skills/htmaniml/references/events.md) to keep a simulation or a sound cue in sync with each click.
-- [Check a claim on screen](skills/htmaniml/references/review.md) in either language or theme. [See two browser captures](https://hwanhuh.github.io/HTManimL/#review) that show when a radius finishes drawing and when its angle appears.
+- [Check a claim on screen](skills/htmaniml/references/review.md) in either language or theme.
 
 [Contribute](CONTRIBUTING.md) · [Build and test the gallery](GUIDE.md#verify) · [Prepare GitHub Pages](docs/pages.md) · [Licenses and credits](GUIDE.md#license)
 

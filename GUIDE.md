@@ -357,7 +357,7 @@ npx playwright install chromium
 npm run examples
 ```
 
-Open `index.html` directly. The build also creates the posters and the frames shown in **Browser review**. Edit the source files, rebuild, and run `npm run test:gallery`. Commit only your source changes. [Pages](docs/pages.md) builds a new copy from those sources.
+Open `index.html` directly. The build also creates the gallery posters. Edit the source files, rebuild, and run `npm run test:gallery`. Commit only your source changes. [Pages](docs/pages.md) builds a new copy from those sources.
 
 To inspect the rainbow example, run `node skills/htmaniml/scripts/deck.mjs review dist/rainbow.html review/rainbow --only 1.2 --midpoints --scan-labels --strict`. The captures and measured reveal order are in `review/rainbow/`. A passing sample checks the specified moment and conditions. It cannot judge the explanation or guarantee that every frame is clear.
 

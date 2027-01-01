@@ -28,7 +28,7 @@
     "vendor": "node scripts/vendor.mjs",
     "test:webkit": "node --test tests/webkit.mjs",
     "lint": "eslint --max-warnings 0 eslint.config.mjs scripts skills/htmaniml/scripts skills/htmaniml/assets tests",
-    "prettier": "prettier .prettierrc.json eslint.config.mjs tsconfig.json package.json .github/workflows/ci.yml CONTRIBUTING.md scripts/check-examples.mjs scripts/build.mjs scripts/example-files.mjs scripts/gallery/icon.mjs scripts/gallery/review-sample.mjs \"skills/htmaniml/assets/render*.js\" \"skills/htmaniml/scripts/lib/{compile*,validation}.mjs\"",
+    "prettier": "prettier .prettierrc.json eslint.config.mjs tsconfig.json package.json .github/workflows/ci.yml CONTRIBUTING.md scripts/check-examples.mjs scripts/build.mjs scripts/example-files.mjs scripts/gallery/icon.mjs \"skills/htmaniml/assets/render*.js\" \"skills/htmaniml/scripts/lib/{compile*,validation}.mjs\"",
     "format": "npm run prettier -- --write",
     "format:check": "npm run prettier -- --check",
     "typecheck": "tsc -p tsconfig.json",
