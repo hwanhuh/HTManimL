@@ -70,7 +70,9 @@ test('label scan sees the stroke of a clock hand over a number and respects dept
     {strokeWidth:10,pivot:[500,450],angle});
   const dial=async(...hands)=>{
     const nodes=[hand('behind',218),text('twelve',500,245,'12',{align:'middle',size:43}),
-      text('three',705,450,'3',{align:'middle',size:43}),...hands];
+      text('three',705,450,'3',{align:'middle',size:43}),
+      // A taller glyph used to put both neighboring probe rows outside the stroke.
+      text('nine',295,450,'9',{align:'middle',size:48}),...hands];
     await writeFile(file,await bundle(normalize({title:'Dial',scenes:[
       {title:'Clock',bare:true,steps:[{nodes}]}
     ]})));
@@ -78,8 +80,11 @@ test('label scan sees the stroke of a clock hand over a number and respects dept
   const options={scanLabels:true,strict:true};
   await dial(hand('short',176),hand('diagonal',320,45));
   await review(file,out,options);
-  await dial(hand('minute',214),hand('hour',214,90));
+  await dial(hand('minute',214),hand('hour',214,90),hand('second',214,-90));
   await assert.rejects(review(file,out,options),/overlapping content/);
   const {frames}=JSON.parse(await readFile(join(out,'report.json'),'utf8'));
-  assert.deepEqual(frames[0].flags,['label covered: twelve by line minute','label covered: three by line hour']);
+  assert.deepEqual(frames[0].flags,[
+    'label covered: twelve by line minute','label covered: three by line hour',
+    'label covered: nine by line second'
+  ]);
 });

@@ -105,12 +105,14 @@ test('player events follow the transport and the incoming step clock',async t=>{
     assert.deepEqual(tail.filter(e=>e.type==='beatenter').map(e=>e.beatIndex),[1,2]);
   });
   await t.test('pause/resume preserves a run, replay interrupts it, seek cancels it and skip snaps',async()=>{
-    await page.evaluate(()=>{
+    // Start outside the preceding autoplay URL and its open timeline.
+    await open('');
+    const log=await page.evaluate(()=>{
       motionDeck.go(1,0);events.length=0;
       motionDeck.next();motionDeck.pause();motionDeck.pause();motionDeck.resume();motionDeck.resume();
       motionDeck.replay();motionDeck.seek(.4);
+      return events.splice(0);
     });
-    const log=await take();
     assert.deepEqual(types(log),['stepenter','beatenter','pause','resume','cancel','replay','stepenter','beatenter','cancel','seek']);
     assert.ok(log[2].paused&&!log[3].paused);
     assert.deepEqual(log.filter(e=>e.type==='cancel').map(e=>e.action),['replay','seek']);
@@ -124,6 +126,29 @@ test('player events follow the transport and the incoming step clock',async t=>{
     const cut=await take();
     assert.deepEqual(types(cut),['stepenter','stepcomplete']);
     assert.ok(cut.every(e=>e.silent&&e.source==='stage'&&e.duration===0));
+  });
+  await t.test('a paused playhead stays fixed across frames and resumes the same beat',async()=>{
+    const held=await page.evaluate(async()=>{
+      motionDeck.go(1,1,.25);
+      motionDeck.resume();
+      events.length=0;
+      motionDeck.pause();
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      return {at:motionDeck.progress,running:motionDeck.running,events:events.splice(0)};
+    });
+    assert.equal(held.at,.25);
+    assert.equal(held.running,false);
+    assert.deepEqual(types(held.events),['pause']);
+    await page.evaluate(()=>motionDeck.resume());
+    await page.waitForFunction(()=>motionDeck.progress>.25);
+    const resumed=await page.evaluate(()=>{
+      motionDeck.pause();
+      return events.splice(0);
+    });
+    assert.equal(resumed[0].progress,.25);
+    assert.equal(resumed[0].type,'resume');
+    assert.equal(resumed.at(-1).type,'pause');
+    assert.ok(resumed.length>=3&&resumed.slice(1,-1).every(e=>e.type==='progress'&&e.progress>.25));
   });
   await t.test('reversing mid-beat preserves position and does not start fresh effects',async()=>{
     await page.evaluate(()=>{

@@ -38,7 +38,12 @@ export function inspectStage({i,j,t,subjects,duration,scanLabels}){
       const r=text.getExtentOfChar(k);
       let hits=0;
       for(let u=0;u<7;u++)for(let v=0;v<7;v++){
-        const p=new DOMPoint(r.x+r.width*(u+.5)/7,r.y+r.height*(v+2)/10).matrixTransform(m);
+        // Stratify each axis into 49 positions while keeping one probe in
+        // each of the 7×7 cells. Aligned rows can miss most of a horizontal
+        // stroke when a fallback font changes the glyph height by a pixel.
+        const x=(u+((2*v)%7+.5)/7)/7;
+        const y=(v+((3*u)%7+.5)/7)/7;
+        const p=new DOMPoint(r.x+r.width*x,r.y+r.height*(.15+.7*y)).matrixTransform(m);
         if(p.x<visible.left||p.x>visible.right||p.y<visible.top||p.y>visible.bottom||
            p.x<box.left||p.x>box.right||p.y<box.top||p.y>box.bottom)continue;
         if(line.isPointInStroke(p.matrixTransform(inverse))&&++hits+previous>=11)return true;
