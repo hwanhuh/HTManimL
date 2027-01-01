@@ -18,8 +18,11 @@ export async function bundle(deck,{extension}={}) {
   if(extension!==undefined&&(!extension.trim()||/<\/script|<!--/i.test(extension)))
     throw Error('Use nonempty browser JavaScript without raw </script or <!-- delimiters in the extension');
   const license=await asset('../LICENSE');
-  const [markup,css,renderer,player]=await Promise.all(
-    ['player.html','player.css','render.js','player.js'].map(asset));
+  // Inline the renderer fragments in the player's private scope for file:// playback.
+  const [markup,css,player,...renderer]=await Promise.all([
+    'player.html','player.css','player.js','render-text.js','render-routes.js',
+    'render-tween.js','render-layers.js','render-dissolve.js','render.js'
+  ].map(asset));
   const textures=deck.textures?.length?await asset('texture.js'):'';
   const space=deck.scenes.some(s=>s.steps.some(t=>[t,...(t.beats??[])].some(b=>b.nodes.some(n=>n.type==='view3d'))))?(await asset('projection.mjs')).replace(/^export /gm,'')+'\n'+(await asset('camera.js'))+'\n'+(await asset('space.js')):'';
   const glyphs=deck.batches?.length&&deck.scenes.some(s=>s.steps.some(t=>[t,...(t.beats??[])].some(
@@ -61,7 +64,7 @@ ${layout}
 ${terms}
 ${tracks}
 ${bindings}
-${renderer}
+${renderer.join('\n')}
 ${await asset('record.js')}
 ${deck.programs?.length?await asset('inspect-bindings.js'):''}
 ${inspector}
