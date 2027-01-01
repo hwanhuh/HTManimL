@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {resolve, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {access, readFile} from 'node:fs/promises';
+import {access, readFile, readdir} from 'node:fs/promises';
 
 const root=resolve('dist'), file=name=>pathToFileURL(resolve(root,name)).href;
 const repo=process.env.GITHUB_REPOSITORY, [owner,project]=repo.split('/');
@@ -20,7 +20,9 @@ test('the standalone Pages checkout opens offline and links to the skill reposit
   assert.equal(await p.locator('header .repo').evaluate(n=>n.href),'https://github.com/'+repo);
   assert.equal(await p.locator('.copy-install').getAttribute('title'),'Install the htmaniml skill from https://github.com/'+repo);
   const urls=await p.locator('article a').evaluateAll(elements=>elements.map(a=>a.href));
-  assert.equal(await p.locator('.grid a[data-talk]').count(),16);
+  const examples=(await readdir('examples')).filter(name=>name.endsWith('.html')).sort();
+  const talks=await p.locator('.grid a[data-talk]').evaluateAll(items=>items.map(a=>a.href).sort());
+  assert.deepEqual(talks,examples.map(file));
   for(const url of urls)await access(new URL(url));
 });
 

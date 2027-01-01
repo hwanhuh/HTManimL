@@ -19,7 +19,7 @@ npx playwright install chromium
 npm run pages:prepare -- --include-showcase
 ```
 
-This builds the full gallery with 16 engine demos and Hwan Heo’s original 37-slide conference talk. The talk runs its own bilingual player and retains its own terms. For just the 16 demos, run `npm run pages:prepare` without the flag.
+This builds the full gallery with all engine demos and Hwan Heo’s original 37-slide conference talk. The talk runs its own bilingual player and retains its own terms. To build the engine demos alone, run `npm run pages:prepare` without the flag.
 
 The task builds the committed tree in a temporary directory. It ignores stale files in `dist/`. It checks the standalone examples, fonts, project-relative links, example launch, install prompt and direct slide links in Chromium before updating the local `gh-pages` ref. It does not push. If you use a remote other than GitHub, set `GITHUB_REPOSITORY=owner/repository` to specify the install URL.
 

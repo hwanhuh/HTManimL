@@ -24,8 +24,10 @@ Camera readouts track the live view. Paused orbits survive palette changes. Text
 
 Two short, editable studies show how to [open up a Q/K pipeline](skills/htmaniml/references/recipes/focus.mjs) and [pack occupied voxels into a row](skills/htmaniml/references/recipes/unpack.mjs). The [direction guide](skills/htmaniml/references/direction.md) walks through the cues. Both build with the same command as any gallery source.
 
-Try these three moments in the gallery.
+Try these moments in the gallery.
 
+- **Drawing with Fourier series** adds more rotating vectors. Watch the tip of the hummingbird’s tail as the average error falls. [Replay the complete drawing](https://hwanhuh.github.io/HTManimL/fourier-drawing.html?replay=1#scene=5&step=2).
+- **Why 42°?** sends a family of parallel rays into a drop. [Watch the rays bunch up](https://hwanhuh.github.io/HTManimL/rainbow.html?replay=1#scene=3&step=4) near the peak of the curve.
 - **The dolly zoom** keeps the ring between two marks. Advance again to separate the effects of moving the camera and changing the lens.
 - **Gradient descent** leaves the first trajectory on the surface. Compare a second learning rate from the same starting point.
 - **Conic sections** uses a single geometric construction to turn a distance of 15 into a perimeter of 45.
@@ -61,7 +63,11 @@ For a short demo open `examples/gwn.html#scene=6&step=3` and advance once. Ten s
 
 ## Examples
 
-[Browse the 16 presentations and their editable sources](examples/). Each presentation includes the English and Korean versions. Use Node.js 20 or later to rebuild a talk. The [refresh instructions](#refresh-the-examples) cover library and gallery changes.
+[Browse the presentations and their editable sources](examples/). Each presentation includes the English and Korean versions. Use Node.js 20 or later to rebuild a talk. The [refresh instructions](#refresh-the-examples) cover library and gallery changes.
+
+[Drawing with Fourier series](examples/fourier-drawing.mjs) samples a continuous pen stroke at 4,096 evenly spaced positions along its length. The mean fixes the origin. Each pair of frequencies adds two rotating vectors. Change the cutoff to compare the error across the whole drawing with the error at the tip of one feather.
+
+[Why 42°?](examples/rainbow.mjs) traces two refractions and one internal reflection in a spherical drop. It uses a refractive index of 4/3 for the first ray, then [different indices for red and violet](https://org.coloradomesa.edu/~chmiddle/research/files/Rainbows.pdf#page=32). The ray spacing illustrates the concentration of light. The colors and brightness are illustrative.
 
 The Gaussian splatting talk adapts [A Comprehensive Analysis of Gaussian Splatting Rasterization](https://hwan-h-heo.github.io/blogs/posts/a-comprehensive-analysis-of-gaussian-splatting-rasterization/). The opening jellyfish is a procedural illustration. Its three depth layers are included in the package. To regenerate them, run `node examples/gaussian-splatting/render.mjs` with Node.js 22 or newer.
 

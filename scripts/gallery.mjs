@@ -11,6 +11,8 @@ process.chdir(fileURLToPath(new URL('..',import.meta.url)));
 const entries=[
   // slug, title, category, scene, step, center x/y, framing width, visible layers, optional time
   ['gaussian-splatting','3D Gaussian splatting','Geometry',0,0,1118,429,1430,/^slab\d$/],
+  ['fourier-drawing','Drawing with Fourier series','Math',0,0,585,450,1550,/^(plumage|orbit|arm|pivot|origin|haze|ink|nib)/],
+  ['rainbow','Why 42°? The primary rainbow','Optics',0,0,1031,433,1134,/^(sky-(base|haze|dawn|cloud|inner)|bow-|land-)/],
   ['quad-remesh','Quad remeshing','Geometry',0,1,1124,287,988,/^(quadPhoto|armGuide|armTip|armFocus)$/],
   ['flow-matching','Flow matching','Math',0,0,1103,442,1515,/^(source|goal|stream|phase|sampleRoute|bead)/],
   ['fusion-story','From three kernels to one','Systems',2,0,558,491,1085,/^(op-|load-|store-|bypass-|envelope|dispatch-|launch-|memory|formula|register|read-|write-)/],
@@ -22,9 +24,9 @@ const entries=[
   ['conics','Conic sections','Math',3,3,435,515,1310,/^(area|half|asymptote|line-name|AB|AF|BF|AH|right-|bisect-|pt-|label-|side-|[abh][hf]-val)/],
   ['dolly','The dolly zoom','Optics',0,0,1025,444,1050,/^studio$/],
   ['spatial','Sparse 3D attention','Systems',0,0,800,449,1580,/^[AB]-?\d/],
+  ['kernel-fusion','One kernel, two reads','Systems',0,0,1130,428,1280,/^(source|trace|cap|read)/],
   ['wheel','The wagon-wheel effect','Optics',2,1,800,476,1580,/^(real-|near-|index|turn-)(?!which|value)/],
   ['shift','Softmax invariance','Math',0,2,795,456,1460,/^(?!@)/],
-  ['kernel-fusion','One kernel, two reads','Systems',0,0,1130,428,1280,/^(source|trace|cap|read)/],
   ['hanoi','Towers of Hanoi','Algorithms',0,2,800,491,1640,/^(?!@)/,.53]
 ];
 const folder='scripts/gallery',asset='skills/htmaniml/assets';

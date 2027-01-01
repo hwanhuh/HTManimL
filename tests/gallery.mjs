@@ -38,7 +38,9 @@ test('the offline gallery links to the local skill, all talks and both sets of p
   const target=(await p.evaluate(()=>window.copied)).split(' ').at(-1);
   await access(new URL('SKILL.md',target));
   assert.ok(await p.locator('.copy-command').isHidden());
-  assert.equal(await p.locator('.grid a[data-talk]').count(),16);
+  const talks=(await readdir('examples')).filter(name=>name.endsWith('.html')).sort();
+  const links=await p.locator('.grid a[data-talk]').evaluateAll(items=>items.map(a=>a.href).sort());
+  assert.deepEqual(links,talks.map(file));
   for(const u of await p.locator('article a').evaluateAll(links=>links.map(l=>l.href)))await access(new URL(u));
   for(const theme of ['light','dark']){
     if(await p.locator('html').getAttribute('data-theme')!==theme)await p.click('.theme');
@@ -48,8 +50,13 @@ test('the offline gallery links to the local skill, all talks and both sets of p
       assert.ok(url.endsWith('-'+theme+'.png')||url.endsWith('/conference.png'));
     }
   }
-  await p.selectOption('select','Math');
-  assert.equal(await p.locator('article:visible').count(),4);
+  for(const [category,slug] of [['Math','fourier-drawing'],['Optics','rainbow']]){
+    await p.selectOption('select',category);
+    const visible=await p.locator('article:visible a').evaluateAll(items=>items.map(a=>a.href));
+    const matching=await p.locator('article[data-category="'+category+'"] a').evaluateAll(items=>items.map(a=>a.href));
+    assert.deepEqual(visible,matching);
+    assert.ok(visible.some(url=>new URL(url).pathname.endsWith('/'+slug+'.html')));
+  }
   await p.selectOption('select','');
   assert.equal(await p.locator('article:visible').count(),Number(await p.locator('sup').innerText()));
 });
@@ -142,12 +149,13 @@ test('the featured examples open at their teaching steps and keep the chosen the
   }
 });
 
-test('the main checkout plays all 16 standalone examples offline without a build server',async t=>{
+test('the main checkout plays every standalone example offline without a build server',async t=>{
   const here=name=>pathToFileURL(resolve(name)).href;
   const page=await gallery(t,{},here('index.html'));
   const examples=(await readdir('examples')).filter(name=>name.endsWith('.html')).sort();
   const links=await page.locator('.grid a[data-talk]').evaluateAll(items=>items.map(a=>a.href).sort());
-  assert.equal(examples.length,16);
+  const sources=[...await readdir('examples'),...await readdir('skills/htmaniml/examples')];
+  assert.deepEqual(examples,sources.filter(name=>name.endsWith('.mjs')).map(name=>name.slice(0,-4)+'.html').sort());
   assert.deepEqual(links,examples.map(name=>here('examples/'+name)));
   assert.equal(await page.locator('.install-link').evaluate(a=>a.href),here('skills/htmaniml/SKILL.md'));
   assert.ok(await page.locator('.copy-command').isHidden());
@@ -175,6 +183,49 @@ test('the main checkout plays all 16 standalone examples offline without a build
     assert.deepEqual(await page.evaluate(()=>[motionDeck.lang,motionDeck.sceneIndex+motionDeck.stepIndex]),['ko',1],name);
   }
   assert.deepEqual(external,[]);
+});
+
+test('the Fourier pen and the rainbow ray agree with their traces between stops',async t=>{
+  const p=await gallery(t);
+  // Seek out of order so an accumulating trace cannot pass by playing forward.
+  const times=[.23,.73,.48,.96,.02,.54,.81,.37,.62,.13];
+  await p.goto(file('fourier-drawing.html'));
+  const gap=await p.evaluate(async times=>{
+    await motionDeckReady;
+    motionDeck.go(4,1);
+    const pen=document.querySelector('#stage [data-id="nib2"]');
+    const strokes=[...document.querySelectorAll('#stage polyline[data-id^="ink"]')];
+    return Math.max(...times.map(t=>{
+      motionDeck.seek(t);
+      const {points}=strokes.findLast(s=>s.getAttribute('opacity')!=='0'&&s.points.numberOfItems>1);
+      const tip=points.getItem(points.numberOfItems-1);
+      return Math.hypot(tip.x-pen.cx.baseVal.value,tip.y-pen.cy.baseVal.value);
+    }));
+  },times);
+  assert.ok(gap<1,'Pen missed its trace by '+gap+' stage units');
+
+  await p.goto(file('rainbow.html'));
+  const error=await p.evaluate(async times=>{
+    await motionDeckReady;
+    let max=0;
+    for(const step of [1,2]){
+      motionDeck.go(2,step);
+      const point=document.querySelector('#stage [data-id="plot-spot"]');
+      const ray=document.querySelector('#stage [data-id="ray-path"]').points;
+      for(const t of times){
+        motionDeck.seek(t);
+        // Read the 0–90° axis and the return angle directly from the diagram.
+        const i=(point.cx.baseVal.value-917)*Math.PI/(2*575);
+        const plotted=(665-point.cy.baseVal.value)/8.8;
+        const expected=(4*Math.asin(.75*Math.sin(i))-2*i)*180/Math.PI;
+        const a=ray.getItem(ray.numberOfItems-2),b=ray.getItem(ray.numberOfItems-1);
+        const outgoing=Math.atan2(b.y-a.y,a.x-b.x)*180/Math.PI;
+        max=Math.max(max,Math.abs(expected-plotted),Math.abs(outgoing-plotted));
+      }
+    }
+    return max;
+  },times);
+  assert.ok(error<.05,'Ray and graph diverged by '+error+' degrees');
 });
 
 test('torus math leaves no copy one compositor tile above the equation',async t=>{

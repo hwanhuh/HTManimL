@@ -8,6 +8,8 @@ Use **← / →** to step, **R** to replay, **T** to scrub, **L** to switch betw
 
 | Presentation | What to follow | Edit |
 | --- | --- | --- |
+| [Drawing with Fourier series](fourier-drawing.html) | Trace a hummingbird with rotating vectors. Can a better fit make the tail worse? | [Source](fourier-drawing.mjs) |
+| [Why 42°? The primary rainbow](rainbow.html) | Follow sunlight through a drop and see why so many rays leave at nearly the same angle. | [Source](rainbow.mjs) |
 | [From three kernels to one](fusion-story.html) | Trace the memory traffic, then follow Q and K through normalization and RoPE. | [Source](fusion-story.mjs) |
 | [BF16 packing and Triton decode](bf16-triton.html) | Follow two escape bytes through a lossless codec, decode three blocks in parallel and reuse a single layer buffer. | [Source](bf16-triton.mjs) |
 | [Gaussian splatting](gaussian-splatting.html) | Follow a 3D Gaussian into the tiles it overlaps and see how depth order determines one pixel’s color. | [Source](gaussian-splatting.mjs) |

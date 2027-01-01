@@ -59,6 +59,8 @@ Want to show how you rotate a model or pause on an equation? Press **T → Recor
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/posters/quad-remesh-dark.png"><img src="docs/posters/quad-remesh-light.png" width="320" alt="A patch of quad faces on the Armadillo's arm"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/posters/flash-attention-dark.png"><img src="docs/posters/flash-attention-light.png" width="320" alt="A highlighted tile shared by two attention matrices"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/posters/flow-matching-dark.png"><img src="docs/posters/flow-matching-light.png" width="320" alt="A single path highlighted in a moving probability distribution"></picture> |
 | Follow a direction across a seam and see where rounding breaks the loop. | Lift a tile out of the score matrix. Watch the correction factor move outside the sum. | A training pair goes from 2 to 1. Why does the learned path from 2 end at 3? |
 
+How do [spinning arrows draw a hummingbird](https://hwanhuh.github.io/HTManimL/fourier-drawing.html)? Why does [light leaving a raindrop bunch up near 42°](https://hwanhuh.github.io/HTManimL/rainbow.html)?
+
 Each talk in [`examples/`](examples/) is a complete HTML file. On GitHub, select a talk and click **Download raw file**. Open it in your browser. If you cloned the repository, open **`index.html`** for the whole gallery. No build step.
 
 **← / →** step through a talk &nbsp; · &nbsp; **R** replay &nbsp; · &nbsp; **T** scrub the timeline &nbsp; · &nbsp; **L** language &nbsp; · &nbsp; **D** theme
