@@ -130,6 +130,11 @@ article p,footer{font-size:13px;font-weight:550;letter-spacing:-.01em;color:var(
 .open{margin-top:15px;color:var(--faint);gap:16px}
 .open strong{color:var(--accent);font-weight:760}
 article p span:after{content:'·';padding:0 8px}
+.card-meta{display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+.see-prompt:not([hidden]),.prompt-kicker{display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-size:13px;letter-spacing:-.015em;font-weight:720}
+.see-prompt:not([hidden]){margin:-7px -6px -13px 0;padding:0 6px;min-height:40px;border-radius:8px}
+.see-prompt:hover{text-decoration:underline;text-underline-offset:4px}
+.see-prompt svg,.prompt-kicker svg{width:15px;height:15px;stroke-width:2}
 footer{border-top:1px solid var(--rule);padding:24px 0 36px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 button:not(.primary):hover,nav a:hover,a:hover h3,footer a:hover{color:var(--accent)}
@@ -140,6 +145,19 @@ dialog::backdrop{background:#09121680}
 dialog form{float:right;margin:-6px -10px 0 12px;font-size:25px}
 dialog h2{font-size:23px;margin-bottom:24px}
 dialog p,dl{color:var(--text);font-size:14px;line-height:1.6}
+html:has(#prompt[open]){overflow:hidden}
+#prompt{width:min(552px,92vw);padding:clamp(20px,4vw,32px);max-height:88dvh;overscroll-behavior:contain}
+#prompt h2{margin:10px 0 7px;font-size:clamp(22px,4vw,26px);letter-spacing:-.04em}
+.prompt-body{margin-top:20px;background:var(--surface);padding:16px 19px;border-radius:11px}
+#prompt-text{color:var(--ink);font-size:16px;line-height:1.64;letter-spacing:-.01em;user-select:text}
+.prompt-reference:not([hidden]){margin-top:14px;padding-top:12px;border-top:1px solid var(--rule);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:var(--text)}
+.prompt-reference a{display:inline-flex;gap:5px;align-items:center;font-size:13px;font-weight:700;color:var(--accent);padding-block:3px}
+.prompt-reference svg{width:15px;height:15px;flex:none}
+.prompt-reference a:hover{text-decoration:underline}
+#prompt .actions{justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-top:22px}
+.prompt-source{padding-block:10px;color:var(--text)}
+.prompt-source span,.prompt-source:hover{color:var(--accent)}
+#prompt .copy-prompt{min-width:10.5em}
 dl{display:grid;grid-template-columns:1fr auto;gap:13px;margin:0}
 dd{font:600 15px ui-monospace,monospace;color:var(--ink);text-align:center}
 @media(max-width:1000px){
@@ -378,29 +396,61 @@ html[data-launch] .skip-intro:hover{color:white}
     link.title=local?'Open the local htmaniml skill':'Open the HTManimL repository';
     const source=local?new URL('.',link.href).href:link.href;
     copy.title='Install the htmaniml skill from '+source;
-    function enableCopy(button,text){
+    function enableCopy(button,value){
       const label=button.querySelector('span'),original=label.textContent;
-      let timer;
+      let timer,revision=0;
+      const reset=()=>{
+        revision++;
+        clearTimeout(timer);
+        button.removeAttribute('data-copied');
+        label.textContent=original;
+      };
       button.onclick=async()=>{
+        const text=typeof value==='function'?value():value;
+        const current=revision;
         try{
           await navigator.clipboard.writeText(text);
         }catch{
+          if(current!==revision)return;
           const field=document.createElement('textarea');
           field.value=text;field.className='clipboard';
-          document.body.append(field);field.select();
+          (button.closest('dialog')||document.body).append(field);field.select();
           let ok=false;
           try{ok=document.execCommand('copy')}catch{}
           field.remove();button.focus({preventScroll:true});
           if(!ok){window.prompt(original,text);return}
         }
+        if(current!==revision)return;
         clearTimeout(timer);
         button.setAttribute('data-copied','');
         label.textContent='Copied!';
-        timer=setTimeout(()=>{button.removeAttribute('data-copied');label.textContent=original},2000);
+        timer=setTimeout(reset,2000);
       };
+      return reset;
     }
     enableCopy(copy,copy.title);
     if(!local)enableCopy(command,command.querySelector('code').textContent);
+    const promptDialog=get('#prompt'),instruction=get('#prompt-text');
+    const ref=get('.prompt-reference'),citation=ref.querySelector('a');
+    const resetCopy=enableCopy(get('.copy-prompt'),()=>
+      instruction.textContent+(ref.hidden?'':'\n\n'+citation.href));
+    for(const btn of document.querySelectorAll('.see-prompt')){
+      btn.hidden=false;
+      btn.onclick=()=>{
+        const {prompt,source,reference}=btn.dataset;
+        resetCopy();
+        get('#prompt-title').textContent=btn.closest('article').querySelector('h3').textContent;
+        instruction.textContent=prompt;
+        ref.hidden=!reference;
+        if(reference){
+          citation.href=reference;
+          citation.querySelector('span').textContent=reference.endsWith('.html')?'Original talk':'Source article';
+        }else citation.removeAttribute('href');
+        get('.prompt-source').href=local?new URL('../../'+source,link.href).href:link.href+'/blob/main/'+source;
+        promptDialog.showModal();
+        promptDialog.scrollTop=0;
+      };
+    }
     for(const btn of document.querySelectorAll('[data-show]')){
       btn.onclick=()=>get('#'+btn.dataset.show).showModal();
     }
@@ -431,6 +481,12 @@ html[data-launch] .skip-intro:hover{color:white}
       console.error(error);
     }finally{
       root.removeAttribute('data-boot');
+    }
+    const requested=document.getElementById(location.hash.slice(1));
+    if(requested?.classList.contains('see-prompt')){
+      requested.scrollIntoView({block:'center'});
+      requested.focus({preventScroll:true});
+      requested.click();
     }
   });
 
@@ -1681,79 +1737,170 @@ function construction(stage,button,slider){
 
     <div class="grid"><article data-category="Geometry"><a href="examples/gaussian-splatting.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/gaussian-splatting-light.png" decoding="async" width="900" height="490" loading="eager" alt=""><noscript><img src="docs/posters/gaussian-splatting-light.png" decoding="async" width="900" height="490" loading="eager" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>3D Gaussian splatting</h3><p>Geometry<span></span>27 steps</p>
-    </a></article>
+      <h3>3D Gaussian splatting</h3>
+    </a><div class="card-meta"><p>Geometry<span></span>27 steps</p>
+      <button id="prompt-gaussian-splatting" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for 3D Gaussian splatting"
+        data-prompt="Turn this article into an HTManimL talk on 3D Gaussian splatting. Start with a jellyfish, zoom in on one splat and follow it all the way to a pixel. Show why depth order matters." data-source="examples/gaussian-splatting.mjs" data-reference="https://hwan-h-heo.github.io/blogs/posts/a-comprehensive-analysis-of-gaussian-splatting-rasterization/">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Math"><a href="examples/fourier-drawing.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/fourier-drawing-light.png" decoding="async" width="900" height="490" loading="eager" alt=""><noscript><img src="docs/posters/fourier-drawing-light.png" decoding="async" width="900" height="490" loading="eager" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>Drawing with Fourier series</h3><p>Math<span></span>12 steps</p>
-    </a></article>
+      <h3>Drawing with Fourier series</h3>
+    </a><div class="card-meta"><p>Math<span></span>12 steps</p>
+      <button id="prompt-fourier-drawing" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Drawing with Fourier series"
+        data-prompt="Draw a hummingbird with Fourier series in HTManimL. As you add rotating vectors, zoom in on the tail. Can the whole drawing get better while the tip gets worse?" data-source="examples/fourier-drawing.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Optics"><a href="examples/rainbow.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/rainbow-light.png" decoding="async" width="900" height="490" loading="eager" alt=""><noscript><img src="docs/posters/rainbow-light.png" decoding="async" width="900" height="490" loading="eager" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>Why 42°? The primary rainbow</h3><p>Optics<span></span>17 steps</p>
-    </a></article>
+      <h3>Why 42°? The primary rainbow</h3>
+    </a><div class="card-meta"><p>Optics<span></span>17 steps</p>
+      <button id="prompt-rainbow" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Why 42°? The primary rainbow"
+        data-prompt="Use HTManimL to explain why a rainbow appears at 42°. Move a ray across a raindrop and plot its return angle as it moves. Show how the turning point becomes a bright arc in the sky." data-source="examples/rainbow.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Geometry"><a href="examples/quad-remesh.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/quad-remesh-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/quad-remesh-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>Quad remeshing</h3><p>Geometry<span></span>65 steps</p>
-    </a></article>
+      <h3>Quad remeshing</h3>
+    </a><div class="card-meta"><p>Geometry<span></span>65 steps</p>
+      <button id="prompt-quad-remesh" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Quad remeshing"
+        data-prompt="Turn this article into an HTManimL walkthrough of quad remeshing. Follow a cross over a curved surface, show where rounding breaks a loop, then trace the fix through the mixed-integer solve to a single extracted quad." data-source="examples/quad-remesh.mjs" data-reference="https://hwan-h-heo.github.io/blogs/posts/quad-remesh/">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Math"><a href="examples/flow-matching.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/flow-matching-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/flow-matching-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>Flow matching</h3><p>Math<span></span>30 steps</p>
-    </a></article>
+      <h3>Flow matching</h3>
+    </a><div class="card-meta"><p>Math<span></span>30 steps</p>
+      <button id="prompt-flow-matching" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Flow matching"
+        data-prompt="Explain flow matching in HTManimL using this article. For a shift from N(0,1) to N(1,1), a training pair goes from 2 to 1. Why does sampling from 2 take us to 3? Animate both paths." data-source="examples/flow-matching.mjs" data-reference="https://hwan-h-heo.github.io/blogs/posts/from-flow-matching-to-optimal-transport-a-physics-based-view-of-generative-models/">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Systems"><a href="examples/fusion-story.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/fusion-story-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/fusion-story-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>From three kernels to one</h3><p>Systems<span></span>14 steps</p>
-    </a></article>
+      <h3>From three kernels to one</h3>
+    </a><div class="card-meta"><p>Systems<span></span>14 steps</p>
+      <button id="prompt-fusion-story" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for From three kernels to one"
+        data-prompt="Adapt slides 9–16 of this talk into an HTManimL animation. Follow one activation through three GPU kernels. Fuse them and show exactly which trips to memory disappear." data-source="examples/fusion-story.mjs" data-reference="https://hwanhuh.github.io/HTManimL/showcase/faster-inference-fewer-bytes.html">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Systems"><a href="examples/bf16-triton.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/bf16-triton-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/bf16-triton-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>BF16 packing and Triton decode</h3><p>Systems<span></span>20 steps</p>
-    </a></article>
+      <h3>BF16 packing and Triton decode</h3>
+    </a><div class="card-meta"><p>Systems<span></span>20 steps</p>
+      <button id="prompt-bf16-triton" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for BF16 packing and Triton decode"
+        data-prompt="Use HTManimL to animate the BF16 codec in slides 25–30 of this talk. Pack eight values, follow two escape codes through the Triton decoder and show how blocks decode in parallel." data-source="examples/bf16-triton.mjs" data-reference="https://hwanhuh.github.io/HTManimL/showcase/faster-inference-fewer-bytes.html">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Systems"><a href="examples/flash-attention.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/flash-attention-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/flash-attention-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>FlashAttention</h3><p>Systems<span></span>22 steps</p>
-    </a></article>
+      <h3>FlashAttention</h3>
+    </a><div class="card-meta"><p>Systems<span></span>22 steps</p>
+      <button id="prompt-flash-attention" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for FlashAttention"
+        data-prompt="Explain FlashAttention in HTManimL by following one row through two tiles. Pause when the second tile raises the maximum. Show how the earlier weights change and which memory transfers disappear." data-source="examples/flash-attention.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Geometry"><a href="examples/gwn.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/gwn-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/gwn-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>Generalized winding numbers</h3><p>Geometry<span></span>28 steps</p>
-    </a></article>
+      <h3>Generalized winding numbers</h3>
+    </a><div class="card-meta"><p>Geometry<span></span>28 steps</p>
+      <button id="prompt-gwn" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Generalized winding numbers"
+        data-prompt="Turn this article into an HTManimL explanation of generalized winding numbers. Track the angle around a square, then move a point through the missing face of a cube. When does the inside test become ambiguous?" data-source="examples/gwn.mjs" data-reference="https://hwan-h-heo.github.io/blogs/posts/generalized-winding-number/">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Math"><a href="examples/fractions.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/fractions-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/fractions-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>Adding fractions</h3><p>Math<span></span>2 steps</p>
-    </a></article>
+      <h3>Adding fractions</h3>
+    </a><div class="card-meta"><p>Math<span></span>2 steps</p>
+      <button id="prompt-fractions" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Adding fractions"
+        data-prompt="Animate A/d + B/d in HTManimL. On one click, bring the two numerators together and show why the denominator stays the same." data-source="skills/htmaniml/examples/fractions.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Optics"><a href="examples/tracking.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/tracking-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/tracking-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>Tracking a moving subject</h3><p>Optics<span></span>3 steps</p>
-    </a></article>
+      <h3>Tracking a moving subject</h3>
+    </a><div class="card-meta"><p>Optics<span></span>3 steps</p>
+      <button id="prompt-tracking" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Tracking a moving subject"
+        data-prompt="Use HTManimL to compare two cameras following a ball that stops halfway through the shot. Give one camera fixed keyframes and let the other track the ball. Add crosshairs to reveal the drift." data-source="skills/htmaniml/examples/tracking.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Geometry"><a href="examples/tangency.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/tangency-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/tangency-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>A moving tangent</h3><p>Geometry<span></span>3 steps</p>
-    </a></article>
+      <h3>A moving tangent</h3>
+    </a><div class="card-meta"><p>Geometry<span></span>3 steps</p>
+      <button id="prompt-tangency" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for A moving tangent"
+        data-prompt="Why is a tangent perpendicular to the radius? Use HTManimL to move a point along a growing semicircle. Then fix the radius and connect the derivative of the circle equation to the right angle." data-source="skills/htmaniml/examples/tangency.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Math"><a href="examples/descent.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/descent-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/descent-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>Gradient descent</h3><p>Math<span></span>9 steps</p>
-    </a></article>
+      <h3>Gradient descent</h3>
+    </a><div class="card-meta"><p>Math<span></span>9 steps</p>
+      <button id="prompt-descent" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Gradient descent"
+        data-prompt="Show why gradient descent can zigzag and still converge. Use HTManimL to compare two step sizes from the same point on a narrow 3D bowl. Let me orbit the surface." data-source="skills/htmaniml/examples/descent.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Geometry"><a href="examples/morph.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/morph-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/morph-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>Mesh morphing</h3><p>Geometry<span></span>4 steps</p>
-    </a></article>
+      <h3>Mesh morphing</h3>
+    </a><div class="card-meta"><p>Geometry<span></span>4 steps</p>
+      <button id="prompt-morph" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Mesh morphing"
+        data-prompt="Use HTManimL to morph two meshes with different vertex counts. Then turn a sphere into a torus. Pause as the hole opens and explain why the first approach breaks down." data-source="skills/htmaniml/examples/morph.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Math"><a href="examples/conics.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/conics-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/conics-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>Conic sections</h3><p>Math<span></span>18 steps</p>
-    </a></article>
+      <h3>Conic sections</h3>
+    </a><div class="card-meta"><p>Math<span></span>18 steps</p>
+      <button id="prompt-conics" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Conic sections"
+        data-prompt="Solve this visually in HTManimL, keeping one diagram throughout. A lies in the first quadrant on y² = 4px (p &gt; 0), with focus F. B is its projection onto the directrix. The hyperbola with foci A and B passes through F. Its vertex nearer B is C. If 8BC = BF, AF &lt; 2p and F is 15 units from the positive-slope asymptote, find the perimeter of triangle ABF." data-source="examples/conics.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Optics"><a href="examples/dolly.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/dolly-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/dolly-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>The dolly zoom</h3><p>Optics<span></span>6 steps</p>
-    </a></article>
+      <h3>The dolly zoom</h3>
+    </a><div class="card-meta"><p>Optics<span></span>6 steps</p>
+      <button id="prompt-dolly" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for The dolly zoom"
+        data-prompt="Demonstrate a dolly zoom in HTManimL. Keep a ring the same size as the camera moves back. Let me pause halfway to see what happened to the doorway behind it." data-source="skills/htmaniml/examples/dolly.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Systems"><a href="examples/spatial.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/spatial-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/spatial-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>Sparse 3D attention</h3><p>Systems<span></span>9 steps</p>
-    </a></article>
+      <h3>Sparse 3D attention</h3>
+    </a><div class="card-meta"><p>Systems<span></span>9 steps</p>
+      <button id="prompt-spatial" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Sparse 3D attention"
+        data-prompt="Why can attention cost more at the same voxel resolution? Use HTManimL to unfold their active cells into tokens and follow one cell into the attention matrix." data-source="examples/spatial.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>
 <article data-category="Systems"><a href="examples/kernel-fusion.html" data-talk>
       <div class="poster"><img data-poster="docs/posters/kernel-fusion-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="docs/posters/kernel-fusion-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
-      <h3>One kernel, two reads</h3><p>Systems<span></span>12 steps</p>
-    </a></article></div>
+      <h3>One kernel, two reads</h3>
+    </a><div class="card-meta"><p>Systems<span></span>12 steps</p>
+      <button id="prompt-kernel-fusion" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for One kernel, two reads"
+        data-prompt="Use HTManimL to show why a fused kernel can still read its input twice. Follow one value through RMS normalization and count the bytes transferred before and after fusion." data-source="skills/htmaniml/examples/kernel-fusion.mjs">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article></div>
   </section>
 </main>
 <footer><span>HTManimL &nbsp; v1.0.0 &nbsp; · &nbsp; Inspired by <a href="https://www.manim.community/">Manim</a></span><a href="#top">Back to top ↑</a></footer>
+<dialog id="prompt" aria-labelledby="prompt-title" aria-describedby="prompt-text">
+  <form method="dialog"><button class="icon" aria-label="Close prompt" autofocus>×</button></form>
+  <div class="prompt-kicker"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Starter prompt</div>
+  <h2 id="prompt-title"></h2>
+  <div class="prompt-body">
+    <p id="prompt-text" dir="auto"></p>
+    <div class="prompt-reference" hidden>
+      <a target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 10a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span></span> ↗</a>
+      <span>Included when copied</span>
+    </div>
+  </div>
+  <div class="actions">
+    <a class="prompt-source">View code <span aria-hidden="true">↗</span></a>
+    <button type="button" class="primary copy-prompt">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><g class="copy-symbol"><rect x="8" y="8" width="13" height="13" rx="2.7"/><path d="M15.5 4.7A2.6 2.6 0 0 0 13 3H5.6A2.6 2.6 0 0 0 3 5.6V13a2.6 2.6 0 0 0 1.7 2.5"/></g><path class="check-symbol" d="m4 12 5 5L20 6"/></svg>
+      <span aria-live="polite">Copy prompt</span>
+    </button>
+  </div>
+</dialog>
 <dialog id="keys" aria-labelledby="keyTitle">
   <form method="dialog"><button class="icon" aria-label="Close">×</button></form>
   <h2 id="keyTitle">Presentation shortcuts</h2>

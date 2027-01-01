@@ -48,6 +48,11 @@ test('the GitHub project URL loads assets, posters, install prompt and slide lin
   await p.waitForSelector('.playhead[aria-valuetext]');
   await p.click('.copy-install');
   assert.equal(await p.evaluate(()=>window.copied),'Install the htmaniml skill from https://github.com/'+repo);
+  await p.locator('#prompt-gaussian-splatting').click();
+  assert.equal(await p.locator('.prompt-source').getAttribute('href'),'https://github.com/'+repo+'/blob/main/examples/gaussian-splatting.mjs');
+  await p.locator('.copy-prompt').click();
+  assert.ok((await p.evaluate(()=>window.copied)).endsWith('/a-comprehensive-analysis-of-gaussian-splatting-rasterization/'));
+  await p.keyboard.press('Escape');
   const command=p.locator('.copy-command');
   assert.equal(await command.locator('code').innerText(),'npx skills add '+repo);
   await command.click();

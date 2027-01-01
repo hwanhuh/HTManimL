@@ -25,6 +25,49 @@ async function gallery(t,opts={},entry=file('index.html')){
   return page;
 }
 
+test('starter prompts belong to the card, with only the displayed reference on the clipboard',async t=>{
+  const entry=pathToFileURL(resolve('index.html')).href;
+  const p=await gallery(t,{viewport:{width:390,height:844}},entry+'#prompt-quad-remesh');
+  const dialog=p.locator('#prompt');
+  await dialog.waitFor({state:'visible'});
+  assert.equal(await dialog.locator('h2').innerText(),'Quad remeshing');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'prompt-quad-remesh');
+  const {prompts,references}=await import('../scripts/gallery/prompts.mjs');
+  assert.equal(await p.locator('.see-prompt').count(),Object.keys(prompts).length);
+  assert.equal(await p.locator('.feature .see-prompt,[data-quote],.original-brief').count(),0);
+  for(const [slug,text] of Object.entries(prompts)){
+    const ref=references[slug],btn=p.locator('#prompt-'+slug);
+    await btn.click();
+    assert.equal(await dialog.locator('#prompt-text').innerText(),text);
+    assert.equal(await dialog.locator('.copy-prompt span').innerText(),'Copy prompt');
+    const citation=dialog.locator('.prompt-reference a');
+    assert.equal(await citation.isVisible(),!!ref);
+    assert.equal(await citation.getAttribute('href'),ref??null);
+    const source=new URL(await dialog.locator('.prompt-source').evaluate(a=>a.href));
+    await access(source);
+    assert.ok(source.pathname.endsWith('/'+slug+'.mjs'));
+    assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth));
+    await dialog.locator('.copy-prompt').click();
+    assert.equal(await p.evaluate(()=>window.copied),text+(ref?'\n\n'+ref:''));
+    await p.keyboard.press('Escape');
+  }
+  // Insecure contexts still need an editable selection inside the modal.
+  await p.evaluate(()=>{
+    Object.defineProperty(navigator.clipboard,'writeText',{value:()=>Promise.reject(Error('permission denied'))});
+    document.execCommand=name=>{
+      const field=document.activeElement;
+      window.fallback=[name,field.closest('dialog')?.id,field.value];
+      return true;
+    };
+  });
+  await p.locator('#prompt-rainbow').click();
+  await dialog.locator('.copy-prompt').click();
+  assert.deepEqual(await p.evaluate(()=>window.fallback),['copy','prompt',prompts.rainbow]);
+  await dialog.locator('form button').click();
+  assert.equal(await dialog.isVisible(),false);
+});
+
 test('the offline gallery links to the local skill, all talks and both sets of posters',async t=>{
   const p=await gallery(t);
   const {version}=JSON.parse(await readFile('package.json','utf8'));

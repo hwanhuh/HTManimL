@@ -6,6 +6,7 @@ import {existsSync} from 'node:fs';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {mathCompiler} from '../skills/htmaniml/scripts/lib/math.mjs';
+import {prompts, references} from './gallery/prompts.mjs';
 process.chdir(fileURLToPath(new URL('..',import.meta.url)));
 
 const entries=[
@@ -34,6 +35,7 @@ const entries=[
   ['hanoi','Towers of Hanoi','Algorithms',0,2,800,491,1640,/^(?!@)/,.53]
 ];
 const unlisted=new Set(['wheel','shift','hanoi']);
+const attr=value=>value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const folder='scripts/gallery',asset='skills/htmaniml/assets';
 await mkdir('dist/posters',{recursive:true});
 const talk='dist/showcase/faster-inference-fewer-bytes.html';
@@ -111,10 +113,18 @@ try{
       await p.screenshot({path:'dist/posters/'+slug+'-'+mode+'.png',clip:{x:0,y:0,width:900,height:490}});
     }
     if(unlisted.has(slug))continue;
+    const prompt=prompts[slug], reference=references[slug];
+    if(!prompt?.trim())throw Error('Missing gallery prompt for '+slug);
+    const sourcePath=existsSync('examples/'+slug+'.mjs')?'examples/'+slug+'.mjs':'skills/htmaniml/examples/'+slug+'.mjs';
+    if(!existsSync(sourcePath))throw Error('Missing author source for '+slug);
     cards.push(`<article data-category="${category}"><a href="${slug}.html" data-talk>
       <div class="poster"><img data-poster="posters/${slug}-light.png" decoding="async" width="900" height="490" loading="${cards.length<3?'eager':'lazy'}" alt=""><span aria-hidden="true">↗</span></div>
-      <h3>${title}</h3><p>${category}<span></span>${steps} steps</p>
-    </a></article>`);
+      <h3>${title}</h3>
+    </a><div class="card-meta"><p>${category}<span></span>${steps} steps</p>
+      <button id="prompt-${slug}" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for ${attr(title)}"
+        data-prompt="${attr(prompt)}" data-source="${sourcePath}"${reference?' data-reference="'+attr(reference)+'"':''}>
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button>
+    </div></article>`);
   }
   // This talk predates the engine and runs its own bilingual player.
   if(feature){

@@ -102,29 +102,61 @@
     link.title=local?'Open the local htmaniml skill':'Open the HTManimL repository';
     const source=local?new URL('.',link.href).href:link.href;
     copy.title='Install the htmaniml skill from '+source;
-    function enableCopy(button,text){
+    function enableCopy(button,value){
       const label=button.querySelector('span'),original=label.textContent;
-      let timer;
+      let timer,revision=0;
+      const reset=()=>{
+        revision++;
+        clearTimeout(timer);
+        button.removeAttribute('data-copied');
+        label.textContent=original;
+      };
       button.onclick=async()=>{
+        const text=typeof value==='function'?value():value;
+        const current=revision;
         try{
           await navigator.clipboard.writeText(text);
         }catch{
+          if(current!==revision)return;
           const field=document.createElement('textarea');
           field.value=text;field.className='clipboard';
-          document.body.append(field);field.select();
+          (button.closest('dialog')||document.body).append(field);field.select();
           let ok=false;
           try{ok=document.execCommand('copy')}catch{}
           field.remove();button.focus({preventScroll:true});
           if(!ok){window.prompt(original,text);return}
         }
+        if(current!==revision)return;
         clearTimeout(timer);
         button.setAttribute('data-copied','');
         label.textContent='Copied!';
-        timer=setTimeout(()=>{button.removeAttribute('data-copied');label.textContent=original},2000);
+        timer=setTimeout(reset,2000);
       };
+      return reset;
     }
     enableCopy(copy,copy.title);
     if(!local)enableCopy(command,command.querySelector('code').textContent);
+    const promptDialog=get('#prompt'),instruction=get('#prompt-text');
+    const ref=get('.prompt-reference'),citation=ref.querySelector('a');
+    const resetCopy=enableCopy(get('.copy-prompt'),()=>
+      instruction.textContent+(ref.hidden?'':'\n\n'+citation.href));
+    for(const btn of document.querySelectorAll('.see-prompt')){
+      btn.hidden=false;
+      btn.onclick=()=>{
+        const {prompt,source,reference}=btn.dataset;
+        resetCopy();
+        get('#prompt-title').textContent=btn.closest('article').querySelector('h3').textContent;
+        instruction.textContent=prompt;
+        ref.hidden=!reference;
+        if(reference){
+          citation.href=reference;
+          citation.querySelector('span').textContent=reference.endsWith('.html')?'Original talk':'Source article';
+        }else citation.removeAttribute('href');
+        get('.prompt-source').href=local?new URL('../../'+source,link.href).href:link.href+'/blob/main/'+source;
+        promptDialog.showModal();
+        promptDialog.scrollTop=0;
+      };
+    }
     for(const btn of document.querySelectorAll('[data-show]')){
       btn.onclick=()=>get('#'+btn.dataset.show).showModal();
     }
@@ -155,6 +187,12 @@
       console.error(error);
     }finally{
       root.removeAttribute('data-boot');
+    }
+    const requested=document.getElementById(location.hash.slice(1));
+    if(requested?.classList.contains('see-prompt')){
+      requested.scrollIntoView({block:'center'});
+      requested.focus({preventScroll:true});
+      requested.click();
     }
   });
 

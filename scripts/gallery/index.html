@@ -111,6 +111,25 @@
   </section>
 </main>
 <footer><span>HTManimL &nbsp; v%%version%% &nbsp; · &nbsp; Inspired by <a href="https://www.manim.community/">Manim</a></span><a href="#top">Back to top ↑</a></footer>
+<dialog id="prompt" aria-labelledby="prompt-title" aria-describedby="prompt-text">
+  <form method="dialog"><button class="icon" aria-label="Close prompt" autofocus>×</button></form>
+  <div class="prompt-kicker"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Starter prompt</div>
+  <h2 id="prompt-title"></h2>
+  <div class="prompt-body">
+    <p id="prompt-text" dir="auto"></p>
+    <div class="prompt-reference" hidden>
+      <a target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 10a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span></span> ↗</a>
+      <span>Included when copied</span>
+    </div>
+  </div>
+  <div class="actions">
+    <a class="prompt-source">View code <span aria-hidden="true">↗</span></a>
+    <button type="button" class="primary copy-prompt">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><g class="copy-symbol"><rect x="8" y="8" width="13" height="13" rx="2.7"/><path d="M15.5 4.7A2.6 2.6 0 0 0 13 3H5.6A2.6 2.6 0 0 0 3 5.6V13a2.6 2.6 0 0 0 1.7 2.5"/></g><path class="check-symbol" d="m4 12 5 5L20 6"/></svg>
+      <span aria-live="polite">Copy prompt</span>
+    </button>
+  </div>
+</dialog>
 <dialog id="keys" aria-labelledby="keyTitle">
   <form method="dialog"><button class="icon" aria-label="Close">×</button></form>
   <h2 id="keyTitle">Presentation shortcuts</h2>
