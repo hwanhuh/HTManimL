@@ -74,15 +74,40 @@ function peaks(checks){
   return [...groups.values()];
 }
 
+// Probe the actual headless browser. The package can exist without its
+// matching shell or the libraries required to capture a frame.
+async function launchReviewBrowser(){
+  let chromium;
+  for(const req of [createRequire(resolve('package.json')),createRequire(import.meta.url)]){
+    try { ({chromium}=req('playwright'));break; }
+    catch(error){if(error.code!=='MODULE_NOT_FOUND')throw error}
+  }
+  if(!chromium)throw Error('Automated review needs Playwright. In your working project run:\n  npm install -D playwright\n  npx playwright install chromium\nBuilding an offline HTML only needs Node.js.');
+  try{
+    return await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
+  }catch(error){
+    const hint=/executable doesn't exist|not found at/i.test(error.message)
+      ? 'Install the matching browser in the same project with npx playwright install chromium.'
+      : 'Check the host dependencies and the browser launch log below.';
+    throw Error('Chromium could not start. '+hint+'\n'+error.message,{cause:error});
+  }
+}
+
+export async function checkReviewEnvironment(){
+  const browser=await launchReviewBrowser();
+  try{
+    const page=await browser.newPage({offline:true,viewport:{width:320,height:180}});
+    await page.setContent('<svg width="160" height="90"><circle cx="80" cy="45" r="36"/></svg>');
+    await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
+    await page.screenshot();
+    return 'Automated review ready · Node '+process.version+' · Playwright Chromium '+browser.version();
+  }finally{await browser.close()}
+}
+
 async function capture(filename,root,{lang,midpoints=false,theme,viewport={width:1280,height:820},expect}) {
   if(theme!==undefined&&!['dark','light'].includes(theme))throw Error('choose --theme light or dark');
   if(![viewport.width,viewport.height].every(v=>Number.isInteger(v)&&v>=1&&v<=8192))
     throw Error('viewport dimensions must be integers between 1 and 8192 pixels');
-  let chromium;
-  for(const req of [createRequire(import.meta.url),createRequire(resolve('package.json'))]){
-    try { ({chromium}=req('playwright'));break; } catch {}
-  }
-  if(!chromium)throw Error('Review uses Playwright. Install playwright and its Chromium browser in the working project, or supply NODE_PATH.');
   const source=await readFile(filename,'utf8');
   const deck=JSON.parse(source.split('<script id="motion-data" type="application/json">')[1].split('</script>')[0]);
   const {scenes}=deck;
@@ -91,7 +116,7 @@ async function capture(filename,root,{lang,midpoints=false,theme,viewport={width
   const url=pathToFileURL(resolve(filename));
   if(lang)url.searchParams.set('lang',lang);
   if(theme)url.searchParams.set('theme',theme);
-  const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
+  const browser=await launchReviewBrowser();
   const errors=[],frames=[],sheets=[],checks=[],risks=[];
   try {
     const p=await browser.newPage({viewport,reducedMotion:'reduce'});

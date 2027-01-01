@@ -44,7 +44,7 @@ The sample assumes that `model` is a 3D view with a changing mesh and `termA` an
 
 ## Hold back the conclusion
 
-A beat normally inherits the destination headers. `captionAt` is a fraction of the **entire incoming click**. For example `{duration:2400,captionAt:.8,caption:'Only one read remains.',beats:[{at:.5,nodes:folded}],nodes:done}` clears the previous line early, shows the fold at 1200 ms, then fades in the answer at 1920–2400 ms. Choose either `captionAt` or explicit beat captions and `@caption` tracks for that click.
+A beat normally inherits the destination headers. `captionAt` is a fraction of the **entire incoming click**. For example `{duration:2400,captionAt:.8,caption:'Only one read remains.',beats:[{at:.5,nodes:folded}],nodes:done}` clears the previous line early, shows the fold at 1200 ms, then fades in the answer at 1920–2400 ms. When you use `captionAt`, omit all beat captions (including `caption:''`) and any `@caption` tracks for that click.
 
 For a single segment, put `{target:['@title','@caption'],from:'arrive',to:'end'}` alongside the motion tracks. This holds the previous wording until `arrive`. Keep a question or a valid baseline visible. If the previous number has stopped being true, use a moving readout or `captionAt`.
 

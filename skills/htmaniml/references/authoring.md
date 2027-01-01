@@ -1,5 +1,7 @@
 # Authoring API
 
+For one complete source file with 2D drawing, TeX, click timing and on-screen checks, start with the [circle example](recipes/first.mjs) and [quick start](quickstart.md).
+
 Create a UTF-8 `talk.mjs`. Export a default function receiving the helpers. The CLI loads that function at build time and bundles only plain scene data with the local renderer and player. No paths or imports to the skill are needed in the source. Use this small syntax example as a starting point for an original composition.
 
 ```js
@@ -72,7 +74,7 @@ Use [timing.md](timing.md) for independent timing tracks on a step or beat. A ti
 
 ## Several movements in one click
 
-A destination step can supply `beats`, an ordered list of complete intermediate drawings. Each `at` is a fraction of the incoming step duration, strictly increasing between 0 and 1. Each pose inherits the destination's title, subtitle, caption and ease unless overridden. Set a caption to an empty string to hold it back. Each local segment has its own easing, delays and spans. Use linear easing throughout for a constant-speed sample clock. Beats do not add clicks or navigation entries. The very first step has no incoming transition.
+A destination step can supply `beats`, an ordered list of complete intermediate drawings. Each `at` is a fraction of the incoming step duration, strictly increasing between 0 and 1. Each pose inherits the destination's title, subtitle, caption and ease unless overridden. To delay a single conclusion, set `captionAt` on the arriving step and omit `caption` from every beat. Even `caption:''` counts as an override. For wording changes, set captions on individual beats and omit `captionAt`. Each local segment has its own easing, delays and spans. Use linear easing throughout for a constant-speed sample clock. Beats do not add clicks or navigation entries. The very first step has no incoming transition.
 
 ```js
 const pose = (x,y) => [
@@ -81,9 +83,9 @@ const pose = (x,y) => [
 ];
 const steps = [
   {nodes:pose(400,610)},
-  {duration:1600, beats:[
-    {at:.25,nodes:pose(400,320),caption:''},
-    {at:.75,nodes:pose(1200,320),caption:''}
+  {duration:1600, captionAt:.75, beats:[
+    {at:.25,nodes:pose(400,320)},
+    {at:.75,nodes:pose(1200,320)}
   ],nodes:pose(1200,610),caption:'The parcel cleared the obstacle.'}
 ];
 ```

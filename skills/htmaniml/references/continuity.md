@@ -71,4 +71,4 @@ export default ({view3d,rod3d,project3d,circle,polyline,group,bridge})=>{
 
 ## Bridge the wording too
 
-A beat inherits the destination text unless you override it. Keep a question visible while the evidence moves. Supply `caption:''` on intermediate beats or set `captionAt:.78` once on the arriving step to delay the answer across every beat. Check the reading in the middle of the shortest track. A trace head, moving symbol and reported value should agree. If a target is being created, keep its pin hidden until the geometry is in view.
+A beat inherits the destination text unless you override it. Keep a question visible while the evidence moves. Set `captionAt:.78` once on the arriving step to delay the answer. Leave `caption` off every intermediate beat, including empty captions. Check the reading in the middle of the shortest track. A trace head, moving symbol and reported value should agree. If a target is being created, keep its pin hidden until the geometry is in view.

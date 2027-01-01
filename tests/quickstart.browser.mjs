@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {cp,mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {promisify} from 'node:util';
+
+test('an installed skill builds the single-file starter offline and diagnoses review prerequisites',async t=>{
+  const cwd=await mkdtemp(join(tmpdir(),'htmaniml-first-'));
+  t.after(()=>rm(cwd,{recursive:true,force:true}));
+  const skill=join(cwd,'.agents/skills/htmaniml');
+  await cp('skills/htmaniml',skill,{recursive:true});
+  await cp(join(skill,'references/recipes/first.mjs'),join(cwd,'first.mjs'));
+  const env={...process.env,NODE_PATH:''};
+  const run=(...args)=>promisify(execFile)(process.execPath,[join(skill,'scripts/deck.mjs'),...args],{cwd,env});
+  await run('build','first.mjs','first.html','--strict');
+  await assert.rejects(run('doctor'),e=>e.stderr.includes('npm install -D playwright'));
+  env.NODE_PATH=resolve('node_modules');
+  const unavailable=join(cwd,'empty-browser-directory');
+  const saved=env.PLAYWRIGHT_BROWSERS_PATH;
+  env.PLAYWRIGHT_BROWSERS_PATH=unavailable;
+  await assert.rejects(run('doctor'),e=>e.stderr.includes('playwright install chromium'));
+  if(saved===undefined)delete env.PLAYWRIGHT_BROWSERS_PATH;
+  else env.PLAYWRIGHT_BROWSERS_PATH=saved;
+  await run('doctor');
+  await run('review','first.html','results','--theme','dark','--midpoints','--strict');
+  const {checks}=JSON.parse(await readFile(join(cwd,'results/report.json'),'utf8'));
+  assert.deepEqual(checks.map(c=>[c.ms,c.measurement.actual]),[[800,[635,490]],[800,2.25],[2000,4]]);
+});

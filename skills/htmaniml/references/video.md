@@ -29,6 +29,8 @@ The renderer streams lossless PNG frames into FFmpeg and reuses each settled pos
 
 ## Sync a local recording
 
+Supply your own audio. HTManimL aligns the visuals and captions to the recording you select. The exporter does not synthesize speech.
+
 For each language, record the entire talk in a single local file. Save a UTF-8 `cues.json` beside the recordings. This example fits a two-step deck with English and Korean text. Only the selected recording needs to be present.
 
 ```json

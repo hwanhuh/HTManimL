@@ -7,6 +7,7 @@ import {writeFile,mkdir} from 'node:fs/promises';
 
 const version='1.0.0';
 const usage=`htmaniml ${version}
+  node deck.mjs doctor    (check Playwright and Chromium for review)
   node deck.mjs check deck.mjs [--strict]
   node deck.mjs build deck.mjs output.html [--lang en] [--strict]
   node deck.mjs render talk.html|talk.mjs movie.mp4 [--help]
@@ -18,6 +19,12 @@ async function main(){
   const [command,...args]=process.argv.slice(2);
   if(!command||['--help','-h','help'].includes(command)){console.log(usage);return;}
   if(['--version','-v'].includes(command)){console.log(version);return;}
+  if(command==='doctor'){
+    if(args.length)throw Error(usage);
+    const {checkReviewEnvironment}=await import('./lib/review.mjs');
+    console.log(await checkReviewEnvironment());
+    return;
+  }
   if(command==='render'){
     const {render}=await import('./lib/render.mjs');
     return render(args);

@@ -205,7 +205,8 @@ export function normalize(source, langOverride) {
       if(step.captionAt!=null){
         if(!finite(step.captionAt)||step.captionAt<0||step.captionAt>=1||!result.duration||(!i&&!j)||
             !result.nodes.some(n=>n.id==='@caption'))fail(label,'captionAt needs an arriving caption and a fraction in [0,1)');
-        if(parts.some(b=>b.caption!=null||b.captionAt!=null))fail(label,'use either beat captions or captionAt');
+        const conflict=parts.findIndex(b=>b.caption!=null||b.captionAt!=null);
+        if(conflict>=0)fail(label,'beat '+(conflict+1)+' conflicts with captionAt. Keep only the arriving step caption, or remove captionAt to use beat captions.');
         result.captionAt=step.captionAt;
       }
       if(step.expect!==undefined)result.expect=compileExpectations(step.expect,result,{where:label,languages,initial:!i&&!j});
@@ -318,7 +319,7 @@ export function normalize(source, langOverride) {
       if(pose.timeline)pose.timeline=compileTimeline(pose.timeline,preceding,pose,
         ((pose.at??1)-at)*step.duration,scene.id+' step '+(j+1));
       if(step.captionAt!=null&&pose.timeline?.tracks.some(row=>row.id==='@caption'))
-        fail(scene.id,'use either captionAt or an @caption track');
+        fail(scene.id,'use either captionAt or an @caption track. Remove the track to delay the final caption for the whole click.');
       at=pose.at;preceding=pose;
     }
     if(step.captionAt!=null||step.timeline||step.beats?.some(b=>b.timeline))step.score=scoreFor(step);

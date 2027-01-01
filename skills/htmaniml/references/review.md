@@ -4,6 +4,8 @@ Start with the claim a viewer can test. Decide which observation would contradic
 
 ## Quick run
 
+Use `node "$SKILL/scripts/deck.mjs" doctor` to test an actual browser capture. The [quick start](quickstart.md#check-the-rendered-frames) includes setup instructions and a three-check example.
+
 Use Node 20+ and a trusted author source. Set `SKILL` to the absolute path of the extracted skill. Build is offline. Review looks for Playwright and its Chromium browser in the working project or via `NODE_PATH`. If the project with Playwright is elsewhere, set `NODE_PATH=/absolute/path/to/project/node_modules` for the review command. Keep the output and captures in your working directory.
 
 ```sh

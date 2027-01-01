@@ -26,6 +26,8 @@ test('caption timing spans the whole click and invalid claims fail at build time
   assert.deepEqual(score.rows[0].keys,[[1500,0],[2000,1]]);
   assert.throws(()=>compile(a,{...b,captionAt:1}),/captionAt/);
   assert.throws(()=>compile(a,{...b,beats:[{...a,at:.4,caption:'Earlier'}]}),/beat captions/);
+  assert.throws(()=>compile(a,{...b,beats:[{...a,at:.3},{...a,at:.6,caption:''}]}),
+    /beat 2 conflicts with captionAt.*remove captionAt/);
   assert.throws(()=>compile(a,{...b,timeline:{tracks:[{target:'@caption'}]}}),/captionAt/);
   assert.throws(()=>compile(pose(numberText('count',10,10,Infinity))),/finite/);
   assert.throws(()=>compile(pose(numberText('count',10,10,5,{increment:2}))),/increment/);

@@ -77,6 +77,8 @@ That talk won **first prize at the 2026 NC AI Dev Conference**. I built HTManimL
 
 ## Build a talk yourself
 
+The [quick start](skills/htmaniml/references/quickstart.md) takes you from a [single editable file](skills/htmaniml/references/recipes/first.mjs) to a checked animation. Double the radius of a circle and watch two measurements change together. The same page covers caption timing and browser setup.
+
 With Node.js 20 or newer, the bundled compiler can build a talk directly from this checkout.
 
 ```sh

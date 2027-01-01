@@ -28,6 +28,8 @@ Start a new session to load the skill.
 
 ## Try it directly
 
+Start with the [single-file circle example](references/recipes/first.mjs). The [quick start](references/quickstart.md) walks through the click, the caption timing rules and the Playwright and Chromium setup for verifying it.
+
 With Node.js 20 or newer, run these commands inside this folder.
 
 ```sh
