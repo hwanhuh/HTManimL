@@ -26,7 +26,7 @@ const appearance={
   '#92a9d0':['#8196bb','#788daa'],
   '#93a4c2':['#879cbb','#778ba4']
 };
-export default function gwn({text, math, tex, line, rect, circle, polyline, path,
+export default function gwn({text, numberText, math, tex, line, rect, circle, polyline, path, expr:E,
     view3d, rod3d, sphere3d, mesh3d, THREE, fromThree, group, bridge, project3d}) {
   const PI = Math.PI, tau = 2 * PI, range = n => Array.from({length:n}, (_,i) => i);
   const {abs, cos, sin, atan2, hypot, sqrt} = Math;
@@ -162,44 +162,86 @@ export default function gwn({text, math, tex, line, rect, circle, polyline, path
   const piv=[413,482],side=218,radius=129;
   const plane=([x,y])=>[piv[0]+x*side,piv[1]-y*side];
   const rays=square.map(plane),theta0=-PI/4;
+  // Travel is measured in sides of the square. Each side contributes
+  // one quarter-turn, with a nonuniform angle within the current side.
+  const clip=v=>E.min(1,E.max(0,v));
+  const along=i=>clip(E.sub('travel',i));
+  const walkGeometry={
+    edge:E.min(3,E.floor('travel')),
+    local:E.sub('travel','edge'),
+    z:E.add(square[0],...range(4).map(i=>E.mul(along(i),sub(square[i+1],square[i])))),
+    point:E.add(piv,E.mul(side,[E.x('z'),E.neg(E.y('z'))])),
+    angle:E.add(E.mul(PI/2,'edge'),PI/4,E.atan(E.sub(E.mul(2,'local'),1))),
+    counter:[E.add(822,E.mul(632/tau,'angle')),530]
+  };
+  const arcSteps=80;
+  const liveArc=range(arcSteps+1).map(i=>{
+    const phase=E.add(theta0,E.mul(i/arcSteps,'angle'));
+    return E.add(piv,E.mul(radius,[E.cos(phase),E.neg(E.sin(phase))]));
+  });
+  // The next scene unrolls this completed circle, with no shared input.
+  const sweep=P('sweep',arc(piv,radius,theta0,theta0+tau,arcSteps),blue,6);
+  const unitTip=C('unit-tip',sweep.points.at(-1),7.5,blue,{stroke:white,strokeWidth:2});
+  const reached=i=>clip(E.add(1,E.mul(14,E.sub('travel',i))));
   function walk(t) {
-    const point=plane(atPath(t)),alpha=turn(t),tip=arc(piv,radius,theta0,theta0+alpha).at(-1);
     return [
       mast(2,copy('Winding in the plane','평면의 감김수'),copy('How far does the ray from p to z turn?','p에서 z를 바라보는 시선은 얼마나 돌았을까?')),
       P('perimeter',rays,'#A9BAD6',4),
       ring('unit-circle',piv,radius,'#A6BBDD',2.4,{dash:'6 7'}),
-      range(4).map(i=>{
-        const end=plane(lerp(square[i],square[i+1],Math.min(1,Math.max(0,t-i))));
-        return [L('trace-'+i,rays[i],end,blue,7,{opacity:t>i?1:0}),
-          C('knot-'+i,rays[i],6.5,i<=t?blue:'#A5B7D5')];
-      }),
-      P('wedge',[piv,...arc(piv,radius,theta0,theta0+alpha),piv],'none',0,{fill:pale}),
+      range(4).map(i=>[
+        L('trace-'+i,rays[i],rays[i],blue,7,{bind:{
+          to:E.add(rays[i],E.mul(along(i),sub(rays[i+1],rays[i]))),opacity:clip(E.mul(24,along(i)))}}),
+        C('corner-'+i,rays[i],6.5,'#A5B7D5'),
+        C('knot-'+i,rays[i],6.5,blue,{bind:{opacity:reached(i)}})
+      ]),
+      P('wedge',[],'none',0,{fill:pale,bind:{points:[piv,...liveArc,piv]}}),
       L('base-ray',piv,rays[0],muted,2,{dash:'7 8'}),
-      P('sweep',arc(piv,radius,theta0,theta0+alpha),blue,6),
-      L('spoke',piv,point,ink,3.5),C('unit-tip',tip,7.5,blue,{stroke:white,strokeWidth:2}),
-      C('walker',point,10,ink,{stroke:white,strokeWidth:3}),
+      {...sweep,bind:{points:liveArc}},
+      L('spoke',piv,piv,ink,3.5,{bind:{to:'point'}}),
+      {...unitTip,bind:{position:liveArc.at(-1)}},
+      C('walker',piv,10,ink,{stroke:white,strokeWidth:3,bind:{position:'point'}}),
       probe(piv,-23,27),
-      M('z-label',point[0]+(point[0]<413?-28:29),point[1]+(point[1]<482?-18:18),'z',32,{align:'middle'}),
+      M('z-label',0,0,'z',32,{align:'middle',bind:{position:E.add('point',
+        [E.mul(29,E.x('z')),E.mul(-21,E.y('z'))])}}),
       label('turn-kicker',818,277,copy('Counterclockwise is positive, clockwise negative','반시계 방향은 양수, 시계 방향은 음수')),
       M('turn-rule',816,394,tex`w(${pp})=\frac{${color('\\Delta\\theta')}}{2\pi}`,57),
       L('counter-bg',[822,530],[1454,530],pale,11),
-      L('counter-fill',[822,530],[822+632*alpha/tau,530],blue,11),
-      range(5).map(i=>[L('tick-'+i,[822+i*158,521],[822+i*158,540],i<=t?blue:'#92A9D0',2.5),
+      L('counter-fill',[822,530],[822,530],blue,11,{bind:{to:'counter'}}),
+      range(5).map(i=>[
+        L('tick-base-'+i,[822+i*158,521],[822+i*158,540],'#92A9D0',2.5),
+        L('tick-'+i,[822+i*158,521],[822+i*158,540],blue,2.5,{bind:{opacity:reached(i)}}),
         M('tick-l-'+i,822+i*158,579,['0',tex`\pi/2`,tex`\pi`,tex`3\pi/2`,tex`2\pi`][i],27,{fill:muted,align:'middle'})]),
-      C('counter-end',[822+632*alpha/tau,530],10,blue,{stroke:white,strokeWidth:3}),
-      (t===0||t===1||t===4)&&M('turn-result',818,684,t===0?tex`\Delta\theta=0`:t===1?
+      C('counter-end',piv,10,blue,{stroke:white,strokeWidth:3,bind:{position:'counter'}}),
+      t==null?[
+        M('angle-label',818,684,tex`\Delta\theta\approx`,43,{fill:blue}),
+        numberText('angle-value',1026,684,0,{align:'end',size:42,precision:2,fill:blue,weight:620,bind:{number:E.div('angle',PI)}}),
+        M('angle-unit',1033,684,tex`\pi`,43,{fill:blue})
+      ]:M('turn-result',818,684,t===0?tex`\Delta\theta=0`:t===1?
         tex`${color('\\Delta\\theta')}=\pi/2\quad\Rightarrow\quad w_{1}=\tfrac14`:
         tex`${color('\\Delta\\theta')}=2\pi\quad\Rightarrow\quad w(${pp})=${color('1')}`,43,{morph:false}),
       foot(copy('Follow z along the path and add up the angles swept out by the ray from p.','움직이는 점 z를 따라가며, p에서 z로 향하는 선이 쓸고 간 각도를 누적합니다.'))
     ];
   }
   function walkTo(a,b){
-    const n=(b-a)*4;
-    return step(walk(b),n*230,{ease:'linear',
-      beats:range(n-1).map(i=>({at:(i+1)/n,nodes:walk(a+(i+1)/4)}))});
+    const lead=180,moving=(b-a)*920,duration=lead+moving+260;
+    const at=[.19,.375,.81].map(f=>(lead+moving*f)/duration);
+    const time=t=>a+(b-a)*(t*duration-lead)/moving;
+    // Independent check: direct radial projection and the unwrapped atan2.
+    const projected=t=>plane(times(unit(atPath(time(t))),radius/side));
+    return step(walk(b),duration,{ease:'linear',params:{travel:b},beats:[
+      {at:lead/duration,nodes:walk(),params:{travel:a}},
+      {at:(lead+moving)/duration,nodes:walk(),params:{travel:b}}
+    ],expect:[
+      {target:'walker',at,equals:t=>plane(atPath(time(t)))},
+      {target:'spoke',anchor:'end',at,distanceTo:'walker',equals:0},
+      {target:'unit-tip',at,equals:projected,tolerance:.05},
+      {target:'sweep',anchor:'end',at,distanceTo:'unit-tip',equals:0},
+      {target:'counter-end',at,equals:t=>[822+632*turn(time(t))/tau,530]},
+      {target:'angle-value',at,equals:t=>turn(time(t))/PI,tolerance:.00501}
+    ]});
   }
-  slides.push(scene('angle',copy('Tracking a ray in the plane','평면에서 시선이 도는 각도'),[
-    step(walk(0),0),walkTo(0,1),walkTo(1,4)]));
+  slides.push({...scene('angle',copy('Tracking a ray in the plane','평면에서 시선이 도는 각도'),[
+    step(walk(0),0,{params:{travel:0}}),walkTo(0,1),walkTo(1,4)]),derive:walkGeometry});
 
   // Cauchy integral: the radial part telescopes. The unwrapped argument need
   // not return to its original value. Both curves are sampled from atPath().
@@ -450,8 +492,22 @@ export default function gwn({text, math, tex, line, rect, circle, polyline, path
   const H=y=>493-138*y, W=w=>759+489*w, U=352;
   const curveBetween=(a,b,n,fn)=>range(n+1).map(i=>fn(a+(b-a)*i/n));
   const traceField=(a,b)=>curveBetween(a,b,140,y=>[W(wind(y)),H(y)]);
-  function field(k,y,reading=true){
-    const base=-1, w=wind(y), above=k===3, below=k===4;
+  // The opening is a square of half-width 1. Its oriented cone gives
+  // w = atan2(1, d sqrt(d² + 2)) / π, where d is height above the rim.
+  // Crossing the bottom removes one full turn. The wall itself has no
+  // reading, so fade off the guide before switching branches.
+  const fieldGeometry={
+    d:E.sub('height',1),
+    aperture:E.div(E.atan2(1,E.mul('d',E.hypot('d',sqrt(2)))),PI),
+    belowBase:E.ceil(clip(E.sub(-1,'height'))),
+    screenY:E.sub(493,E.mul(138,'height')),
+    readingOpacity:clip(E.mul(80,E.sub(E.abs(E.add('height',1)),.006)))
+  };
+  const winding=E.sub('aperture','belowBase');
+  const onCurve=[E.add(759,E.mul(489,winding)),'screenY'];
+  const showReading={opacity:'readingOpacity'};
+  function field(k,settled=true){
+    const base=-1, below=settled&&k===4;
     const claims=[
       copy('How does winding change as we move up?','중심에서 위로 올라가면 감김수는 어떻게 변할까?'),
       copy('At the center of the opening, winding is exactly 0.5','구멍 한가운데에서 감김수는 정확히 0.5입니다'),
@@ -460,14 +516,17 @@ export default function gwn({text, math, tex, line, rect, circle, polyline, path
       copy('Crossing the base changes winding by exactly one','바닥을 통과할 때는 감김수가 1만큼 뜁니다')
     ];
     const lines=[
-      copy('At each height y, we sum the solid angles of all ten triangles as p moves along the central axis.','높이 y마다 남아 있는 삼각형 10개의 입체각을 직접 더했습니다. 점은 정육면체의 중심축을 따라 움직입니다.'),
+      copy('The curve sums the solid angles of all ten triangles along the central axis and divides by 4π.','중심축을 따라 각 높이에서 삼각형 10개의 입체각을 더하고 4π로 나누면 이 곡선을 얻습니다.'),
       copy('Here the five faces fill the lower hemisphere. The center of the opening lies off the original mesh.','이 상자에서는 입구에서 본 다섯 면이 아래쪽 반구를 채웁니다. 입구의 중심은 원래 메시 위에 있지 않습니다.'),
       copy('The winding number is harmonic away from the mesh. It varies smoothly through the open top.','감김수는 메시가 없는 영역에서 조화 함수입니다. 열린 입구를 통과할 때도 매끄럽게 변합니다.'),
-      copy('Now move down from the center. Open circles mark the limits from either side of the base.','이번에는 중심에서 바닥 쪽으로 내려갑니다. 빈 원은 바닥의 양쪽에서 접근한 극한을 나타냅니다.'),
+      copy('The open circles show the limits as p approaches the base from either side.','두 빈 원은 점 p가 바닥의 양쪽에서 접근할 때의 극한을 나타냅니다.'),
       copy('Just below the base, winding turns negative. The two open circles are exactly one unit apart.','바닥 바로 아래에서는 감김수가 음수가 됩니다. 두 빈 원 사이의 간격은 정확히 1입니다.')
     ];
+    const question=k<=2?claims[0]:k===3?
+      copy('How does winding change as we move down?','아래로 내려가면 감김수는 어떻게 변할까?'):
+      copy('What happens at the base?','상자 바닥에서는 어떻게 될까?');
     return [
-      mast(7,copy('Winding on an open mesh','열린 메시의 감김수'),claims[k]),
+      mast(7,copy('Winding on an open mesh','열린 메시의 감김수'),settled?claims[k]:question),
       label('section-label',206,243,copy('Vertical section','상자의 세로 단면'),ink),
       label('plot-label',740,243,copy('Winding along the axis','중심축을 따라 계산한 감김수'),ink),
       L('y-axis',[U,H(-1.55)],[U,H(1.62)],'#859CBF',2.2,{arrow:true}),
@@ -489,24 +548,40 @@ export default function gwn({text, math, tex, line, rect, circle, polyline, path
         [-1,1].map(s=>L('jump-end'+s,[W(wind(base+s*1e-7)),H(base)+41],[W(wind(base+s*1e-7)),H(base)+57],green,3)),
         M('jump-amt',W(.44),H(base)+78,tex`|\Delta w|=1`,29,{align:'middle',fill:green})
       ],
-      L(below?'height-after':'height-guide',[U,H(y)],[W(w),H(y)],orange,2,{dash:'5 6'}),
-      probe([U,H(y)],29,above||below?-48:27),
-      C(below?'read-after':'read-dot',[W(w),H(y)],9,orange,{stroke:white,strokeWidth:3}),
-      reading&&[
-        M('height-value',1320,393,tex`y=${+y.toFixed(2)}`,30,{maxWidth:220,fill:muted,morph:false}),
-        M('field-value',1320,475,tex`w=${w.toFixed(3)}`,34,{maxWidth:235,fill:orange,morph:false}),
-        T('classify',1320,550,[copy('Inside','내부'),copy('Threshold','판정 경계'),copy('Outside','외부'),copy('Inside','내부'),copy('Outside','외부')][k],32,{weight:720,fill:ink})],
-      foot(lines[k])
+      L('height-guide',[U,0],[0,0],orange,2,{dash:'5 6',bind:{y1:'screenY',to:onCurve,...showReading}}),
+      probe([U,0],29,-48).map(n=>({...n,bind:{y:n.id==='probe-p'?E.max(272,E.add('screenY',n.y)):'screenY'}})),
+      C('read-dot',[0,0],9,orange,{stroke:white,strokeWidth:3,bind:{position:onCurve,...showReading}}),
+      M('height-label',1320,393,'y=',30,{fill:muted}),
+      numberText('height-value',1396,393,0,{size:30,precision:2,fill:muted,bind:{number:'height'}}),
+      M('field-label',1320,475,'w=',34,{fill:orange,bind:showReading}),
+      numberText('field-value',1396,475,0,{size:34,weight:640,precision:3,fill:orange,bind:{number:winding,...showReading}}),
+      settled&&T('classify',1320,550,[copy('Inside','내부'),copy('Threshold','판정 경계'),copy('Outside','외부'),
+        copy('Inside','내부'),copy('Outside','외부')][k],32,{weight:720,fill:ink}),
+      foot(lines[settled?k:k<=2?0:3])
     ];
   }
-  function rise(a,b,k){
-    return step(field(k,b),1500,{ease:'linear',beats:[1,2,3,4].map(i=>({
-      at:i/5,nodes:field(k-1,a+(b-a)*i/5,false)
-    }))});
+  function measure(a,b,k,travelMs){
+    const lead=310,duration=lead+travelMs+490;
+    const during=t=>(lead+t*travelMs)/duration;
+    const at=[.17,.39,.79].map(during).concat(1);
+    const height=t=>a+(b-a)*Math.min(1,(duration*t-lead)/travelMs);
+    // Compare the live square-aperture formula with the ten original
+    // signed triangle angles, including a sample on each side of the base.
+    return step(field(k),duration,{ease:'linear',params:{height:b},beats:[
+      {at:during(0),nodes:field(k,false),params:{height:a}},
+      {at:during(1),nodes:field(k,false),params:{height:b}}
+    ],expect:[
+      {target:'probe',at,equals:t=>[U,H(height(t))]},
+      {target:'height-guide',anchor:'end',at,distanceTo:'read-dot',equals:0},
+      {target:'read-dot',at,equals:t=>[W(wind(height(t))),H(height(t))],tolerance:.05},
+      {target:'height-value',at,equals:height,tolerance:.00501},
+      {target:'field-value',at,equals:t=>wind(height(t)),tolerance:.000501},
+      ...(k===4?['read-dot','height-guide','field-value'].map(target=>({target,at:during(.5),visible:false})):[])
+    ]});
   }
-  slides.push(scene('field',copy('Through an opening and through a wall','구멍을 지날 때와 바닥을 지날 때'),[
-    step(field(0,0),0),rise(0,1,1),rise(1,1.5,2),
-    step(field(3,-.85),0),step(field(4,-1.15),1190)]));
+  slides.push({...scene('field',copy('Through an opening and through a wall','구멍을 지날 때와 바닥을 지날 때'),[
+    step(field(0),0,{params:{height:0}}),measure(0,1,1,1380),measure(1,1.5,2,1170),
+    measure(1.5,-.85,3,1900),measure(-.85,-1.15,4,1170)]),derive:fieldGeometry});
 
   // Compare signs from the open mesh to distances after closing it with a
   // planar cap. At y=1 use the two one-sided limits for the open mesh.
@@ -594,7 +669,6 @@ export default function gwn({text, math, tex, line, rect, circle, polyline, path
   // 2 → 3. Unroll the accumulated turn into its graph. Every point on
   // the straightened curve is still parameterised by the original walk.
   const graph=get(start(3),'arg-z');
-  const sweep=get(end(2),'sweep');
   // Open the loop by reducing curvature. Straight interpolation of its
   // Cartesian points with the final graph would briefly self-intersect.
   const unroll=(q,at,ease,reverse=false)=>{
@@ -614,8 +688,8 @@ export default function gwn({text, math, tex, line, rect, circle, polyline, path
       C('a-dot0',coords[0],7,blue)]};
   };
   arrive(3,2190,[
-    {at:.19,keep:['mast','turn-rule','sweep','unit-tip','turn-result'],
-      nodes:[{...sweep,id:'arg-z'},C('a-dot4',sweep.points.at(-1),7,blue,{follow:'arg-z'})]},
+    {at:.19,keep:['mast','turn-rule','turn-result'],
+      nodes:[sweep,unitTip,{...sweep,id:'arg-z'},C('a-dot4',sweep.points.at(-1),7,blue,{follow:'arg-z'})]},
     unroll(.79,.33,'in'),unroll(.55,.46,'linear'),unroll(.30,.59,'linear'),
     {at:.76,ease:'out',take:['mast','phase-name','phase-ref','arg-z','a-dot0','max-a','min-a'],
       keep:['turn-rule'],nodes:[C('a-dot4',graph.points.at(-1),7,blue,{follow:'arg-z'})]}
@@ -689,7 +763,7 @@ export default function gwn({text, math, tex, line, rect, circle, polyline, path
   const axis=get(start(7),'inside-curve');
   const inkTrace=t=>[{...axis,draw:t},C('pen',axis.points.at(-1),7,blue,{follow:'inside-curve'})];
   const fieldStart=start(7);
-  const plotBase=fieldStart.nodes.filter(n=>!['inside-curve','read-dot','height-guide','field-value','classify','height-value'].includes(n.id));
+  const plotBase=fieldStart.nodes.filter(n=>!['inside-curve','read-dot','height-guide','field-label','field-value','classify','height-label','height-value'].includes(n.id));
   const chart=axis.points.at(-1);
   const pen=C('pen',chart,7,blue,{follow:'inside-curve'});
   arrive(7,3180,[
@@ -716,11 +790,6 @@ export default function gwn({text, math, tex, line, rect, circle, polyline, path
         {target:'inside-curve',channel:'draw',label:'Winding curve',from:'trace',to:516,ease:[.22,.07,.55,1]}
       ]}}
   ]);
-  // Return along the real graph before approaching the floor. Keep the
-  // discontinuity itself discrete: no interpolated w values across y=-1.
-  slides[6].steps[3]=step(layout(field(3,-.85)),1720,{ease:'linear',
-    beats:range(9).map(i=>({at:(i+1)/10,nodes:layout(field(i<4?2:3,1.5-2.35*(i+1)/10,false))}))});
-
   // 7 → 8. Only the height of the aperture carries over. Two different
   // functions are measured there, so the traces never morph into each other.
   const heightMark=[W(.5),H(1)];

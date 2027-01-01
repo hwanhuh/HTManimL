@@ -137,17 +137,21 @@ function clock(samples,duration,tolerance=.42){
 const order=[terms[0],terms[3],terms[2],terms[1],...terms.slice(4)];
 const pair=order.slice(0,2);
 const keep=m=>order.slice(0,2*m);
-const metric=m=>{
-  const subset=keep(m);
+const measure=subset=>{
   const d=points.map(([x,y],i)=>{
     const [u,v]=at(i/N,subset);
     return Math.hypot(x-u,y-v);
   });
   const rms=Math.sqrt(d.reduce((s,a)=>s+a*a,0)/N);
+  const residual=at(0,subset).map((v,i)=>v-points[0][i]);
+  return {rms,tail:d[0],residual};
+};
+const metric=m=>{
+  const subset=keep(m),score=measure(subset);
   // Independently check the measured mean square by orthogonality.
   const energy=points.reduce((s,[x,y])=>s+((x-mean.re)**2+(y+mean.im)**2)/N,0);
-  assert.ok(Math.abs(rms**2-energy+subset.reduce((s,c)=>s+c.r**2,0))<1e-7);
-  return {rms,tail:d[0]};
+  assert.ok(Math.abs(score.rms**2-energy+subset.reduce((s,c)=>s+c.r**2,0))<1e-7);
+  return score;
 };
 const scores=new Map([24,32,K].map(m=>[m,metric(m)]));
 assert.deepEqual([...scores.values()].map(({rms,tail})=>[rms,tail].map(v=>+v.toFixed(1))),
@@ -193,7 +197,7 @@ const point=(box,t,components)=>clean(box.pt(at(t,components)));
 const route=(box,components,n)=>sequence(n+1,j=>point(box,j/n,components));
 const title=tr('Drawing with Fourier series','푸리에 급수로 그리는 그림');
 
-export default ({circle,text,numberText,math,tex,link,line,polyline,group})=>{
+export default ({circle,text,numberText,math,tex,link,line,polyline,group,expr})=>{
   const txt=(id,x,y,v,size,fill=ink,extra={})=>text(id,x,y,v,{
     size,fill,weight:550,tracking:-size*.022,lineHeight:size*1.38,...extra
   });
@@ -401,7 +405,7 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group})=>{
       txt('targetLabel',503,758,tr('Tail tip   ×5','꼬리 끝   ×5'),25,ink,{weight:730})
     ];
   }
-  function compare(m,cap){
+  function compare(m,cap,previousM,bandEnd){
     const {rms,tail}=scores.get(m),done=m===K,which=m===24?reconstruct:done?precision:trade;
     const detail=m===24?
       tr('Compare the whole stroke with the very\nfirst sample, at the tip of the tail.',
@@ -410,45 +414,73 @@ export default ({circle,text,numberText,math,tex,link,line,polyline,group})=>{
         '더 빠른 회전이 눈과 날개 끝의 좁은 곡선을\n따라갑니다.'):
       tr('Overall error nearly halves, yet the pen\nmisses the tail tip by a larger distance.',
         '전체 오차는 거의 절반으로 줄었지만\n꼬리 끝에서는 오히려 더 멀어집니다.');
+    const count=bandEnd?(2*previousM)+' → '+(2*bandEnd):String(2*m);
     const row=(key,y,value,previous,name,col)=>[
       txt(key+'Name',893,y,name,26,muted,{maxWidth:460}),
-      numberText(key,1499,y,value,{align:'end',size:38,precision:1,weight:770,fill:col}),
+      numberText(key,1499,y,value,{align:'end',size:38,precision:1,weight:770,fill:col,
+        bind:bandEnd?{number:key}:undefined}),
       line(key+'Rail',893,y+41,1496,y+41,lineStyle('$line',7)),
-      line(key+'Fill',893,y+41,893+value*18,y+41,lineStyle(col,7)),
+      line(key+'Fill',893,y+41,893+value*18,y+41,lineStyle(col,7,{
+        bind:bandEnd?{x2:expr.add(893,expr.mul(18,key))}:undefined})),
       previous&&line(key+'Prev',893+previous*18,y+30,893+previous*18,y+52,lineStyle(muted,2.5))
     ];
     const p0=C.pt(points[0]), p1=C.pt(at(0,keep(m)));
-    const prev=m===24?null:scores.get(m===32?24:32);
+    const prev=scores.get(previousM);
     return [
-      head(synthesis,which,detail),source(C,.50),
+      bandEnd?head(synthesis,reconstruct,tr('Scale the new coefficients together,\nfrom zero to their full values.',
+        '새 계수를 0에서 원래 값까지\n같은 비율로 키웁니다.')):head(synthesis,which,detail),
+      source(C,.50),
       rig(C,2*m,0,{capacity:cap,quiet:true}),
       polyline('fit',route(C,keep(m),2048),lineStyle(cyan,4.1)),
       open('target',...p0,6,ink,2.5),line('miss',...p0,...p1,lineStyle(gold,3)),
       dot('tailPen',...p1,6,gold,{stroke:'$bg',strokeWidth:1.5}),
       magnifier(m,p0,p1),
-      eq('cutoff',893,467,tex`M=${m}`,38),
-      txt('terms',1498,468,tr((m*2)+' circles',(m*2)+'개의 원'),29,ink,{align:'end',weight:750}),
+      eq('cutoff',893,467,bandEnd?tex`M=${previousM}\longrightarrow ${bandEnd}`:tex`M=${m}`,38),
+      txt('terms',1498,468,tr(count+' circles',count+'개의 원'),29,ink,{align:'end',weight:750}),
       row('rms',563,rms,prev?.rms,tr('RMS error across all samples','전체 표본의 RMS 오차'),cyan),
       row('tail',681,tail,prev?.tail,tr('Distance to the tail tip','꼬리 끝까지의 거리'),gold),
       txt('units',893,792,prev?tr('Drawing units     /     Markers show the previous fit',
         '그림 좌표 단위     /     눈금은 이전 값'):tr('Both distances use the drawing’s coordinates.',
         '두 거리 모두 그림의 좌표 단위로 잽니다.'),23,muted,{maxWidth:640})];
   }
-  // During a comparison, interpolate the new coefficients from zero
-  // together. The path is linear in these coefficients, the errors are not.
+  // Check each morph by rebuilding all 4,096 samples, independently of
+  // the live energy formula. The middle beat uses smooth quintic easing.
+  const checkBand=(from,to)=>[.25,.5,.75].flatMap(t=>{
+    const at=.21+.46*t,gain=10*t**3-15*t**4+6*t**5;
+    const active=keep(to).map(c=>Math.abs(c.k)>from?{...c,r:gain*c.r}:c);
+    const {rms,tail}=measure(active);
+    return [
+      {target:'rms',at,equals:rms,tolerance:.05},
+      {target:'tail',at,equals:tail,tolerance:.05},
+      {target:'rmsFill',anchor:'end',at,equals:[893+18*rms,604]},
+      {target:'tailFill',anchor:'end',at,equals:[893+18*tail,722]},
+      {target:'tailPen',distanceTo:'target',at,equals:C.s*tail,tolerance:.02},
+      {target:'detailPen',distanceTo:'detailTarget',at,equals:5*C.s*tail,tolerance:.02}
+    ];
+  });
   const fit=(m,cap)=>{
-    const readings=/^(rms|tail)(Name|Fill|Rail|Prev)?$|^(cutoff|terms|units)$/;
-    const nodes=compare(m,cap), first=m===24;
-    const graphic=nodes.flat(Infinity).filter(n=>n&&
-      !readings.test(n.id)&&!['explain','question'].includes(n.id));
-    const body=m===24?reconstruct:m===32?trade:precision;
-    const prevTitle=m===32?reconstruct:trade;
-    return {title:body,duration:first?1850:2390,nodes,
-      beats:first?[]:[
-        {at:.21,nodes:compare(m===32?24:32,cap).flat(Infinity).filter(n=>n&&!readings.test(n.id)&&n.id!=='explain')},
-        {at:.67,nodes:[graphic,txt('question',889,239,prevTitle,56,ink,{weight:800,tracking:-2.5,maxWidth:650})]}],
-      expect:[{target:'rms',equals:first?20.5:m===32?10.7:1.5},
-        {target:'tail',equals:first?15.4:m===32?28.6:5.4},...(first?[]:[{target:'rms',at:.45,visible:false}])]};
+    const previousM=m===24?null:m===32?24:32;
+    const step={title:m===24?reconstruct:m===32?trade:precision,
+      duration:previousM?2390:1850,nodes:compare(m,cap,previousM),
+      expect:[{target:'rms',equals:m===24?20.5:m===32?10.7:1.5},
+        {target:'tail',equals:m===24?15.4:m===32?28.6:5.4}]};
+    if(!previousM)return step;
+    // The fit and the band gain share the middle beat's clock. Parseval
+    // adds the missing band energy to the final error. At the tail tip,
+    // interpolate the signed displacement before measuring its length.
+    const before=scores.get(previousM),after=scores.get(m);
+    const remaining=expr.sub(1,'gain');
+    const derive={
+      rms:expr.sqrt(expr.add(after.rms**2,expr.mul(before.rms**2-after.rms**2,remaining,remaining))),
+      residual:expr.add(expr.mul(remaining,before.residual),expr.mul('gain',after.residual)),
+      tail:expr.hypot(expr.x('residual'),expr.y('residual'))
+    };
+    step.beats=[
+      {at:.21,params:{gain:0},derive,nodes:compare(previousM,cap,previousM,m)},
+      {at:.67,params:{gain:1},derive,nodes:compare(m,cap,previousM,m)}
+    ];
+    step.expect.push(...checkBand(previousM,m));
+    return step;
   };
   const finale=(t)=>[
     source(H,.13),rig(H,order.length,t),rainbow(t),nib('arm'+(order.length-1)),

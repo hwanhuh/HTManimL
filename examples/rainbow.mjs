@@ -49,7 +49,7 @@ for(const n of [red.n,nWater,violet.n])for(const j of range(90)){
   assert(abs(n*tangent(3,2)+tangent(3,4))<1e-10);
 }
 
-export default function({circle,rect,line,polyline,path,math,tex,text,group,
+export default function({circle,rect,line,polyline,path,math,tex,text,numberText,expr,group,
                          view3d,rod3d,sphere3d,mesh3d,project3d}){
   const ink='$ink',quiet='$muted',bg='$bg',blue='$accent',gold='$accent2';
   const appearance={
@@ -267,7 +267,10 @@ export default function({circle,rect,line,polyline,path,math,tex,text,group,
   const progress=k=>lengths.slice(0,k).reduce((a,b)=>a+b,0)/lengths.reduce((a,b)=>a+b,0);
   const snell=M('snell',878,417,tex`\sin i = n\sin r`,53,ink,{maxWidth:632});
   const nLabel=M('water-index',878,513,tex`n \approx \tfrac43`,40,blue);
-  const read=(id,x,y,label,v,c)=>M(id,x,y,label+'='+fixed(v).slice(0,-1)+'^\\circ',38,c);
+  const read=(id,x,y,label,v,fill)=>numberText(id,x,y,typeof v==='number'?v/deg:0,{
+    inlineMath:true,prefix:'$'+label+'=$ ',suffix:'°',precision:1,size:35,weight:540,fill,
+    ...(typeof v==='string'&&{bind:{number:expr.div(v,deg)}})
+  });
   const refraction=[
     angle('incidence',E,76,PI,PI+s.i,'i',blue),
     angle('refraction',E,76,s.i-s.r,s.i,'r',green),
@@ -355,26 +358,59 @@ export default function({circle,rect,line,polyline,path,math,tex,text,group,
   const rule=[M('answer-rule',967,78,tex`\alpha=4r-2i`,36,gold),
     M('snell',1228,78,tex`\sin i = n\sin r`,36,quiet)];
   const endAngle=90*deg,windowMin=48*deg,windowMax=70*deg;
-  function track(i){
-    const a=alpha(i,nWater),[x,y]=graph(i,a);
+  // The sweep has one clock, the incident angle i in radians. Reconstruct the
+  // two chords from Snell's law at that instant, even when seeking backwards.
+  const {add,sub,mul,div}=expr;
+  const offset=(p,r,a)=>add(p,mul(r,[expr.cos(a),expr.sin(a)]));
+  const bend=i=>expr.asin(div(expr.sin(i),nWater));
+  const returned=(i,r)=>sub(mul(4,r),mul(2,i));
+  const chart=(i,a)=>[add(917,mul(575/endAngle,i)),sub(665,mul(8.8/deg,a))];
+  const hits=['source','entry','back','exit','eye'];
+  const optics={
+    r:bend('i'),alpha:returned('i','r'),
+    source:[wide.left,expr.y('entry')],
+    entry:offset(wide.center,-wide.R,'i'),
+    back:offset(wide.center,wide.R,sub('i',mul(2,'r'))),
+    exit:offset(wide.center,-wide.R,sub('i',mul(4,'r'))),
+    eye:offset('exit',wide.reach,sub(PI,'alpha')),
+    point:chart('i','alpha')
+  };
+  const incident=i=>({params:{i},derive:optics});
+  const guides=[
+    L('project-i',[0,665],[0,0],blue,2.5,{dash:'5 6',bind:{x1:expr.x('point'),to:'point'}}),
+    L('project-a',[917,0],[0,0],gold,2.5,{dash:'5 6',bind:{y1:expr.y('point'),to:'point'}})
+  ];
+  const track=[
+    P('angle-curve',[],gold,5.4,{bind:{points:series(64,t=>{
+      const i=mul(t,'i');
+      return chart(i,returned(i,bend(i)));
+    })}}),
+    guides,dot('plot-spot',[0,0],9,gold,{bind:{position:'point'}})
+  ];
+  function movingAngle(id,p,r,a,b,label,color){
+    const at=t=>offset(p,r,add(a,mul(t,sub(b,a))));
+    const arc=series(24,at);
     return [
-      P('angle-curve',curve(0,i),gold,5.4),
-      L('project-i',[x,665],[x,y],blue,2.5,{dash:'5 6'}),
-      L('project-a',[917,y],[x,y],gold,2.5,{dash:'5 6'}),
-      dot('plot-spot',[x,y],9,gold)
+      P(id+'-shade',[],'none',0,{fill:color,opacity:.09,bind:{points:[p,...arc,p]}}),
+      P(id+'-arc',[],color,3.2,{bind:{points:arc}}),
+      M(id+'-letter',0,0,label,38,color,{...mid,bind:{position:offset(p,r+28,mul(.5,add(a,b)))}})
     ];
   }
-  function specimen(i,conf=wide,n=nWater){
-    const q=ray(i,n,conf),[from,enter,back,exit,eye]=q.points;
-    return [
-      beam(q.points),range(4).map(j=>glint('direction'+j,q.points[j],q.points[j+1],j===3?.53:.54,gold)),
-      range(3).map(j=>dot('joint'+j,q.points[j+1],5.8,gold)),head(),
-      L('eye-axis',eye,[eye[0]+241,eye[1]],quiet,2,{dash:'7 7'}),
-      angle('observer',eye,103,-q.a,0,'\\alpha',gold),
-      L('first-normal',mix(conf.center,enter,1.38),conf.center,quiet,1.9,{dash:'6 7'}),
-      angle('incidence',enter,52,PI,PI+i,'i',blue)
-    ];
+  function movingGlint(j){
+    const delta=sub(hits[j+1],hits[j]),tip=add(hits[j],mul(j===3?.53:.54,delta));
+    const theta=expr.atan2(expr.y(delta),expr.x(delta));
+    const wing=a=>offset(tip,-17,add(theta,a));
+    return P('direction'+j,[],gold,4.5,{bind:{points:[wing(-.52),tip,wing(.52)]}});
   }
+  const specimen=[
+    beam([]).map(n=>({...n,bind:{points:hits}})),range(4).map(movingGlint),
+    range(3).map(j=>dot('joint'+j,[0,0],5.8,gold,{bind:{position:hits[j+1]}})),head(),
+    L('eye-axis',[0,0],[0,0],quiet,2,{dash:'7 7',bind:{from:'eye',to:add('eye',[241,0])}}),
+    movingAngle('observer','eye',103,expr.neg('alpha'),0,'\\alpha',gold),
+    L('first-normal',[0,0],wide.center,quiet,1.9,{dash:'6 7',
+      bind:{from:offset(wide.center,-1.32*wide.R,'i')}}),
+    movingAngle('incidence','entry',52,PI,add(PI,'i'),'i',blue)
+  ];
   const sweepTitle=tr('What if the ray hits higher up?','빛이 더 위쪽에 닿으면 어떻게 될까요?');
   const inputNote=tr('Move the ray up the drop and follow the point on the graph.','빛이 닿는 위치를 높이면서 그래프 위의 점을 따라가 봅시다.');
   const family=range(71).map(j=>{
@@ -382,30 +418,39 @@ export default function({circle,rect,line,polyline,path,math,tex,text,group,
     const {points}=ray(i,nWater,wide);
     return P('bundle-'+j,points,sun,1.52,{opacity:.43,draw:1,delay:.31*j/70,span:.55});
   });
-  const summary=(i,x=1080,y=585)=>[
-    read('i-reading',x,y,'i',i,blue),
-    read('a-reading',x+222,y,'\\alpha',alpha(i,nWater),gold)
+  // Keep both readings outside the moving projection lines.
+  const summary=[
+    read('i-reading',1165,175,'i','i',blue),
+    read('a-reading',1340,175,'\\alpha','alpha',gold)
   ];
-  const frame=(i,question=sweepTitle)=>[top(question),rule,drop(wide),specimen(i),axes(),track(i)];
-  // Re-evaluate Snell's law throughout the sweep. Small linear segments
-  // preserve the direction reversal. Measurements are printed at stops only.
+  const frame=[top(sweepTitle),rule,drop(wide),specimen,axes(),track,summary];
   function sweep(from,to,conclusion,duration){
-    const at=t=>lerp(from,to,t*t*(3-2*t));
-    const times=[];
-    // The interpolated tip and the analytic curve should agree to a small
-    // fraction of a stage pixel, even on the steep side of the maximum.
-    function sampleInterval(t,u){
-      const i=at(t),j=at(u),a=alpha(i,nWater),b=alpha(j,nWater);
-      const error=q=>abs(alpha(lerp(i,j,q),nWater)-lerp(a,b,q))/deg;
-      if(j-i>3*deg||Math.max(error(.25),error(.5),error(.75))>.032){
-        const m=(t+u)/2;
-        sampleInterval(t,m);sampleInterval(m,u);
-      }else times.push(u);
-    }
-    for(let j=0;j<6;j++)sampleInterval(j/6,(j+1)/6);
-    return {ease:'linear',duration,
-      beats:times.map(t=>({at:.82*t,ease:'linear',nodes:frame(at(t))})),
-      nodes:[frame(to),summary(to),note(conclusion)]};
+    // The cubic track keeps the original ease and gives the last 18% to the note.
+    const at=[.17,.41,.69,1];
+    const angleAt=t=>{
+      const u=Math.min(t/.82,1);
+      return lerp(from,to,u*u*(3-2*u));
+    };
+    // Compare the live construction with the independent numeric ray above,
+    // whose angles at all three surface contacts were checked against normals.
+    const check=t=>ray(angleAt(t),nWater,wide);
+    return step([frame,note(conclusion)],duration,{...incident(to),
+      timeline:{cues:{arrive:.82*duration},tracks:[
+        {target:'@param.i',to:'arrive',ease:[1/3,0,2/3,1]},
+        {target:'note',from:'arrive'}
+      ]},
+      expect:[
+        {target:'i-reading',at,equals:t=>angleAt(t)/deg,tolerance:.05},
+        {target:'a-reading',at,equals:t=>check(t).a/deg,tolerance:.05},
+        {target:'plot-spot',at,equals:t=>plot(angleAt(t),nWater),tolerance:.01},
+        ...['angle-curve','project-i','project-a'].map(target=>({
+          target,anchor:'end',at,distanceTo:'plot-spot',equals:0,tolerance:.01
+        })),
+        ...['entry','back','exit'].map((hit,j)=>({
+          target:'joint'+j,at,equals:t=>check(t)[hit],tolerance:.01
+        })),
+        {target:'ray-path',anchor:'end',at,equals:t=>check(t).eye,tolerance:.01}
+      ]});
   }
   const corner=plot(mean.i,nWater);
   const curveParts=[
@@ -418,9 +463,7 @@ export default function({circle,rect,line,polyline,path,math,tex,text,group,
     dot('peak',corner,9,gold)];
   const pileTitle=tr('A whole bundle leaves together','여러 빛줄기가 한 방향으로 모입니다');
   const peakStatic=[drop(wide),family,axes(),curveParts,peakLabel];
-  const peakState=[top(edgeTitle),rule,peakStatic,specimen(mean.i),summary(mean.i),
-    L('project-i',[corner[0],665],corner,blue,2.5,{dash:'5 6'}),
-    L('project-a',[917,corner[1]],corner,gold,2.5,{dash:'5 6'}),
+  const peakState=[top(edgeTitle),rule,peakStatic,specimen,summary,guides,
     note(tr('Near the maximum, changing the entry angle barely moves the exit direction.',
       '최댓값 부근에서는 입사각이 달라져도 빛이 나가는 방향이 거의 변하지 않습니다.'),{delay:.66})];
   // Use the *same* 12 incident directions for the bright strands, graph
@@ -451,10 +494,15 @@ export default function({circle,rect,line,polyline,path,math,tex,text,group,
   const sweepDown=sweep(mean.i,88*deg,tr('The incoming angle still grows, but the return angle falls.',
     '입사각은 계속 커지지만 빛이 되돌아오는 각도는 작아집니다.'),2900);
   const turning=chapter('maximum',edgeTitle,[
-    step([frame(sample),summary(sample),note(inputNote)],1920),
-    {...sweepUp,expect:[{target:'a-reading',contains:'42.0'},{target:'i-reading',contains:'59.4'}]},
-    {...sweepDown,expect:[{target:'a-reading',contains:'18.2'}]},
-    step(peakState,2350,{beats:[{at:.48,nodes:[top(edgeTitle),rule,drop(wide),axes(),curveParts,
+    step([frame,note(inputNote)],1920,{...incident(sample),
+      timeline:{tracks:[
+        {target:'answer-rule',to:1700},
+        {target:['output-angle','output-label'],from:1350}
+      ]}}),
+    sweepUp,sweepDown,
+    // Release the moving ray before bringing the stationary peak ray back.
+    step(peakState,2350,{...incident(mean.i),beats:[{at:.48,params:{},derive:{},nodes:[
+      top(edgeTitle),rule,drop(wide),axes(),curveParts,
       family.map(v=>({...v,delay:0,span:1,draw:0})),peakLabel]}],
       expect:[{target:'max-angle',equals:42}]}),
     step(crowd,1840,{expect:[{target:'outgoing-span',contains:'<0.8'}]})
@@ -497,9 +545,9 @@ export default function({circle,rect,line,polyline,path,math,tex,text,group,
     M('index'+k,x,y+56,'n\\approx '+n,31,c)
   ];
   const compare=chapter('dispersion',colorTitle,[
-    step([top(colorTitle),rule,drop(wide),specimen(mean.i),zoomDraw,
+    step([top(colorTitle),rule,drop(wide),specimen,zoomDraw,
       note(tr('Zoom in on the turn. So far we have used one refractive index for water.',
-        '곡선의 꼭대기를 확대해 봅시다. 지금까지는 물의 굴절률을 하나로 두었습니다.'))],1800),
+        '곡선의 꼭대기를 확대해 봅시다. 지금까지는 물의 굴절률을 하나로 두었습니다.'))],1800,incident(mean.i)),
     step([top(tr('Each color has its own edge','색마다 빛이 모이는 각도가 다릅니다')),rule,
       colorDrop,colorPlot,
       key(0,584,665,tr('Red','빨강'),red.n,coral),key(1,68,665,tr('Violet','보라'),violet.n,iris),

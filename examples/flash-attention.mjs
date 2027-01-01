@@ -26,7 +26,7 @@ const appearance={
   '#47b59d':['#16806b','#47b59d'],
   '#9a8be1':['#7865bb','#9a8be1']
 };
-export default function flashAttention({rect, text, numberText, path, line, circle, math, tex, view3d, box3d, rod3d, project3d, bridge}) {
+export default function flashAttention({rect, text, numberText, path, line, circle, math, tex, view3d, box3d, rod3d, project3d, bridge, expr:E}) {
   const bg='#0c1524', ink='#f5f6ed', muted='#a8b7c9', rule='#324258', panel='#142338';
   const mint='#62efc1', lilac='#b5a2ff', gold='#ffc079', blue='#78b8ef';
   const theme={bg,ink,muted,line:rule,surface:panel,accent:mint,accent2:gold,
@@ -230,19 +230,30 @@ export default function flashAttention({rect, text, numberText, path, line, circ
   const direct=ex.reduce((a,w,i)=>a+w*values[i],0)/sum;
   assert.equal(result,direct);assert.equal(result,4);
   const tileX=[318,448,612,742];
+  // m changes discretely when B arrives. Animate applying the correction
+  // to A, then adding B. Use the same hundredths in the table and bars,
+  // so a paused frame can be checked by adding the printed entries.
+  const rowState={
+    gain:E.div(E.round('scalePercent'),100),
+    w0:E.mul(a.weights[0],'gain'), w1:E.mul(a.weights[1],'gain'),
+    wv0:E.mul('w0',values[0]), wv1:E.mul('w1',values[1]),
+    lA:E.add('w0','w1'), uA:E.add('wv0','wv1')
+  };
   function online(stage){
     const second=stage>=1,added=stage>=2,done=stage>=3;
-    const A=second?fixed:a, weights=second?summarize(0,4,m).weights:a.weights;
     const bar=(key,y,label,scale)=>{
-      const aw=A[key]*scale,bw=(added?bTile[key]:0)*scale;
+      const previous=key+'A',contribution=E.mul('addB',bTile[key]);
+      const aw=E.mul(previous,scale),bw=E.mul(contribution,scale);
       return [
         T('name-'+key,922,y-53,label,25,muted),
-        numberText('sum-'+key,1508,y-53,A[key]+(added?bTile[key]:0),{size:35,fill:ink,precision:1,...end,...bold}),
+        numberText('sum-'+key,1508,y-53,0,{size:35,fill:ink,precision:2,...end,...bold,
+          bind:{number:E.add(previous,contribution)}}),
         R('total-bg-'+key,923,y-14,578,29,'#1d3046'),
-        R('total-A-'+key,923,y-14,aw,29,mint),
-        R('total-B-'+key,923+aw,y-14,bw,29,lilac),
-        numberText('val-A-'+key,923+aw/2,y+45,A[key],{size:25,fill:mint,precision:1,...mid,weight:650}),
-        added&&C('val-B-'+key,923+aw+bw/2,y+45,'+ '+num(bTile[key]),25,lilac,{weight:650})
+        R('total-A-'+key,923,y-14,0,29,mint,{bind:{w:aw}}),
+        R('total-B-'+key,923,y-14,0,29,lilac,{bind:{x:E.add(923,aw),w:bw}}),
+        numberText('val-A-'+key,0,y+45,0,{size:25,fill:mint,precision:2,...mid,weight:650,
+          bind:{number:previous,x:E.add(923,E.div(aw,2))}}),
+        added&&C('val-B-'+key,923+scale*(fixed[key]+bTile[key]/2),y+45,'+ '+bTile[key].toFixed(2),25,lilac,{weight:650})
       ];
     };
     return [
@@ -254,14 +265,21 @@ export default function flashAttention({rect, text, numberText, path, line, circ
       [copy('Score s','점수 s'),copy('Value v','값 v'),copy('Weight w','가중치 w'),'$w \\times v$'].map((s,i)=>T('row-'+i,92,363+83*i,s,25,muted)),
       tileX.map((x,i)=>{
         const col=i<2?mint:lilac,active=i<2||second;
-        const arr=[i===2?'ln 2':'0',values[i],active?num(weights[i]):'–',active?num(weights[i]*values[i]):'–'];
+        const w=second&&i>=2?bTile.weights[i-2]:null;
+        const arr=[i===2?'ln 2':'0',values[i],w==null?'–':w.toFixed(2),w==null?'–':(w*values[i]).toFixed(2)];
         return arr.map((v,j)=>[
           R('tbl-'+i+'-'+j,x-59,328+83*j,118,70,i<2?'#123336':'#252645',{rx:5,opacity:active?1:.5}),
-          C('tval-'+i+'-'+j,x,363+83*j,v,31,j<2?ink:col,{weight:600,opacity:active?1:.5})
+          i<2&&j>=2?
+            numberText('tval-'+i+'-'+j,x,363+83*j,0,{size:31,...mid,fill:col,weight:600,precision:2,
+              bind:{number:(j===2?'w':'wv')+i}}):
+            C('tval-'+i+'-'+j,x,363+83*j,v,31,j<2?ink:col,{weight:600,opacity:active?1:.5})
         ]);
       }),
-      eq('weight-eq',92,728,tex`w_i = e^{s_i-m}`,34),
-      T('weight-how',796,728,copy('m is the largest score so far','m은 지금까지 본 최대 점수'),23,muted,end),
+      eq('weight-eq',92,728,stage===1?tex`e^{0-\ln 2}=\tfrac12`:tex`w_i = e^{s_i-m}`,34,ink,{morph:false}),
+      stage===1?[
+        T('gain-label',676,728,copy('Applied to A so far','현재 A에 적용한 배율'),23,muted,end),
+        numberText('gain-value',796,728,1,{size:28,fill:mint,weight:700,precision:2,prefix:'× ',...end,bind:{number:'gain'}})
+      ]:T('weight-how',796,728,copy('m is the largest score so far','m은 지금까지 본 최대 점수'),23,muted,end),
       T('maxname',922,270,copy('Row max  m','행 최댓값  m'),26,muted),
       T('maximum',1508,270,second?'ln 2':'0',36,second?lilac:mint,{...end,...bold}),
       bar('l',410,copy('Weights   $\\ell = \\sum w$','가중치 합   $\\ell = \\sum w$'),211),
@@ -289,6 +307,10 @@ export default function flashAttention({rect, text, numberText, path, line, circ
           subtitle:copy('Scaling the numerator and denominator together preserves the ratio. Floating-point rounding can still differ.','분자와 분모에 같은 배율을 적용했으므로 비율은 유지됩니다. 부동소수점 연산에서는 반올림 차이가 날 수 있습니다.')})
     ]
   };
+
+  onlineScene.steps.forEach((stage,i)=>Object.assign(stage,{
+    params:{scalePercent:i?100*factor:100,addB:i>=2?1:0},derive:rowState
+  }));
 
   function rescale(){
     const rows=[
@@ -504,15 +526,33 @@ export default function flashAttention({rect, text, numberText, path, line, circ
   }
   timeOnline(1,2470,{maximum:370,rescale:995,ready:1720},[
     {target:'maximum',from:'maximum',to:'rescale',label:'New maximum'},
-    {target:['total-A-l','total-A-u','val-A-l','val-A-u','sum-l','sum-u'],
-      from:'rescale',to:'ready',label:'Halve both sums'},
+    {target:'weight-how',from:0,to:'maximum',label:'Clear the old reference'},
+    {target:['weight-eq','gain-label','gain-value'],from:'maximum',to:'rescale',label:'Show the correction'},
+    {target:'@param.scalePercent',from:'rescale',to:'ready',ease:'linear',label:'Halve A’s weights and sums'},
+    {target:['tval-2-2','tval-2-3','tval-3-2','tval-3-3'],from:'ready-140',to:'ready+350',label:'Weights for B'},
     {target:'what',from:0,to:'rescale',label:'Rescale instruction'}
   ]);
   timeOnline(2,2240,{add:650,ready:1490},[
     {target:'what',from:0,to:'add',label:'Addition instruction'},
-    {target:['total-B-l','total-B-u','sum-l','sum-u'],from:'add',to:'ready',label:'Add tile B'},
+    {target:'@param.addB',from:'add',to:'ready',label:'Add tile B'},
     {target:['val-B-l','val-B-u'],from:'ready-180',to:'ready+240',label:'Contributions'}
   ]);
+  // Halfway through rescaling, the two weights are both 0.75. The
+  // displayed maximum is already ln 2. The bars must encode 1.5 and 4.5.
+  onlineScene.steps[1].expect=[[.26,.87],[.5,.75],[.68,.66]].flatMap(([progress,g])=>{
+    const at=(995+725*progress)/2470;
+    return [
+      {target:'maximum',at,equals:'ln 2'},
+      ...[['gain-value',g],['tval-0-2',g],['tval-1-2',g],['tval-0-3',2*g],['tval-1-3',4*g],
+        ['sum-l',2*g],['sum-u',6*g]].map(([target,equals])=>({target,at,equals,tolerance:.00001})),
+      {target:'total-A-l',anchor:'right',at,equals:[923+422*g,410.5]},
+      {target:'total-A-u',anchor:'right',at,equals:[923+316.5*g,586.5]}
+    ];
+  });
+  onlineScene.steps[2].expect=[
+    {target:'sum-l',at:1070/2240,equals:1.75},{target:'sum-u',at:1070/2240,equals:6.5},
+    {target:'sum-l',equals:2.5},{target:'sum-u',equals:10}
+  ];
   timeOnline(3,1750,{divide:340,answer:1060},[
     {target:'what',to:'divide',label:'Clear prompt'},
     {target:'result-eq',from:'divide',to:'answer',label:'Divide once'},

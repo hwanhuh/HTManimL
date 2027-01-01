@@ -57,7 +57,7 @@ function blend(order){
 }
 const result=blend(visible),reverse=blend([...visible].reverse());
 
-export default function({text,numberText,math,tex,line,polyline,circle,rect,image,
+export default function({text,numberText,math,tex,line,polyline,circle,rect,image,expr,
   view3d,surface3d,sphere3d,project3d,rod3d}){
   const ink='$ink',muted='$muted',guide='$line',paper='$bg',surface='$surface',blue='$accent',coral='$accent2';
   const violet='#7252bd',sea='#35b7c9',sky='#84dded',hot='#ff795d',rail='#819db3';
@@ -218,43 +218,75 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
       })
   ]};
 
-  // A compass arm sweeps exactly 90 degrees. Hold nonlinear readings
-  // until it lands. Both displacements are five pixels long.
+  // Rotate the short-axis displacement in image coordinates. The diagram
+  // and readings use the same unrounded offset throughout the quarter-turn.
   const px=26,hub=[460,477],A=point(hub,px,other);
-  const arm=(angle,ref=false)=>[
-    L('arm',hub,A,ink,3,{angle,pivot:hub}),marker('sample',A,hot,{angle,pivot:hub}),
-    ref&&ring('old',A,9,rail,{dash:'4 3'})
-  ];
+  const c=expr.cos('theta'),s=expr.sin('theta');
+  const derive={
+    dx:expr.sub(expr.mul(other[0],c),expr.mul(other[1],s)),
+    dy:expr.add(expr.mul(other[0],s),expr.mul(other[1],c)),
+    tip:expr.add(hub,expr.mul(px,['dx','dy'])),
+    q:expr.add(expr.mul(Q[0][0],'dx','dx'),expr.mul(2*Q[0][1],'dx','dy'),expr.mul(Q[1][1],'dy','dy')),
+    G:expr.exp(expr.mul(-.5,'q')),alphaA:expr.mul(.8,'G')
+  };
+  const gain=(g(delta)/g(other)).toFixed(1);
+  const reading=(id,x,y,fill,opts={})=>numberText(id,x,y,0,{
+    ...mono,weight:560,size:32,precision:2,fill,bind:{number:id},...opts
+  });
   const footprint=()=>[graph(hub,px,11),field(hub,px),contours(hub,px),marker('mean',hub,ink)];
   const qform=()=>[label('conicName',909,242,tr('INVERSE COVARIANCE','공분산의 역행렬'),blue),
     M('conic',909,335,tex`Q=V^{-1}=\frac1{100}\begin{bmatrix}11.56&10.08\\10.08&17.44\end{bmatrix}`,34,ink,{maxWidth:600})];
   const compass=k=>[
     footprint(),ring('compass',hub,5*px,muted,{dash:'5 8',strokeWidth:1.8}),
-    k>0&&arm(k>=2?-90:0,k>=2),qform(),
+    k>=2&&ring('old',A,9,rail,{dash:'4 3'}),
+    k>0&&[L('arm',hub,A,ink,3,{bind:{to:'tip'}}),marker('sample',A,hot,{bind:{position:'tip'}})],
+    qform(),
     L('split',[909,442],[1495,442]),
-    k===0?[
-      M('offset',909,524,tex`\Delta=p-\pi(\mu)`,37),
-      M('distance',909,629,tex`q=\Delta^\top Q\Delta`,42,blue),
-      M('response',909,732,tex`G(p)=e^{-q/2}`,37)
-    ]:[
-      M('offset',909,515,k===1?tex`\Delta=(3,4)\quad q=6.25`:tex`\Delta=(4,-3)\quad q=1`,36,ink,{morph:false}),
-      M('response',909,617,k===1?tex`G(p)=e^{-6.25/2}\approx${fix(g(other))}`:tex`G(p)=e^{-1/2}\approx${fix(g(delta))}`,38,blue,{morph:false}),
-      k===3?M('alpha',909,728,tex`\alpha_A=0.8\,G(p)\approx${fix(alpha)}`,39,coral):
-        [box('responseTrack',909,712,540,14,guide,{rx:7}),box('responseFill',909,712,540*g(k===1?other:delta),14,blue,{rx:7})]
+    M('offset',909,503,tex`\Delta=p-\pi(\mu)`,37),
+    M('distance',909,580,tex`q=\Delta^\top Q\Delta`,41),
+    M('response',909,657,tex`G(p)=e^{-q/2}`,37,blue),
+    k>0&&[
+      [ink,ink,blue,k===3&&coral].map((fill,i)=>fill&&M('approx'+i,1148,503+77*i,tex`\approx`,35,fill)),
+      reading('dx',1198,503,ink,{prefix:'(',suffix:','}),
+      reading('dy',1436,503,ink,{align:'end',suffix:')'}),
+      reading('q',1198,580,ink),reading('G',1198,657,blue,{precision:3}),
+      k===3?[M('alpha',909,734,tex`\alpha_A=0.8\,G(p)`,36,coral),reading('alphaA',1198,734,coral,{precision:3})]:
+        [box('responseTrack',909,712,540,14,guide,{rx:7}),box('responseFill',909,712,0,14,blue,{rx:7,bind:{w:expr.mul(540,'G')}})]
     ]
   ];
-  const pauseArm=angle=>[footprint(),ring('compass',hub,5*px,muted,{dash:'5 8',strokeWidth:1.8}),
-    arm(angle,true),qform(),L('split',[909,442],[1495,442])];
-  const weighting={id:'conic',eyebrow:sub(3,'PIXEL WEIGHT','픽셀 가중치'),title:tr('Do all pixels on this circle get the same weight?','원 위의 픽셀은 가중치가 모두 같을까요?'),steps:[
+  // Independently check the polar position and distance in the eigenbasis.
+  // The two axis contributions to q are (5 cos θ / 2)² and (5 sin θ / 5)².
+  const sweepAt=[0,.16,.4,.64,.8,1],angleAt=t=>-PI/2*Math.min(1,t/.8);
+  const dxAt=t=>5*cos(Math.atan2(4,3)+angleAt(t)),dyAt=t=>5*sin(Math.atan2(4,3)+angleAt(t));
+  const qAt=t=>1+5.25*cos(angleAt(t))**2,GAt=t=>exp(-qAt(t)/2);
+  const weighting={id:'conic',derive,eyebrow:sub(3,'PIXEL WEIGHT','픽셀 가중치'),title:tr('Do all pixels on this circle get the same weight?','원 위의 픽셀은 가중치가 모두 같을까요?'),steps:[
     stop(compass(0),tr('The inverse covariance, or conic, measures squared distance in units set by the ellipse.',
-      '공분산의 역행렬인 코닉은 타원의 축을 기준으로 거리의 제곱을 구합니다.'),1630),
+      '공분산의 역행렬인 코닉은 타원의 축을 기준으로 거리의 제곱을 구합니다.'),1630,{params:{theta:0}}),
     stop(compass(1),tr('Five pixels along the short axis is 2.5 standard deviations. Only 4.4% of the peak remains.',
-      '짧은 축으로 5픽셀은 표준편차의 2.5배입니다. 최댓값의 4.4%만 남습니다.'),1440,H('Five pixels along the short axis','짧은 축을 따라 5픽셀 이동합니다')),
-    stop(compass(2),tr('Those five pixels span one standard deviation on the long axis. We’ll follow this pixel.',
-      '긴 축으로 같은 거리를 움직이면 표준편차와 같습니다. 이제 이 픽셀을 따라갑니다.'),2230,
-      {...H('Five pixels along the long axis','긴 축을 따라 5픽셀 이동합니다'),beats:[{at:.2,nodes:pauseArm(0)},{at:.7,nodes:pauseArm(-90)}]}),
+      '짧은 축으로 5픽셀은 표준편차의 2.5배입니다. 최댓값의 4.4%만 남습니다.'),1440,
+      {...H('Five pixels from the center','중심에서 5픽셀'),params:{theta:0}}),
+    stop(compass(2),tr('On the long axis, five pixels is one standard deviation. The weight rises from 4.4% to 60.7%.',
+      '긴 축으로 5픽셀은 표준편차와 같습니다. 가중치는 4.4%에서 60.7%로 늘어납니다.'),2500,{
+        ...H(`Five pixels from the center, ${gain}× the weight`,`중심에서 5픽셀, 가중치는 ${gain}배`),params:{theta:-PI/2},
+        timeline:{tracks:[
+          {target:'old',to:430,label:'Short-axis reference'},
+          {target:'@param.theta',to:2000,ease:'linear',label:'Quarter-turn'},
+          {target:'@title',from:1600,label:'Compare the weights'}
+        ]},captionAt:.8,
+        expect:[
+          {target:'arm',anchor:'end',at:sweepAt,distanceTo:'sample',equals:0},
+          {target:'sample',at:sweepAt,equals:t=>[460+26*dxAt(t),477+26*dyAt(t)]},
+          {target:'dx',at:sweepAt,equals:dxAt,tolerance:.005},
+          {target:'dy',at:sweepAt,equals:dyAt,tolerance:.005},
+          {target:'q',at:sweepAt,equals:qAt,tolerance:.005},
+          {target:'G',at:sweepAt,equals:GAt,tolerance:.0005},
+          {target:'responseFill',anchor:'right',at:sweepAt,equals:t=>[909+540*GAt(t),719]}
+        ]
+      }),
     stop(compass(3),tr('Splat A has peak opacity 0.8. At our pixel it covers about 48.5% of the available light.',
-      '가우시안 A의 최대 불투명도는 0.8입니다. 이 픽셀에서는 약 48.5%를 차지합니다.'),1410,H('Multiply by the learned opacity','학습한 불투명도를 곱합니다'))
+      '가우시안 A의 최대 불투명도는 0.8입니다. 이 픽셀에서는 약 48.5%를 차지합니다.'),1410,
+      {...H('Multiply by the learned opacity','학습한 불투명도를 곱합니다'),params:{theta:-PI/2},
+        expect:[{target:'alphaA',equals:alpha,tolerance:.0005}]})
   ]};
 
   // 64 × 64 pixel example. Markers are large enough for projection,
@@ -277,7 +309,7 @@ export default function({text,numberText,math,tex,line,polyline,circle,rect,imag
     field(mu,k0),contours(mu,k0),
     k>0&&box('bound',mu[0]-radius*k0,mu[1]-radius*k0,2*radius*k0,2*radius*k0,'none',{stroke:blue,strokeWidth:3,dash:'8 5'}),
     k>1&&box('target',...corner(6),144,144,'none',{stroke:coral,strokeWidth:4}),
-    marker('mean',mu,ink),marker('sample',[mu[0]-delta[1]*k0,mu[1]+delta[0]*k0],hot,{angle:-90,pivot:mu}),
+    marker('mean',mu,ink),marker('sample',at(sample),hot),
     k>1&&candidates(objects[0]).map(t=>identifier('A'+t,tileCenter(t),0,{enterFrom:'mean'}))
   ];
   const grids=k=>[
