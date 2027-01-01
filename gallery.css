@@ -119,6 +119,11 @@ article p,footer{font-size:13px;font-weight:550;letter-spacing:-.01em;color:var(
 .open{margin-top:15px;color:var(--faint);gap:16px}
 .open strong{color:var(--accent);font-weight:760}
 article p span:after{content:'·';padding:0 8px}
+.card-meta{display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+.see-prompt:not([hidden]),.prompt-kicker{display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-size:13px;letter-spacing:-.015em;font-weight:720}
+.see-prompt:not([hidden]){margin:-7px -6px -13px 0;padding:0 6px;min-height:40px;border-radius:8px}
+.see-prompt:hover{text-decoration:underline;text-underline-offset:4px}
+.see-prompt svg,.prompt-kicker svg{width:15px;height:15px;stroke-width:2}
 footer{border-top:1px solid var(--rule);padding:24px 0 36px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 button:not(.primary):hover,nav a:hover,a:hover h3,footer a:hover{color:var(--accent)}
@@ -129,6 +134,19 @@ dialog::backdrop{background:#09121680}
 dialog form{float:right;margin:-6px -10px 0 12px;font-size:25px}
 dialog h2{font-size:23px;margin-bottom:24px}
 dialog p,dl{color:var(--text);font-size:14px;line-height:1.6}
+html:has(#prompt[open]){overflow:hidden}
+#prompt{width:min(552px,92vw);padding:clamp(20px,4vw,32px);max-height:88dvh;overscroll-behavior:contain}
+#prompt h2{margin:10px 0 7px;font-size:clamp(22px,4vw,26px);letter-spacing:-.04em}
+.prompt-body{margin-top:20px;background:var(--surface);padding:16px 19px;border-radius:11px}
+#prompt-text{color:var(--ink);font-size:16px;line-height:1.64;letter-spacing:-.01em;user-select:text}
+.prompt-reference:not([hidden]){margin-top:14px;padding-top:12px;border-top:1px solid var(--rule);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:var(--text)}
+.prompt-reference a{display:inline-flex;gap:5px;align-items:center;font-size:13px;font-weight:700;color:var(--accent);padding-block:3px}
+.prompt-reference svg{width:15px;height:15px;flex:none}
+.prompt-reference a:hover{text-decoration:underline}
+#prompt .actions{justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-top:22px}
+.prompt-source{padding-block:10px;color:var(--text)}
+.prompt-source span,.prompt-source:hover{color:var(--accent)}
+#prompt .copy-prompt{min-width:10.5em}
 dl{display:grid;grid-template-columns:1fr auto;gap:13px;margin:0}
 dd{font:600 15px ui-monospace,monospace;color:var(--ink);text-align:center}
 @media(max-width:1000px){
