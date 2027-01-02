@@ -95,13 +95,13 @@
     const local=location.protocol==='file:'&&link.dataset.skill;
     if(local){
       link.href=local+'SKILL.md';
-      link.textContent='this folder';
-      get('.cli-option').hidden=true;
       command.hidden=true;
     }
     link.title=local?'Open the local htmaniml skill':'Open the HTManimL repository';
     const source=local?new URL('.',link.href).href:link.href;
-    copy.title='Install the htmaniml skill from '+source;
+    copy.title='Install the htmaniml skill from '+source+
+      ' and use it to create an editable, animated HTML presentation I can open offline.\n\n'+
+      'Explain how 3D Gaussian splatting works.';
     function enableCopy(button,value){
       const label=button.querySelector('[aria-live]'),original=label.textContent;
       let timer,revision=0;
@@ -153,7 +153,9 @@
         ref.hidden=!reference;
         if(reference){
           citation.href=reference;
-          citation.querySelector('span').textContent=reference.endsWith('.html')?'Original talk':'Source article';
+          const label=btn.closest('article').querySelector('.problem-source');
+          citation.querySelector('span').textContent=label?.title ||
+            (reference.endsWith('.html')?'Original talk':'Source article');
         }else citation.removeAttribute('href');
         get('.prompt-source').href=local?new URL('../../'+source,link.href).href:link.href+'/blob/main/'+source;
         promptDialog.showModal();

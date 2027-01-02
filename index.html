@@ -27,8 +27,8 @@
 <title>HTManimL — Technical Ideas in Motion</title>
 <meta name="author" content="Hwan Heo">
 <meta name="description" content="Agent-native HTML animation for technical explanations. Create interactive slides, web embeds and MP4 videos from one editable source.">
-<link rel="stylesheet" href="gallery.css?v=922534eaaebb">
-<script src="gallery.js?v=255c9a1bd4a5"></script>
+<link rel="stylesheet" href="gallery.css?v=54851254dda3">
+<script src="gallery.js?v=aa7a0ce59498"></script>
 </head>
 <body>
 <div class="curtain" aria-hidden="true"></div>
@@ -53,27 +53,27 @@
       <div class="identity">
         <p class="tagline"><span>Agent-native</span> HTML animation</p>
         <h1 id="title">Technical Ideas<br><em>in Motion.</em></h1>
-        <p class="pitch">Give your agent a concept. It animates the math and diagrams, then checks labels, values and timing in a browser.</p>
+        <p class="pitch">Tell your agent what to explain. It builds animated HTML slides you can edit, present offline or export as video.</p>
         <p class="byline">
           <span>Built by <a rel="author" href="https://hwan-h-heo.github.io/">Hwan Heo<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4H6m10 0v10"/></svg></a></span>
         </p>
       </div>
       <section class="install" aria-labelledby="install-heading">
-        <h2 id="install-heading">Install HTManimL</h2>
-        <p>Ask your agent to install from <a class="install-link" href="https://github.com/hwanhuh/HTManimL">GitHub</a><span class="cli-option"> or run this command</span>.</p>
+        <h2 id="install-heading">Make your first talk</h2>
+        <p>Paste this prompt into your agent. It installs <a class="install-link" href="https://github.com/hwanhuh/HTManimL">HTManimL</a> and builds a talk on 3D Gaussian splatting or your own topic.</p>
+        <div class="actions">
+          <button class="primary copy-install">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="copy-symbol"><rect x="8" y="8" width="13" height="13" rx="2.7"/><path d="M15.5 4.7A2.6 2.6 0 0 0 13 3H5.6A2.6 2.6 0 0 0 3 5.6V13a2.6 2.6 0 0 0 1.7 2.5"/></g><path class="check-symbol" d="m4.5 12 5 5 10-10"/></svg>
+            <span aria-live="polite">Copy starter prompt</span></button>
+          <a class="demo" href="gaussian-splatting.html#scene=1&amp;step=1" data-talk aria-label="Open demo from slide one — 3D Gaussian splatting">
+            Open demo
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></a>
+        </div>
         <button class="copy-command" type="button" title="Copy skills.sh install command">
           <code><b>npx</b> skills add hwanhuh/HTManimL</code>
           <svg viewBox="0 0 24 24" aria-hidden="true"><g class="copy-symbol"><rect x="8" y="8" width="13" height="13" rx="2.7"/><path d="M15 5H6a2 2 0 0 0-2 2v9"/></g><path class="check-symbol" d="m4.5 12 5 5 10-10"/></svg>
           <span aria-live="polite">Copy skills.sh install command</span>
         </button>
-        <div class="actions">
-          <button class="primary copy-install">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="copy-symbol"><rect x="8" y="8" width="13" height="13" rx="2.7"/><path d="M15.5 4.7A2.6 2.6 0 0 0 13 3H5.6A2.6 2.6 0 0 0 3 5.6V13a2.6 2.6 0 0 0 1.7 2.5"/></g><path class="check-symbol" d="m4.5 12 5 5 10-10"/></svg>
-            <span aria-live="polite">Copy install prompt</span></button>
-          <a class="demo" href="gaussian-splatting.html#scene=1&amp;step=1" data-talk aria-label="Open demo from slide one — 3D Gaussian splatting">
-            Open demo
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></a>
-        </div>
       </section>
     </div>
     <figure aria-label="From HTML lettering to a jellyfish and the surface area of a torus">
@@ -187,7 +187,7 @@
     <div class="grid"><article data-category="Geometry"><a href="gaussian-splatting.html" data-talk>
       <div class="poster"><img data-poster="posters/gaussian-splatting-light.png" decoding="async" width="900" height="490" loading="eager" alt=""><noscript><img src="posters/gaussian-splatting-light.png" decoding="async" width="900" height="490" loading="eager" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>3D Gaussian splatting</h3>
-    </a><div class="card-meta"><p>Geometry<span></span>27 steps</p>
+    </a><div class="card-meta"><p>Geometry<span class="step-count">27 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="gaussian-splatting.html" download="gaussian-splatting.html" aria-label="Download 3D Gaussian splatting as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-gaussian-splatting" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for 3D Gaussian splatting"
@@ -197,7 +197,7 @@
 <article data-category="Math"><a href="fourier-drawing.html" data-talk>
       <div class="poster"><img data-poster="posters/fourier-drawing-light.png" decoding="async" width="900" height="490" loading="eager" alt=""><noscript><img src="posters/fourier-drawing-light.png" decoding="async" width="900" height="490" loading="eager" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Drawing with Fourier series</h3>
-    </a><div class="card-meta"><p>Math<span></span>12 steps</p>
+    </a><div class="card-meta"><p>Math<span class="step-count">12 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="fourier-drawing.html" download="fourier-drawing.html" aria-label="Download Drawing with Fourier series as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-fourier-drawing" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Drawing with Fourier series"
@@ -207,7 +207,7 @@
 <article data-category="Optics"><a href="rainbow.html" data-talk>
       <div class="poster"><img data-poster="posters/rainbow-light.png" decoding="async" width="900" height="490" loading="eager" alt=""><noscript><img src="posters/rainbow-light.png" decoding="async" width="900" height="490" loading="eager" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Why 42°? The primary rainbow</h3>
-    </a><div class="card-meta"><p>Optics<span></span>17 steps</p>
+    </a><div class="card-meta"><p>Optics<span class="step-count">17 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="rainbow.html" download="rainbow.html" aria-label="Download Why 42°? The primary rainbow as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-rainbow" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Why 42°? The primary rainbow"
@@ -217,7 +217,7 @@
 <article data-category="Music"><a href="jazz-modes.html" data-talk>
       <div class="poster"><img data-poster="posters/jazz-modes-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/jazz-modes-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Modal interchange in jazz</h3>
-    </a><div class="card-meta"><p>Music<span></span>27 steps</p>
+    </a><div class="card-meta"><p>Music<span class="step-count">27 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="jazz-modes.html" download="jazz-modes.html" aria-label="Download Modal interchange in jazz as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-jazz-modes" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Modal interchange in jazz"
@@ -227,7 +227,7 @@
 <article data-category="Geometry"><a href="quad-remesh.html" data-talk>
       <div class="poster"><img data-poster="posters/quad-remesh-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/quad-remesh-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Quad remeshing</h3>
-    </a><div class="card-meta"><p>Geometry<span></span>65 steps</p>
+    </a><div class="card-meta"><p>Geometry<span class="step-count">65 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="quad-remesh.html" download="quad-remesh.html" aria-label="Download Quad remeshing as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-quad-remesh" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Quad remeshing"
@@ -237,7 +237,7 @@
 <article data-category="Math"><a href="flow-matching.html" data-talk>
       <div class="poster"><img data-poster="posters/flow-matching-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/flow-matching-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Flow matching</h3>
-    </a><div class="card-meta"><p>Math<span></span>30 steps</p>
+    </a><div class="card-meta"><p>Math<span class="step-count">30 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="flow-matching.html" download="flow-matching.html" aria-label="Download Flow matching as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-flow-matching" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Flow matching"
@@ -247,7 +247,7 @@
 <article data-category="Systems"><a href="fusion-story.html" data-talk>
       <div class="poster"><img data-poster="posters/fusion-story-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/fusion-story-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>From three kernels to one</h3>
-    </a><div class="card-meta"><p>Systems<span></span>14 steps</p>
+    </a><div class="card-meta"><p>Systems<span class="step-count">14 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="fusion-story.html" download="fusion-story.html" aria-label="Download From three kernels to one as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-fusion-story" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for From three kernels to one"
@@ -257,7 +257,7 @@
 <article data-category="Systems"><a href="bf16-triton.html" data-talk>
       <div class="poster"><img data-poster="posters/bf16-triton-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/bf16-triton-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>BF16 packing and Triton decode</h3>
-    </a><div class="card-meta"><p>Systems<span></span>20 steps</p>
+    </a><div class="card-meta"><p>Systems<span class="step-count">20 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="bf16-triton.html" download="bf16-triton.html" aria-label="Download BF16 packing and Triton decode as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-bf16-triton" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for BF16 packing and Triton decode"
@@ -267,7 +267,7 @@
 <article data-category="Systems"><a href="flash-attention.html" data-talk>
       <div class="poster"><img data-poster="posters/flash-attention-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/flash-attention-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>FlashAttention</h3>
-    </a><div class="card-meta"><p>Systems<span></span>22 steps</p>
+    </a><div class="card-meta"><p>Systems<span class="step-count">22 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="flash-attention.html" download="flash-attention.html" aria-label="Download FlashAttention as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-flash-attention" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for FlashAttention"
@@ -277,7 +277,7 @@
 <article data-category="Geometry"><a href="gwn.html" data-talk>
       <div class="poster"><img data-poster="posters/gwn-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/gwn-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Generalized winding numbers</h3>
-    </a><div class="card-meta"><p>Geometry<span></span>28 steps</p>
+    </a><div class="card-meta"><p>Geometry<span class="step-count">28 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="gwn.html" download="gwn.html" aria-label="Download Generalized winding numbers as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-gwn" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Generalized winding numbers"
@@ -287,7 +287,7 @@
 <article data-category="Geometry"><a href="wave-field.html" data-talk>
       <div class="poster"><img data-poster="posters/wave-field-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/wave-field-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>A vector field on water</h3>
-    </a><div class="card-meta"><p>Geometry<span></span>4 steps</p>
+    </a><div class="card-meta"><p>Geometry<span class="step-count">4 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="wave-field.html" download="wave-field.html" aria-label="Download A vector field on water as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-wave-field" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for A vector field on water"
@@ -297,7 +297,7 @@
 <article data-category="Math"><a href="fractions.html" data-talk>
       <div class="poster"><img data-poster="posters/fractions-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/fractions-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Adding fractions</h3>
-    </a><div class="card-meta"><p>Math<span></span>2 steps</p>
+    </a><div class="card-meta"><p>Math<span class="step-count">2 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="fractions.html" download="fractions.html" aria-label="Download Adding fractions as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-fractions" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Adding fractions"
@@ -307,7 +307,7 @@
 <article data-category="Optics"><a href="tracking.html" data-talk>
       <div class="poster"><img data-poster="posters/tracking-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/tracking-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Tracking a moving subject</h3>
-    </a><div class="card-meta"><p>Optics<span></span>3 steps</p>
+    </a><div class="card-meta"><p>Optics<span class="step-count">3 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="tracking.html" download="tracking.html" aria-label="Download Tracking a moving subject as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-tracking" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Tracking a moving subject"
@@ -317,7 +317,7 @@
 <article data-category="Geometry"><a href="tangency.html" data-talk>
       <div class="poster"><img data-poster="posters/tangency-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/tangency-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>A moving tangent</h3>
-    </a><div class="card-meta"><p>Geometry<span></span>3 steps</p>
+    </a><div class="card-meta"><p>Geometry<span class="step-count">3 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="tangency.html" download="tangency.html" aria-label="Download A moving tangent as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-tangency" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for A moving tangent"
@@ -327,7 +327,7 @@
 <article data-category="Math"><a href="descent.html" data-talk>
       <div class="poster"><img data-poster="posters/descent-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/descent-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Gradient descent</h3>
-    </a><div class="card-meta"><p>Math<span></span>9 steps</p>
+    </a><div class="card-meta"><p>Math<span class="step-count">9 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="descent.html" download="descent.html" aria-label="Download Gradient descent as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-descent" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Gradient descent"
@@ -337,7 +337,7 @@
 <article data-category="Geometry"><a href="morph.html" data-talk>
       <div class="poster"><img data-poster="posters/morph-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/morph-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Mesh morphing</h3>
-    </a><div class="card-meta"><p>Geometry<span></span>4 steps</p>
+    </a><div class="card-meta"><p>Geometry<span class="step-count">4 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="morph.html" download="morph.html" aria-label="Download Mesh morphing as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-morph" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Mesh morphing"
@@ -347,17 +347,17 @@
 <article data-category="Math"><a href="conics.html" data-talk>
       <div class="poster"><img data-poster="posters/conics-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/conics-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Conic sections</h3>
-    </a><div class="card-meta"><p>Math<span></span>18 steps</p>
+    </a><div class="card-meta"><p><a class="problem-source" href="https://cdn2.kice.re.kr/27dae-suneung/27DaeSuneung_2.pdf#page=20" target="_blank" rel="noopener noreferrer" title="KICE · 2027 Korean CSAT, Geometry Q29 (PDF)" aria-label="Original problem from the Korea Institute for Curriculum and Evaluation, 2027 Korean CSAT, Geometry question 29 (PDF)">2027 CSAT Q29 <em aria-hidden="true">↗</em></a><span class="step-count">18 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="conics.html" download="conics.html" aria-label="Download Conic sections as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-conics" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Conic sections"
-        data-prompt="Solve this visually in HTManimL, keeping one diagram throughout. A lies in the first quadrant on y² = 4px (p &gt; 0), with focus F. B is its projection onto the directrix. The hyperbola with foci A and B passes through F. Its vertex nearer B is C. If 8BC = BF, AF &lt; 2p and F is 15 units from the positive-slope asymptote, find the perimeter of triangle ABF." data-source="examples/conics.mjs">
+        data-prompt="Use HTManimL to solve question 29 from the geometry section of the 2027 Korean CSAT. Keep one diagram throughout. A lies in the first quadrant on y² = 4px (p &gt; 0), with focus F. B is its projection onto the directrix. The hyperbola with foci A and B passes through F. Its vertex nearer B is C. If 8BC = BF, AF &lt; 2p and F is 15 units from the positive-slope asymptote, find the perimeter of triangle ABF." data-source="examples/conics.mjs" data-reference="https://cdn2.kice.re.kr/27dae-suneung/27DaeSuneung_2.pdf#page=20">
         <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 4.5 9 10l-6 5.5M10 15.5h7"/></svg>Prompt</button></span>
     </div></article>
 <article data-category="Optics"><a href="dolly.html" data-talk>
       <div class="poster"><img data-poster="posters/dolly-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/dolly-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>The dolly zoom</h3>
-    </a><div class="card-meta"><p>Optics<span></span>6 steps</p>
+    </a><div class="card-meta"><p>Optics<span class="step-count">6 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="dolly.html" download="dolly.html" aria-label="Download The dolly zoom as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-dolly" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for The dolly zoom"
@@ -367,7 +367,7 @@
 <article data-category="Systems"><a href="spatial.html" data-talk>
       <div class="poster"><img data-poster="posters/spatial-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/spatial-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>Sparse 3D attention</h3>
-    </a><div class="card-meta"><p>Systems<span></span>9 steps</p>
+    </a><div class="card-meta"><p>Systems<span class="step-count">9 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="spatial.html" download="spatial.html" aria-label="Download Sparse 3D attention as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-spatial" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for Sparse 3D attention"
@@ -377,7 +377,7 @@
 <article data-category="Systems"><a href="kernel-fusion.html" data-talk>
       <div class="poster"><img data-poster="posters/kernel-fusion-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""><noscript><img src="posters/kernel-fusion-light.png" decoding="async" width="900" height="490" loading="lazy" alt=""></noscript><span aria-hidden="true">↗</span></div>
       <h3>One kernel, two reads</h3>
-    </a><div class="card-meta"><p>Systems<span></span>12 steps</p>
+    </a><div class="card-meta"><p>Systems<span class="step-count">12 steps</span></p>
       <span class="card-tools"><a class="save-talk" href="kernel-fusion.html" download="kernel-fusion.html" aria-label="Download One kernel, two reads as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-kernel-fusion" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for One kernel, two reads"
