@@ -17,7 +17,7 @@ export const prompts = {
   tangency: 'Why is a tangent perpendicular to the radius? Use HTManimL to move a point along a growing semicircle. Then fix the radius and connect the derivative of the circle equation to the right angle.',
   descent: 'Show why gradient descent can zigzag and still converge. Use HTManimL to compare two step sizes from the same point on a narrow 3D bowl. Let me orbit the surface.',
   morph: 'Use HTManimL to morph two meshes with different vertex counts. Then turn a sphere into a torus. Pause as the hole opens and explain why the first approach breaks down.',
-  conics: 'Solve this visually in HTManimL, keeping one diagram throughout. A lies in the first quadrant on y² = 4px (p > 0), with focus F. B is its projection onto the directrix. The hyperbola with foci A and B passes through F. Its vertex nearer B is C. If 8BC = BF, AF < 2p and F is 15 units from the positive-slope asymptote, find the perimeter of triangle ABF.',
+  conics: 'Use HTManimL to solve question 29 from the geometry section of the 2027 Korean CSAT. Keep one diagram throughout. A lies in the first quadrant on y² = 4px (p > 0), with focus F. B is its projection onto the directrix. The hyperbola with foci A and B passes through F. Its vertex nearer B is C. If 8BC = BF, AF < 2p and F is 15 units from the positive-slope asymptote, find the perimeter of triangle ABF.',
   dolly: 'Demonstrate a dolly zoom in HTManimL. Keep a ring the same size as the camera moves back. Let me pause halfway to see what happened to the doorway behind it.',
   spatial: 'Why can attention cost more at the same voxel resolution? Use HTManimL to unfold their active cells into tokens and follow one cell into the attention matrix.',
   'kernel-fusion': 'Use HTManimL to show why a fused kernel can still read its input twice. Follow one value through RMS normalization and count the bytes transferred before and after fusion.'
@@ -26,6 +26,7 @@ export const prompts = {
 const blog='https://hwan-h-heo.github.io/blogs/posts/';
 const talk='https://hwanhuh.github.io/HTManimL/showcase/faster-inference-fewer-bytes.html';
 export const references={
+  conics:'https://cdn2.kice.re.kr/27dae-suneung/27DaeSuneung_2.pdf#page=20',
   'gaussian-splatting':blog+'a-comprehensive-analysis-of-gaussian-splatting-rasterization/',
   'quad-remesh':blog+'quad-remesh/',
   'flow-matching':blog+'from-flow-matching-to-optimal-transport-a-physics-based-view-of-generative-models/',

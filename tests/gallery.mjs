@@ -41,6 +41,8 @@ test('starter prompts belong to the card, with only the displayed reference on t
   const {prompts,references}=await import('../scripts/gallery/prompts.mjs');
   assert.equal(await p.locator('.see-prompt').count(),Object.keys(prompts).length);
   assert.equal(await p.locator('.feature .see-prompt,[data-quote],.original-brief').count(),0);
+  assert.equal(references.conics,'https://cdn2.kice.re.kr/27dae-suneung/27DaeSuneung_2.pdf#page=20');
+  assert.equal(await p.locator('.problem-source').getAttribute('href'),references.conics);
   for(const [slug,text] of Object.entries(prompts)){
     const ref=references[slug],btn=p.locator('#prompt-'+slug);
     await btn.click();
@@ -49,6 +51,7 @@ test('starter prompts belong to the card, with only the displayed reference on t
     const citation=dialog.locator('.prompt-reference a');
     assert.equal(await citation.isVisible(),!!ref);
     assert.equal(await citation.getAttribute('href'),ref??null);
+    if(slug==='conics')assert.match(await citation.innerText(),/KICE .*2027 Korean CSAT, Geometry Q29/);
     const source=new URL(await dialog.locator('.prompt-source').evaluate(a=>a.href));
     await access(source);
     assert.ok(source.pathname.endsWith('/'+slug+'.mjs'));
@@ -84,7 +87,9 @@ test('the offline gallery links to the local skill, all talks and both sets of p
   assert.equal(await author.innerText(),await p.locator('meta[name="author"]').getAttribute('content'));
   assert.equal(await author.getAttribute('href'),'https://hwan-h-heo.github.io/');
   await p.click('.copy-install');
-  const target=(await p.evaluate(()=>window.copied)).split(' ').at(-1);
+  const starter=await p.evaluate(()=>window.copied);
+  assert.match(starter,/Explain how 3D Gaussian splatting works\.$/);
+  const [,target]=starter.match(/^Install the htmaniml skill from (file:\/\/\S+) and use it/);
   await access(new URL('SKILL.md',target));
   assert.ok(await p.locator('.copy-command').isHidden());
   const talks=[...(await exampleSources()).keys()].sort();
@@ -93,7 +98,7 @@ test('the offline gallery links to the local skill, all talks and both sets of p
   for(const slug of ['fractions','tangency','tracking'])assert.ok(links.includes(file(slug+'.html')));
   const topics=await p.locator('article[data-category]').evaluateAll(cards=>[...new Set(cards.map(c=>c.dataset.category))].sort());
   assert.deepEqual(await p.locator('select option').evaluateAll(options=>options.map(o=>o.value).filter(Boolean).sort()),topics);
-  for(const u of await p.locator('article a').evaluateAll(links=>links.map(l=>l.href)))await access(new URL(u));
+  for(const u of await p.locator('article a:not(.problem-source)').evaluateAll(links=>links.map(l=>l.href)))await access(new URL(u));
   for(const theme of ['light','dark']){
     if(await p.locator('html').getAttribute('data-theme')!==theme)await p.click('.theme');
     const posts=await p.locator('img[data-poster]').evaluateAll(imgs=>imgs.map(im=>im.src));
@@ -180,8 +185,11 @@ test('the demo opens on the jellyfish, with a portrait tip confined to its first
   const p=await gallery(t,{viewport:{width:390,height:844},colorScheme:'dark',isMobile:true,hasTouch:true});
   const repo=p.locator('header').getByRole('link',{name:/GitHub/});
   assert.equal(await repo.getAttribute('href'),'https://github.com/hwanhuh/HTManimL');
-  for(const width of [320,390,701,920,1366]){
+  for(const width of [320,390,541,701,901,920,1366]){
     await p.setViewportSize({width,height:844});
+    const wrapped=await p.locator('.grid .card-meta').evaluateAll(rows=>rows
+      .filter(row=>row.offsetHeight>30).map(row=>row.closest('article').querySelector('h3').textContent));
+    assert.deepEqual(wrapped,[],`Wrapped gallery controls at ${width}px`);
     const target=await repo.boundingBox();
     assert.ok(target && target.width>=44 && target.height>=44);
     assert.ok(await repo.locator('svg').isVisible());
@@ -260,8 +268,8 @@ test('the generated local gallery plays every standalone example offline without
   assert.equal(await page.locator('.install-link').evaluate(a=>a.href),here('skills/htmaniml/SKILL.md'));
   assert.ok(await page.locator('.copy-command').isHidden());
   await page.click('.copy-install');
-  assert.equal(await page.evaluate(()=>window.copied),'Install the htmaniml skill from '+here('skills/htmaniml')+'/');
-  for(const link of await page.locator('article a').evaluateAll(items=>items.map(a=>a.href)))await access(new URL(link));
+  assert.ok((await page.evaluate(()=>window.copied)).startsWith('Install the htmaniml skill from '+here('skills/htmaniml')+'/ and use it'));
+  for(const link of await page.locator('article a:not(.problem-source)').evaluateAll(items=>items.map(a=>a.href)))await access(new URL(link));
   for(const theme of ['light','dark']){
     if(await page.locator('html').getAttribute('data-theme')!==theme)await page.click('.theme');
     for(const path of await page.locator('[data-poster]').evaluateAll(imgs=>imgs.map(img=>img.src))){

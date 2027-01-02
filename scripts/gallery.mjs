@@ -120,10 +120,13 @@ try{
     if(!prompt?.trim())throw Error('Missing gallery prompt for '+slug);
     const sourcePath=existsSync('examples/'+slug+'.mjs')?'examples/'+slug+'.mjs':'skills/htmaniml/examples/'+slug+'.mjs';
     if(!existsSync(sourcePath))throw Error('Missing author source for '+slug);
+    const credit=slug==='conics'
+      ? `<a class="problem-source" href="${attr(reference)}" target="_blank" rel="noopener noreferrer" title="KICE · 2027 Korean CSAT, Geometry Q29 (PDF)" aria-label="Original problem from the Korea Institute for Curriculum and Evaluation, 2027 Korean CSAT, Geometry question 29 (PDF)">2027 CSAT Q29 <em aria-hidden="true">↗</em></a>`
+      : category;
     cards.push(`<article data-category="${category}"><a href="${slug}.html" data-talk>
       <div class="poster"><img data-poster="posters/${slug}-light.png" decoding="async" width="900" height="490" loading="${cards.length<3?'eager':'lazy'}" alt=""><span aria-hidden="true">↗</span></div>
       <h3>${title}</h3>
-    </a><div class="card-meta"><p>${category}<span></span>${steps} steps</p>
+    </a><div class="card-meta"><p>${credit}<span class="step-count">${steps} steps</span></p>
       <span class="card-tools"><a class="save-talk" href="${slug}.html" download="${slug}.html" aria-label="Download ${attr(title)} as standalone HTML" title="Download standalone HTML">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>HTML</a>
       <button id="prompt-${slug}" class="see-prompt" type="button" hidden aria-haspopup="dialog" aria-controls="prompt" aria-label="Prompt for ${attr(title)}"

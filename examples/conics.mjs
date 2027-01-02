@@ -1,4 +1,6 @@
-// Problem 29. All diagram coordinates use the same unit t.
+// KICE, 2027 Korean CSAT, Mathematics (Geometry), question 29.
+// https://cdn2.kice.re.kr/27dae-suneung/27DaeSuneung_2.pdf#page=20
+// All diagram coordinates use the same unit t.
 // Build with node skills/htmaniml/scripts/deck.mjs build examples/conics.mjs conics.html --strict
 // The optional Korean subset uses Noto Sans KR under OFL.txt.
 import {existsSync,readFileSync} from 'node:fs';
@@ -87,8 +89,8 @@ export default ({line,polyline,circle,text,math,tex,rect,group,bridge})=>{
   const heading=(j,title)=>group('header',[
     label('q-number',83,58,'29',28,teal,{weight:810}),
     seg('h-short',[140,46],[140,70],rule,2.5),
-    label('q-topic',164,58,copy('Geometry  ·  Conic sections','기하  ·  이차곡선'),23,muted,{weight:660}),
-    seg('h-rule',[485,60],[1105,60],rule,1.6),
+    label('q-topic',164,58,copy('2027 Korean CSAT  ·  Geometry','2027학년도 수능  ·  기하'),23,muted,{weight:660}),
+    seg('h-rule',[535,60],[1105,60],rule,1.6),
     label('topic',1440,58,chapters[j-1],23,muted,{align:'end',weight:660}),
     label('chapter',1516,57,'0'+j,26,teal,{weight:760,align:'end'}),
     label('heading',81,132,title,49,ink,{weight:760,tracking:-1.7,maxWidth:1450}),

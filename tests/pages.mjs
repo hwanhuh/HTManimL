@@ -10,6 +10,9 @@ import {access, readFile, readdir} from 'node:fs/promises';
 
 const root=resolve('dist'), file=name=>pathToFileURL(resolve(root,name)).href;
 const repo=process.env.GITHUB_REPOSITORY, [owner,project]=repo.split('/');
+const starter='Install the htmaniml skill from https://github.com/'+repo+
+  ' and use it to create an editable, animated HTML presentation I can open offline.\n\n'+
+  'Explain how 3D Gaussian splatting works.';
 const host=`https://${owner.toLowerCase()}.github.io/`;
 const base=project.toLowerCase()===owner.toLowerCase()+'.github.io'?host:host+project+'/';
 
@@ -21,8 +24,10 @@ test('the standalone Pages checkout opens offline and links to the skill reposit
   await p.waitForSelector('.playhead[aria-valuetext]');
   assert.equal(await p.locator('.install-link').evaluate(n=>n.href),'https://github.com/'+repo);
   assert.equal(await p.locator('header .repo').evaluate(n=>n.href),'https://github.com/'+repo);
-  assert.equal(await p.locator('.copy-install').getAttribute('title'),'Install the htmaniml skill from https://github.com/'+repo);
-  const urls=await p.locator('article a').evaluateAll(elements=>elements.map(a=>a.href));
+  assert.equal(await p.locator('.copy-install').getAttribute('title'),starter);
+  assert.equal(await p.locator('.problem-source').getAttribute('href'),
+    'https://cdn2.kice.re.kr/27dae-suneung/27DaeSuneung_2.pdf#page=20');
+  const urls=await p.locator('article a:not(.problem-source)').evaluateAll(elements=>elements.map(a=>a.href));
   const examples=[...(await exampleSources()).keys()].sort();
   const talks=await p.locator('.grid a[data-talk]').evaluateAll(items=>items.map(a=>a.href).sort());
   const unlisted=['hanoi.html','shift.html','wheel.html'];
@@ -51,7 +56,7 @@ test('the GitHub project URL loads assets, posters, install prompt and slide lin
   await p.goto(base+'?theme=dark');
   await p.waitForSelector('.playhead[aria-valuetext]');
   await p.click('.copy-install');
-  assert.equal(await p.evaluate(()=>window.copied),'Install the htmaniml skill from https://github.com/'+repo);
+  assert.equal(await p.evaluate(()=>window.copied),starter);
   await p.locator('#prompt-gaussian-splatting').click();
   assert.equal(await p.locator('.prompt-source').getAttribute('href'),'https://github.com/'+repo+'/blob/main/examples/gaussian-splatting.mjs');
   await p.locator('.copy-prompt').click();
