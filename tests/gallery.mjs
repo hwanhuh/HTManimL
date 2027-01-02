@@ -88,7 +88,7 @@ test('the offline gallery links to the local skill, all talks and both sets of p
   assert.equal(await author.getAttribute('href'),'https://hwan-h-heo.github.io/');
   await p.click('.copy-install');
   const starter=await p.evaluate(()=>window.copied);
-  assert.match(starter,/Explain how 3D Gaussian splatting works\.$/);
+  assert.match(starter,/Follow a ray of sunlight through a raindrop to show why a rainbow appears at about 42°\.$/);
   const [,target]=starter.match(/^Install the htmaniml skill from (file:\/\/\S+) and use it/);
   await access(new URL('SKILL.md',target));
   assert.ok(await p.locator('.copy-command').isHidden());
@@ -181,7 +181,7 @@ test('featured prompts copy the visible skill request and shortcuts stay with th
   assert.equal(await p.locator('#keys').isVisible(), false);
 });
 
-test('the demo opens on the jellyfish, with a portrait tip confined to its first step',async t=>{
+test('the demo opens on the rainbow, with a portrait tip confined to its first step',async t=>{
   const p=await gallery(t,{viewport:{width:390,height:844},colorScheme:'dark',isMobile:true,hasTouch:true});
   const repo=p.locator('header').getByRole('link',{name:/GitHub/});
   assert.equal(await repo.getAttribute('href'),'https://github.com/hwanhuh/HTManimL');
@@ -211,7 +211,7 @@ test('the demo opens on the jellyfish, with a portrait tip confined to its first
   await p.waitForFunction(()=>window.motionDeckReady!=null);
   await p.evaluate(()=>window.motionDeckReady);
   assert.deepEqual(await p.evaluate(()=>[motionDeck.sceneIndex,motionDeck.stepIndex,motionDeck.theme]),[0,0,'dark']);
-  assert.match(p.url(),/gaussian-splatting\.html/);
+  assert.equal(p.url().split(/[?#]/)[0],file('rainbow.html'));
   const tip=p.locator('#orientationTip');
   assert.ok(await tip.isVisible());
   assert.ok((await tip.boundingBox()).y>await p.locator('#stage').evaluate(s=>s.getBoundingClientRect().bottom));

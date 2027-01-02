@@ -101,7 +101,7 @@
     const source=local?new URL('.',link.href).href:link.href;
     copy.title='Install the htmaniml skill from '+source+
       ' and use it to create an editable, animated HTML presentation I can open offline.\n\n'+
-      'Explain how 3D Gaussian splatting works.';
+      'Follow a ray of sunlight through a raindrop to show why a rainbow appears at about 42°.';
     function enableCopy(button,value){
       const label=button.querySelector('[aria-live]'),original=label.textContent;
       let timer,revision=0;

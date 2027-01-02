@@ -16,7 +16,7 @@ The opening plays against a dark background, then the jellyfish moves into the g
 
 Use **Intro**, **Splats** and **Torus** to jump between scenes. Drag the jellyfish or torus to rotate it. Double-click to reset the view. With reduced motion enabled, the gallery opens on a still frame of the jellyfish.
 
-**Open demo** starts the [Gaussian splatting talk](examples/gaussian-splatting.mjs) with the same jellyfish. Advance one step at a time to see how a pixel gets its color. The [kernel fusion example](examples/fusion-story.mjs) adapts slides 9–16 of the original conference talk into editable scenes.
+**Open demo** starts the [rainbow talk](examples/rainbow.mjs). Follow a ray through a raindrop to see why the arc appears about 42° from the point opposite the Sun. To explore the jellyfish from the intro, open [3D Gaussian splatting](examples/gaussian-splatting.mjs) in the gallery. The [kernel fusion example](examples/fusion-story.mjs) adapts slides 9–16 of the original conference talk into editable scenes.
 
 ## Motion to watch
 

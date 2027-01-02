@@ -12,7 +12,7 @@ const root=resolve('dist'), file=name=>pathToFileURL(resolve(root,name)).href;
 const repo=process.env.GITHUB_REPOSITORY, [owner,project]=repo.split('/');
 const starter='Install the htmaniml skill from https://github.com/'+repo+
   ' and use it to create an editable, animated HTML presentation I can open offline.\n\n'+
-  'Explain how 3D Gaussian splatting works.';
+  'Follow a ray of sunlight through a raindrop to show why a rainbow appears at about 42°.';
 const host=`https://${owner.toLowerCase()}.github.io/`;
 const base=project.toLowerCase()===owner.toLowerCase()+'.github.io'?host:host+project+'/';
 
@@ -146,7 +146,7 @@ test('the GitHub project URL loads assets, posters, install prompt and slide lin
   await p.click('.demo');
   await p.waitForFunction(()=>window.motionDeckReady!=null);
   await p.evaluate(()=>motionDeckReady);
-  assert.equal(p.url().split(/[?#]/)[0],base+'gaussian-splatting.html');
+  assert.equal(p.url().split(/[?#]/)[0],base+'rainbow.html');
   assert.deepEqual(await p.evaluate(()=>[motionDeck.sceneIndex,motionDeck.stepIndex]),[0,0]);
   await p.goto(base+'recipes/named-terms.html?lang=ko#scene=1&step=3');
   await p.evaluate(()=>motionDeckReady);
